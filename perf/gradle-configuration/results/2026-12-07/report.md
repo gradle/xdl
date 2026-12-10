@@ -1,6 +1,6 @@
 # Configuration time: Kotlin DSL, Groovy DSL and XDL
 
-The median of the total time of `classes --dry-run`, with the median of the configuration phase where Gradle Profiler measured it, and the number of measured builds. An IDE sync is a fetch of the model `IdeaProject` over the Tooling API, and not `classes --dry-run`. A row of `xdl-gradle-sync` alone is a run of that program, with no build of `classes`.
+The median of the total time of `classes --dry-run`, with the median of the configuration phase where Gradle Profiler measured it, and the number of measured builds. An IDE sync is a fetch of the model `IdeaProject` over the Tooling API, and not `classes --dry-run`. A row of `xdl-gradle-sync` is a run of that program, with no build of `classes`.
 
 | Scenario | Kotlin DSL | Groovy DSL | XDL | Kotlin DSL / XDL | Groovy DSL / XDL |
 |---|---|---|---|---|---|
@@ -9,9 +9,19 @@ The median of the total time of `classes --dry-run`, with the median of the conf
 | Build-logic change, isolated projects | 3m30s (configuration 3m01s, n=3) | 1m00s (configuration 35.7s, n=5) | 30.0s (configuration 5.0s, n=5) | 7.0× | 2.0× |
 | Cold daemon, cached scripts | 42.0s (configuration 25.6s, n=5) | 45.4s (configuration 28.5s, n=5) | 24.6s (configuration 7.8s, n=10) | 1.7× | 1.9× |
 | Warm daemon, CC miss, isolated projects | 20.0s (configuration 3.0s, n=10) | 20.6s (configuration 2.9s, n=10) | 21.1s (configuration 2.9s, n=10) | 0.9× | 1.0× |
-| IDE sync, project model | 2m35s (configuration 9.3s, n=5) | 2m15s (configuration 6.2s, n=5) | 2m17s (configuration 6.0s, n=10) | 1.1× | 1.0× |
-| IDE sync, project model and xdl-gradle-sync | 2m35s (configuration 9.3s, n=5) | 2m15s (configuration 6.2s, n=5) | 2m23s (project model 2m17s, xdl-gradle-sync 6.1s with n=10) | 1.1× | 0.9× |
-| xdl-gradle-sync alone, first use | – | – | 18.4s (n=3) | – | – |
+| IDE first sync, isolated projects | 3m28s (configuration 2m29s, n=3) | 5m49s (configuration 5m16s, n=3) | 32.8s (configuration 4.7s, n=3) | 6.3× | 10.7× |
+| IDE sync, isolated projects, build-logic change | 3m30s (configuration 3m05s, n=3) | 59.0s (configuration 34.2s, n=5) | 20.0s (configuration 2.6s, n=5) | 10.5× | 3.0× |
+| IDE sync, isolated projects, edit of the settings file | 19.5s (n=10) | 18.4s (n=10) | 18.6s (n=10) | 1.1× | 1.0× |
+| IDE sync, isolated projects, cache miss | 20.6s (configuration 3.2s, n=5) | 20.1s (configuration 2.6s, n=5) | 19.7s (configuration 2.7s, n=5) | 1.1× | 1.0× |
+| IDE sync, isolated projects, edit of one project | 19.5s (n=10) | 17.5s (n=10) | 18.8s (n=10) | 1.0× | 0.9× |
+| IDE sync, isolated projects, no change | 5.7s (n=5) | 5.4s (n=5) | 5.8s (n=5) | 1.0× | 0.9× |
+| IDE sync, no isolated projects, no change | 2m35s (configuration 9.3s, n=5) | 2m15s (configuration 6.2s, n=5) | 2m17s (configuration 6.0s, n=10) | 1.1× | 1.0× |
+| xdl-gradle-sync, first use | – | – | 18.4s (n=3) | – | – |
+| xdl-gradle-sync, isolated projects, edit of the settings file | – | – | 3.6s (n=10) | – | – |
+| xdl-gradle-sync, isolated projects, cache miss | – | – | 4.0s (n=10) | – | – |
+| xdl-gradle-sync, isolated projects, edit of one project | – | – | 3.5s (n=10) | – | – |
+| xdl-gradle-sync, isolated projects, no change | – | – | 4.6s (n=10) | – | – |
+| xdl-gradle-sync, no isolated projects, no change | – | – | 6.1s (n=10) | – | – |
 | Cold daemon, cached scripts, 3 GiB heap | 1m57s (configuration 26.1s, n=5) | – | 25.4s (configuration 7.8s, n=5) | 4.6× | – |
 
 The Gradle user home after a first use: Kotlin DSL 984 MiB, Groovy DSL 558 MiB, XDL 191 MiB.

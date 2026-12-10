@@ -1,6 +1,6 @@
 {
   "format": 2,
-  "generated": "2026-12-10T11:49:01Z",
+  "generated": "2026-12-10T15:42:37Z",
   "run": {
     "started": "2026-12-07T13:10:58Z",
     "gradleVersion": "9.10.0-20261207130424+0000",
@@ -354,8 +354,375 @@
       }
     },
     {
+      "scenario": "ideSyncIPFirstUse",
+      "title": "IDE first sync, isolated projects",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 207.65,
+          "minSeconds": 207.5,
+          "maxSeconds": 208.55,
+          "seconds": [
+            208.55,
+            207.65,
+            207.5
+          ],
+          "configurationMedianSeconds": 148.72,
+          "seriesMedianSeconds": {
+            "ideSyncIPFirstUse-kts": 207.65
+          }
+        },
+        "Groovy DSL": {
+          "builds": 3,
+          "medianSeconds": 349.31,
+          "minSeconds": 302.43,
+          "maxSeconds": 355.75,
+          "seconds": [
+            349.31,
+            355.75,
+            302.43
+          ],
+          "configurationMedianSeconds": 316.13,
+          "seriesMedianSeconds": {
+            "ideSyncIPFirstUse-groovy": 349.31
+          }
+        },
+        "XDL": {
+          "builds": 3,
+          "medianSeconds": 32.78,
+          "minSeconds": 32.19,
+          "maxSeconds": 33.6,
+          "seconds": [
+            32.78,
+            33.6,
+            32.19
+          ],
+          "configurationMedianSeconds": 4.72,
+          "seriesMedianSeconds": {
+            "ideSyncIPFirstUse-xdl": 32.78
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 6.33,
+        "Groovy DSL": 10.66
+      }
+    },
+    {
+      "scenario": "ideSyncIPBuildLogicChange",
+      "title": "IDE sync, isolated projects, build-logic change",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 210.09,
+          "minSeconds": 192.25,
+          "maxSeconds": 210.92,
+          "seconds": [
+            192.25,
+            210.92,
+            210.09
+          ],
+          "configurationMedianSeconds": 185.47,
+          "seriesMedianSeconds": {
+            "ideSyncIPBuildLogicChange-kts": 210.09
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 58.97,
+          "minSeconds": 53.87,
+          "maxSeconds": 69.85,
+          "seconds": [
+            53.87,
+            58.85,
+            58.97,
+            63.84,
+            69.85
+          ],
+          "configurationMedianSeconds": 34.16,
+          "seriesMedianSeconds": {
+            "ideSyncIPBuildLogicChange-groovy": 58.97
+          }
+        },
+        "XDL": {
+          "builds": 5,
+          "medianSeconds": 19.97,
+          "minSeconds": 19.53,
+          "maxSeconds": 20.55,
+          "seconds": [
+            19.97,
+            19.53,
+            20.33,
+            19.57,
+            20.55
+          ],
+          "configurationMedianSeconds": 2.63,
+          "seriesMedianSeconds": {
+            "ideSyncIPBuildLogicChange-xdl": 19.97
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 10.52,
+        "Groovy DSL": 2.95
+      }
+    },
+    {
+      "scenario": "ideSyncIPSettingsEdit",
+      "title": "IDE sync, isolated projects, edit of the settings file",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 19.52,
+          "minSeconds": 19.31,
+          "maxSeconds": 21.16,
+          "seconds": [
+            19.81,
+            19.38,
+            19.44,
+            19.31,
+            19.59,
+            19.43,
+            19.59,
+            19.43,
+            21.16,
+            19.85
+          ]
+        },
+        "Groovy DSL": {
+          "builds": 10,
+          "medianSeconds": 18.39,
+          "minSeconds": 17.56,
+          "maxSeconds": 19.47,
+          "seconds": [
+            19.47,
+            19.33,
+            19.3,
+            18.95,
+            17.79,
+            17.77,
+            17.6,
+            17.56,
+            17.83,
+            19.31
+          ]
+        },
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 18.59,
+          "minSeconds": 17.61,
+          "maxSeconds": 20.22,
+          "seconds": [
+            18.58,
+            17.71,
+            20.22,
+            18.76,
+            18.08,
+            20.21,
+            18.59,
+            17.61,
+            18.58,
+            19.69
+          ]
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 1.05,
+        "Groovy DSL": 0.99
+      }
+    },
+    {
+      "scenario": "ideSyncIPMiss",
+      "title": "IDE sync, isolated projects, cache miss",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 20.62,
+          "minSeconds": 20.33,
+          "maxSeconds": 22.32,
+          "seconds": [
+            20.66,
+            20.33,
+            20.62,
+            22.32,
+            20.56
+          ],
+          "configurationMedianSeconds": 3.16,
+          "seriesMedianSeconds": {
+            "ideSyncIPMiss-kts": 20.62
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 20.11,
+          "minSeconds": 19.36,
+          "maxSeconds": 21.14,
+          "seconds": [
+            21.14,
+            19.36,
+            20.11,
+            20.78,
+            19.43
+          ],
+          "configurationMedianSeconds": 2.56,
+          "seriesMedianSeconds": {
+            "ideSyncIPMiss-groovy": 20.11
+          }
+        },
+        "XDL": {
+          "builds": 5,
+          "medianSeconds": 19.72,
+          "minSeconds": 19.55,
+          "maxSeconds": 21.0,
+          "seconds": [
+            21.0,
+            19.72,
+            19.65,
+            20.69,
+            19.55
+          ],
+          "configurationMedianSeconds": 2.73,
+          "seriesMedianSeconds": {
+            "ideSyncIPMiss-xdl": 19.72
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 1.05,
+        "Groovy DSL": 1.02
+      }
+    },
+    {
+      "scenario": "ideSyncIPProjectEdit",
+      "title": "IDE sync, isolated projects, edit of one project",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 19.48,
+          "minSeconds": 19.13,
+          "maxSeconds": 21.12,
+          "seconds": [
+            19.72,
+            19.66,
+            21.12,
+            19.51,
+            19.44,
+            19.13,
+            19.35,
+            19.45,
+            19.23,
+            20.05
+          ]
+        },
+        "Groovy DSL": {
+          "builds": 10,
+          "medianSeconds": 17.48,
+          "minSeconds": 17.26,
+          "maxSeconds": 18.56,
+          "seconds": [
+            17.46,
+            17.5,
+            18.56,
+            17.71,
+            17.55,
+            17.41,
+            17.5,
+            17.26,
+            17.36,
+            17.3
+          ]
+        },
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 18.84,
+          "minSeconds": 17.81,
+          "maxSeconds": 20.1,
+          "seconds": [
+            18.04,
+            17.81,
+            19.03,
+            19.0,
+            18.96,
+            18.72,
+            20.1,
+            18.27,
+            18.35,
+            19.89
+          ]
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 1.03,
+        "Groovy DSL": 0.93
+      }
+    },
+    {
+      "scenario": "ideSyncIP",
+      "title": "IDE sync, isolated projects, no change",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 5.73,
+          "minSeconds": 5.38,
+          "maxSeconds": 6.0,
+          "seconds": [
+            5.89,
+            5.73,
+            5.38,
+            5.56,
+            6.0
+          ],
+          "seriesMedianSeconds": {
+            "ideSyncIP-kts": 5.73
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 5.36,
+          "minSeconds": 5.18,
+          "maxSeconds": 5.57,
+          "seconds": [
+            5.57,
+            5.36,
+            5.33,
+            5.54,
+            5.18
+          ],
+          "seriesMedianSeconds": {
+            "ideSyncIP-groovy": 5.36
+          }
+        },
+        "XDL": {
+          "builds": 5,
+          "medianSeconds": 5.84,
+          "minSeconds": 5.74,
+          "maxSeconds": 6.03,
+          "seconds": [
+            5.74,
+            5.88,
+            5.82,
+            6.03,
+            5.84
+          ],
+          "seriesMedianSeconds": {
+            "ideSyncIP-xdl": 5.84
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 0.98,
+        "Groovy DSL": 0.92
+      }
+    },
+    {
       "scenario": "ideSync",
-      "title": "IDE sync, project model",
+      "title": "IDE sync, no isolated projects, no change",
       "heap": "6 GiB",
       "results": {
         "Kotlin DSL": {
@@ -422,76 +789,8 @@
       }
     },
     {
-      "scenario": "ideSyncXdlSync",
-      "title": "IDE sync, project model and xdl-gradle-sync",
-      "heap": "6 GiB",
-      "results": {
-        "Kotlin DSL": {
-          "builds": 5,
-          "medianSeconds": 154.7,
-          "minSeconds": 137.3,
-          "maxSeconds": 175.99,
-          "seconds": [
-            156.08,
-            175.99,
-            154.7,
-            137.3,
-            147.04
-          ],
-          "configurationMedianSeconds": 9.32,
-          "seriesMedianSeconds": {
-            "ideSync-kts": 154.7
-          }
-        },
-        "Groovy DSL": {
-          "builds": 5,
-          "medianSeconds": 134.87,
-          "minSeconds": 130.5,
-          "maxSeconds": 145.23,
-          "seconds": [
-            130.5,
-            134.87,
-            136.8,
-            133.8,
-            145.23
-          ],
-          "configurationMedianSeconds": 6.22,
-          "seriesMedianSeconds": {
-            "ideSync-groovy": 134.87
-          }
-        },
-        "XDL": {
-          "builds": 10,
-          "medianSeconds": 143.09,
-          "projectModelMedianSeconds": 136.95,
-          "xdlGradleSync": {
-            "builds": 10,
-            "medianSeconds": 6.14,
-            "minSeconds": 5.83,
-            "maxSeconds": 6.54,
-            "seconds": [
-              5.83,
-              5.89,
-              5.93,
-              6.13,
-              6.51,
-              6.54,
-              6.15,
-              6.25,
-              6.31,
-              5.96
-            ]
-          }
-        }
-      },
-      "ratioToXdl": {
-        "Kotlin DSL": 1.08,
-        "Groovy DSL": 0.94
-      }
-    },
-    {
       "scenario": "xdlGradleSyncFirstUse",
-      "title": "xdl-gradle-sync alone, first use",
+      "title": "xdl-gradle-sync, first use",
       "heap": "6 GiB",
       "results": {
         "XDL": {
@@ -503,6 +802,136 @@
             18.38,
             18.28,
             18.35
+          ]
+        }
+      },
+      "ratioToXdl": {}
+    },
+    {
+      "scenario": "xdlGradleSyncIPSettingsEdit",
+      "title": "xdl-gradle-sync, isolated projects, edit of the settings file",
+      "heap": "6 GiB",
+      "results": {
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 3.56,
+          "minSeconds": 3.48,
+          "maxSeconds": 3.79,
+          "seconds": [
+            3.79,
+            3.71,
+            3.48,
+            3.56,
+            3.6,
+            3.57,
+            3.56,
+            3.53,
+            3.57,
+            3.54
+          ]
+        }
+      },
+      "ratioToXdl": {}
+    },
+    {
+      "scenario": "xdlGradleSyncIPMiss",
+      "title": "xdl-gradle-sync, isolated projects, cache miss",
+      "heap": "6 GiB",
+      "results": {
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 4.05,
+          "minSeconds": 3.69,
+          "maxSeconds": 5.03,
+          "seconds": [
+            5.03,
+            4.46,
+            4.14,
+            4.09,
+            4.31,
+            4.01,
+            3.85,
+            3.73,
+            3.7,
+            3.69
+          ]
+        }
+      },
+      "ratioToXdl": {}
+    },
+    {
+      "scenario": "xdlGradleSyncIPProjectEdit",
+      "title": "xdl-gradle-sync, isolated projects, edit of one project",
+      "heap": "6 GiB",
+      "results": {
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 3.49,
+          "minSeconds": 3.4,
+          "maxSeconds": 3.83,
+          "seconds": [
+            3.83,
+            3.52,
+            3.47,
+            3.53,
+            3.49,
+            3.44,
+            3.5,
+            3.44,
+            3.49,
+            3.4
+          ]
+        }
+      },
+      "ratioToXdl": {}
+    },
+    {
+      "scenario": "xdlGradleSyncIP",
+      "title": "xdl-gradle-sync, isolated projects, no change",
+      "heap": "6 GiB",
+      "results": {
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 4.58,
+          "minSeconds": 3.79,
+          "maxSeconds": 5.29,
+          "seconds": [
+            5.29,
+            4.99,
+            4.52,
+            4.78,
+            4.19,
+            4.04,
+            3.79,
+            4.26,
+            4.64,
+            4.76
+          ]
+        }
+      },
+      "ratioToXdl": {}
+    },
+    {
+      "scenario": "xdlGradleSync",
+      "title": "xdl-gradle-sync, no isolated projects, no change",
+      "heap": "6 GiB",
+      "results": {
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 6.14,
+          "minSeconds": 5.83,
+          "maxSeconds": 6.54,
+          "seconds": [
+            5.83,
+            5.89,
+            5.93,
+            6.13,
+            6.51,
+            6.54,
+            6.15,
+            6.25,
+            6.31,
+            5.96
           ]
         }
       },

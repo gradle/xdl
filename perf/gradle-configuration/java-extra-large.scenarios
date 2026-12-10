@@ -106,9 +106,10 @@ kts_warmDaemonIP    = ${base} ${isolated-projects} ${warm-daemon} {title = "Kotl
 groovy_warmDaemonIP = ${base} ${isolated-projects} ${warm-daemon} {title = "Groovy DSL. Warm daemon, CC miss, isolated projects"}
 xdl_warmDaemonIP    = ${base} ${isolated-projects} ${warm-daemon} {title = "XDL. Warm daemon, CC miss, isolated projects"}
 
-# A fetch of the model of `tooling-api` in a warm daemon, which stands for the part of an IDE sync
-# that Gradle does (`contributing/performance-measurements.md`, "What is measured"). `model` is
-# equal to `IDE_SYNC_MODEL` of `measure.py`; see `IDE_SYNC_MODEL`.
+# A fetch of the model of `tooling-api`, which stands for the part of an IDE sync that Gradle does
+# (`contributing/performance-measurements.md`, "What is measured"). The daemon is warm, but for the
+# scenarios of `ide-first-sync`. `model` is equal to `IDE_SYNC_MODEL` of `measure.py`; see
+# `IDE_SYNC_MODEL`.
 #
 # Deliberate: `ide-sync` does not derive from `base`, whose `tasks`, `gradle-args` and `run-using`
 # are those of a build of `classes --dry-run`. It states the other settings of `base` again, but for
@@ -128,6 +129,71 @@ ide-sync {
     "org.gradle.initialization.ConfigureBuildBuildOperationType"
   ]
 }
-kts_ideSync    = ${ide-sync} {title = "Kotlin DSL. IDE sync, project model"}
-groovy_ideSync = ${ide-sync} {title = "Groovy DSL. IDE sync, project model"}
-xdl_ideSync    = ${ide-sync} {title = "XDL. IDE sync, project model"}
+kts_ideSync    = ${ide-sync} {title = "Kotlin DSL. IDE sync, no isolated projects, no change"}
+groovy_ideSync = ${ide-sync} {title = "Groovy DSL. IDE sync, no isolated projects, no change"}
+xdl_ideSync    = ${ide-sync} {title = "XDL. IDE sync, no isolated projects, no change"}
+
+# With isolated projects and no change between two fetches, a measured fetch reuses the
+# configuration cache entry that the warm-ups write.
+kts_ideSyncIP    = ${ide-sync} ${isolated-projects} {title = "Kotlin DSL. IDE sync, isolated projects, no change"}
+groovy_ideSyncIP = ${ide-sync} ${isolated-projects} {title = "Groovy DSL. IDE sync, isolated projects, no change"}
+xdl_ideSyncIP    = ${ide-sync} ${isolated-projects} {title = "XDL. IDE sync, isolated projects, no change"}
+
+# A configuration cache miss at every fetch, the warm-ups included, as in `warm-daemon`.
+ide-sync-miss {
+  clear-configuration-cache-state-before = BUILD
+}
+kts_ideSyncIPMiss    = ${ide-sync} ${isolated-projects} ${ide-sync-miss} {title = "Kotlin DSL. IDE sync, isolated projects, cache miss"}
+groovy_ideSyncIPMiss = ${ide-sync} ${isolated-projects} ${ide-sync-miss} {title = "Groovy DSL. IDE sync, isolated projects, cache miss"}
+xdl_ideSyncIPMiss    = ${ide-sync} ${isolated-projects} ${ide-sync-miss} {title = "XDL. IDE sync, isolated projects, cache miss"}
+
+# The warm-ups and the measured builds of the Kotlin DSL and of the Groovy DSL are those of
+# `kts_buildLogicChangeIP` and `groovy_buildLogicChangeIP`. For the Kotlin DSL, the median of the
+# reference measurement of `contributing/performance-measurements.md` is 3m30s.
+kts_ideSyncIPBuildLogicChange = ${ide-sync} ${isolated-projects} ${build-logic-change} {
+  title = "Kotlin DSL. IDE sync, isolated projects, build-logic change"
+  warm-ups = 1
+  iterations = 3
+}
+groovy_ideSyncIPBuildLogicChange = ${ide-sync} ${isolated-projects} ${build-logic-change} {
+  title = "Groovy DSL. IDE sync, isolated projects, build-logic change"
+  warm-ups = 3
+}
+xdl_ideSyncIPBuildLogicChange = ${ide-sync} ${isolated-projects} ${xdl-build-logic-change} {
+  title = "XDL. IDE sync, isolated projects, build-logic change"
+}
+
+# A first sync: a new daemon, and before each fetch an empty Gradle user home, no cache of the build
+# and no output of `build-logic` (`contributing/performance-measurements.md`, "What is measured").
+# `measure.py` gives these scenarios a Gradle user home of their own; see
+# `FIRST_USE_HOME_SCENARIOS`.
+#
+# `clear-dir` keeps `gradle.properties`, which holds the JVM arguments that `measure.py` writes for
+# the builds of the Gradle user home.
+#
+# Deliberate: one warm-up, and not none. Gradle Profiler refuses `warm-ups = 0`, with "You can not
+# skip warm-ups". The warm-up is one more first sync, since the mutators also run before it.
+ide-first-sync {
+  daemon = cold
+  warm-ups = 1
+  iterations = 3
+  clear-dir = [{
+    schedule = BUILD
+    root = GRADLE_USER_HOME
+    target = "."
+    keep = ["gradle.properties"]
+  }]
+  delete-file = [{
+    schedule = BUILD
+    target = ".gradle"
+  }, {
+    schedule = BUILD
+    target = "build-logic/.gradle"
+  }, {
+    schedule = BUILD
+    target = "build-logic/build"
+  }]
+}
+kts_ideSyncIPFirstUse    = ${ide-sync} ${isolated-projects} ${ide-first-sync} {title = "Kotlin DSL. IDE first sync, isolated projects"}
+groovy_ideSyncIPFirstUse = ${ide-sync} ${isolated-projects} ${ide-first-sync} {title = "Groovy DSL. IDE first sync, isolated projects"}
+xdl_ideSyncIPFirstUse    = ${ide-sync} ${isolated-projects} ${ide-first-sync} {title = "XDL. IDE first sync, isolated projects"}

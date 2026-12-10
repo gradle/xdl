@@ -5,7 +5,7 @@
 
 default-scenarios = []
 
-# The settings of every scenario, but for those that a scenario states again
+# The settings of every scenario of `classes --dry-run`, but for those that a scenario states again
 # (`contributing/performance-measurements.md`, "What is measured"). `jvm-args` and
 # `org.gradle.workers.max` are equal to `JVM_ARGS` and `WORKERS` of `measure.py`; see `JVM_ARGS`.
 # With `measured-build-ops`, Gradle Profiler gives the time of the configuration phase beside the
@@ -105,3 +105,29 @@ warm-daemon {
 kts_warmDaemonIP    = ${base} ${isolated-projects} ${warm-daemon} {title = "Kotlin DSL. Warm daemon, CC miss, isolated projects"}
 groovy_warmDaemonIP = ${base} ${isolated-projects} ${warm-daemon} {title = "Groovy DSL. Warm daemon, CC miss, isolated projects"}
 xdl_warmDaemonIP    = ${base} ${isolated-projects} ${warm-daemon} {title = "XDL. Warm daemon, CC miss, isolated projects"}
+
+# A fetch of the model of `tooling-api` in a warm daemon, which stands for the part of an IDE sync
+# that Gradle does (`contributing/performance-measurements.md`, "What is measured"). `model` is
+# equal to `IDE_SYNC_MODEL` of `measure.py`; see `IDE_SYNC_MODEL`.
+#
+# Deliberate: `ide-sync` does not derive from `base`, whose `tasks`, `gradle-args` and `run-using`
+# are those of a build of `classes --dry-run`. It states the other settings of `base` again, but for
+# `daemon`. A change to one of them in `base` goes with the same change here.
+ide-sync {
+  tooling-api {
+    model = "org.gradle.tooling.model.idea.IdeaProject"
+  }
+  daemon = warm
+  warm-ups = 2
+  iterations = 5
+  jvm-args = ["-Xmx6g", "-XX:-MaxFDLimit", "-Dfile.encoding=UTF-8"]
+  system-properties {
+    "org.gradle.workers.max" = "8"
+  }
+  measured-build-ops = [
+    "org.gradle.initialization.ConfigureBuildBuildOperationType"
+  ]
+}
+kts_ideSync    = ${ide-sync} {title = "Kotlin DSL. IDE sync, project model"}
+groovy_ideSync = ${ide-sync} {title = "Groovy DSL. IDE sync, project model"}
+xdl_ideSync    = ${ide-sync} {title = "XDL. IDE sync, project model"}

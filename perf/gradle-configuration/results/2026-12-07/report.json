@@ -1,6 +1,6 @@
 {
-  "format": 1,
-  "generated": "2026-12-07T21:33:27Z",
+  "format": 2,
+  "generated": "2026-12-10T11:49:01Z",
   "run": {
     "started": "2026-12-07T13:10:58Z",
     "gradleVersion": "9.10.0-20261207130424+0000",
@@ -37,6 +37,7 @@
     "jvmArgs": "-Xmx6g -XX:-MaxFDLimit -Dfile.encoding=UTF-8",
     "workers": 8,
     "statistic": "the median of the measured builds",
+    "ideSyncModel": "org.gradle.tooling.model.idea.IdeaProject",
     "scenarios": "perf/gradle-configuration/java-extra-large.scenarios"
   },
   "comparison": [
@@ -351,6 +352,161 @@
         "Kotlin DSL": 0.95,
         "Groovy DSL": 0.98
       }
+    },
+    {
+      "scenario": "ideSync",
+      "title": "IDE sync, project model",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 154.7,
+          "minSeconds": 137.3,
+          "maxSeconds": 175.99,
+          "seconds": [
+            156.08,
+            175.99,
+            154.7,
+            137.3,
+            147.04
+          ],
+          "configurationMedianSeconds": 9.32,
+          "seriesMedianSeconds": {
+            "ideSync-kts": 154.7
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 134.87,
+          "minSeconds": 130.5,
+          "maxSeconds": 145.23,
+          "seconds": [
+            130.5,
+            134.87,
+            136.8,
+            133.8,
+            145.23
+          ],
+          "configurationMedianSeconds": 6.22,
+          "seriesMedianSeconds": {
+            "ideSync-groovy": 134.87
+          }
+        },
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 136.95,
+          "minSeconds": 127.94,
+          "maxSeconds": 193.11,
+          "seconds": [
+            192.23,
+            193.11,
+            177.99,
+            127.94,
+            130.9,
+            138.45,
+            128.83,
+            132.05,
+            135.44,
+            139.04
+          ],
+          "configurationMedianSeconds": 5.97,
+          "seriesMedianSeconds": {
+            "ideSync-xdl-a": 177.99,
+            "ideSync-xdl-b": 135.44
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 1.13,
+        "Groovy DSL": 0.98
+      }
+    },
+    {
+      "scenario": "ideSyncXdlSync",
+      "title": "IDE sync, project model and xdl-gradle-sync",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 154.7,
+          "minSeconds": 137.3,
+          "maxSeconds": 175.99,
+          "seconds": [
+            156.08,
+            175.99,
+            154.7,
+            137.3,
+            147.04
+          ],
+          "configurationMedianSeconds": 9.32,
+          "seriesMedianSeconds": {
+            "ideSync-kts": 154.7
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 134.87,
+          "minSeconds": 130.5,
+          "maxSeconds": 145.23,
+          "seconds": [
+            130.5,
+            134.87,
+            136.8,
+            133.8,
+            145.23
+          ],
+          "configurationMedianSeconds": 6.22,
+          "seriesMedianSeconds": {
+            "ideSync-groovy": 134.87
+          }
+        },
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 143.09,
+          "projectModelMedianSeconds": 136.95,
+          "xdlGradleSync": {
+            "builds": 10,
+            "medianSeconds": 6.14,
+            "minSeconds": 5.83,
+            "maxSeconds": 6.54,
+            "seconds": [
+              5.83,
+              5.89,
+              5.93,
+              6.13,
+              6.51,
+              6.54,
+              6.15,
+              6.25,
+              6.31,
+              5.96
+            ]
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 1.08,
+        "Groovy DSL": 0.94
+      }
+    },
+    {
+      "scenario": "xdlGradleSyncFirstUse",
+      "title": "xdl-gradle-sync alone, first use",
+      "heap": "6 GiB",
+      "results": {
+        "XDL": {
+          "builds": 3,
+          "medianSeconds": 18.35,
+          "minSeconds": 18.28,
+          "maxSeconds": 18.38,
+          "seconds": [
+            18.38,
+            18.28,
+            18.35
+          ]
+        }
+      },
+      "ratioToXdl": {}
     },
     {
       "scenario": "cachedScripts3g",

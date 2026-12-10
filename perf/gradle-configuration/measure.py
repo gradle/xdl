@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The measurement of the configuration time of one large build in the Kotlin DSL, the Groovy DSL
-and XDL.
+"""The measurement of the configuration time, and of the time of an IDE sync, of one large build in
+the Kotlin DSL, the Groovy DSL and XDL.
 
 The procedure, the scenarios and what a result means are `contributing/performance-measurements.md`.
 
@@ -20,8 +20,9 @@ directory, which is the work directory by default. The report holds no path of t
 can be committed.
 
 `run` does not measure again a series that has measured builds in the work directory, so that the
-same command resumes a run that stopped. Nor does it take again a CPU capture that has its stacks
-there. A new work directory gives a new measurement.
+same command resumes a run that stopped. Nor does it time again a run of `xdl-gradle-sync` that has
+its row there, or take again a CPU capture that has its stacks there. A new work directory gives a
+new measurement.
 """
 import argparse
 import csv
@@ -58,10 +59,16 @@ SCENARIOS = [
     ("buildLogicChangeIP", "Build-logic change, isolated projects"),
     ("cachedScripts", "Cold daemon, cached scripts"),
     ("warmDaemonIP", "Warm daemon, CC miss, isolated projects"),
+    ("ideSync", "IDE sync, project model"),
+    ("ideSyncXdlSync", "IDE sync, project model and xdl-gradle-sync"),
+    ("xdlGradleSyncFirstUse", "xdl-gradle-sync alone, first use"),
     ("cachedScripts3g", "Cold daemon, cached scripts, 3 GiB heap"),
 ]
 TITLE = dict(SCENARIOS)
 OPTIONAL_SCENARIOS = {"cachedScripts3g"}
+# The scenarios of a report for which `run` measures no build. `build_report` computes their rows
+# from the results of other scenarios.
+DERIVED_SCENARIOS = {"ideSyncXdlSync"}
 # The heap that a report names for a scenario whose `jvm-args` in `java-extra-large.scenarios` set
 # another heap than `JVM_ARGS`. A change to the heap of such a scenario goes with the same change
 # here.
@@ -69,8 +76,9 @@ HEAP = {"cachedScripts3g": "3 GiB"}
 
 # The series that Gradle Profiler measures, in the order of a run: the directory of the series, its
 # scenario, its DSL, and whether the run removes the compiled scripts first
-# (`contributing/performance-measurements.md`, "2. Measure"). XDL takes the cold series before and
-# after the other two DSLs, so that the report shows the drift of the machine between them.
+# (`contributing/performance-measurements.md`, "2. Measure"). XDL takes the cold series and the IDE
+# sync series before and after the other two DSLs, so that the report shows the drift of the machine
+# between them.
 PROFILER_SERIES = [
     ("cachedScripts-xdl-a", "cachedScripts", "xdl", False),
     ("cachedScripts-groovy", "cachedScripts", "groovy", False),
@@ -87,11 +95,15 @@ PROFILER_SERIES = [
     ("warmDaemonIP-xdl", "warmDaemonIP", "xdl", False),
     ("warmDaemonIP-groovy", "warmDaemonIP", "groovy", False),
     ("warmDaemonIP-kts", "warmDaemonIP", "kts", False),
+    ("ideSync-xdl-a", "ideSync", "xdl", False),
+    ("ideSync-groovy", "ideSync", "groovy", False),
+    ("ideSync-kts", "ideSync", "kts", False),
+    ("ideSync-xdl-b", "ideSync", "xdl", False),
 ]
 
 # The daemon arguments and the workers of a first-use build. They are equal to `jvm-args` and
-# `org.gradle.workers.max` of `base` in `java-extra-large.scenarios`. A change to one file goes with
-# the same change to the other.
+# `org.gradle.workers.max` of `base` and of `ide-sync` in `java-extra-large.scenarios`. A change to
+# one file goes with the same change to the other.
 JVM_ARGS = "-Xmx6g -XX:-MaxFDLimit -Dfile.encoding=UTF-8"
 WORKERS = 8
 # A build-logic change writes the compiled scripts of every project again, and a series of the
@@ -99,7 +111,13 @@ WORKERS = 8
 # free inodes fails the series in its middle, with "No space left on device".
 INODES_OF_A_SCRIPT_SERIES = 1_500_000
 # The version of the format of `report.json`.
-REPORT_FORMAT = 1
+REPORT_FORMAT = 2
+# The model that a measured build of `ideSync` fetches, which a report names in its `method`. It is
+# equal to `model` of `ide-sync` in `java-extra-large.scenarios`. A change to one file goes with the
+# same change to the other.
+IDE_SYNC_MODEL = "org.gradle.tooling.model.idea.IdeaProject"
+XDL_GRADLE_SYNC_WARM_UPS = 3
+XDL_GRADLE_SYNC_RUNS = 10
 
 # The scenario of a CPU capture, which builds only XDL (`contributing/performance-measurements.md`,
 # "What is measured").
@@ -229,6 +247,7 @@ class Run:
         self.first_use_home = os.path.join(self.work, "first-use-gradle-user-home")
         self.first_use_dir = os.path.join(self.work, "first-use")
         self.cpu_shares_dir = os.path.join(self.work, "cpu-shares")
+        self.xdl_gradle_sync_dir = os.path.join(self.work, "xdl-gradle-sync")
         self.env = dict(os.environ)
         if args.java_home:
             self.env["JAVA_HOME"] = os.path.abspath(args.java_home)
@@ -277,13 +296,14 @@ class Run:
             fail("%s holds results of another commit of the testbed; name a new work directory" % self.work)
         write_json(path, description)
 
-    def step(self, name, command, cwd=None, log=None):
+    def step(self, name, command, cwd=None, log=None, env=None):
         print("== %s  %s" % (datetime.datetime.now().strftime("%F %T"), name), flush=True)
+        env = env or self.env
         if log:
             with open(log, "w") as out:
-                code = subprocess.call(command, cwd=cwd, env=self.env, stdout=out, stderr=subprocess.STDOUT)
+                code = subprocess.call(command, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT)
         else:
-            code = subprocess.call(command, cwd=cwd, env=self.env)
+            code = subprocess.call(command, cwd=cwd, env=env)
         if code != 0:
             print("== FAILED: %s" % name, flush=True)
             self.failures.append(name)
@@ -314,9 +334,9 @@ class Run:
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def first_use(self, dsl, runs):
-        """Times the first-use builds of `dsl` that `first-use.csv` lacks, up to `runs`: builds with
-        no Gradle user home and no output of an earlier build. Each build adds its row to
-        `first-use.csv`, and a build that fails ends the series.
+        """Times the first-use builds of `dsl` that `first-use.csv` of `first_use_dir` lacks, up to
+        `runs`: builds with no Gradle user home and no output of an earlier build. Each build adds
+        its row to that table, and a build that fails ends the series.
 
         Deliberate: the script times these builds, and not a scenario of Gradle Profiler. The
         mutators of Gradle Profiler clear the Gradle user home and the caches of the build, and not
@@ -352,6 +372,92 @@ class Run:
             print("   %.1f s, a Gradle user home of %d MiB" % (seconds, size // 2**20), flush=True)
         shutil.rmtree(self.first_use_home, ignore_errors=True)
 
+    def xdl_gradle_sync(self, warm_ups, runs):
+        """Times the runs of `xdl-gradle-sync sync` on the XDL build that `xdl-gradle-sync.csv` lacks,
+        up to `runs`, after `warm_ups` runs whose time it does not keep. Each measured run adds its
+        row to `xdl-gradle-sync.csv`, and a run that fails ends the series. A resumed series runs
+        its warm-ups again.
+
+        Deliberate: the script times the program, and not a scenario of Gradle Profiler. Gradle
+        Profiler runs no external program as a measured build.
+        """
+        table = os.path.join(self.xdl_gradle_sync_dir, "xdl-gradle-sync.csv")
+        os.makedirs(self.xdl_gradle_sync_dir, exist_ok=True)
+        if not os.path.isfile(table):
+            with open(table, "w") as out:
+                out.write("run,wallClockSeconds\n")
+        with open(table) as source:
+            done = sum(1 for _ in csv.DictReader(source))
+        if done >= runs:
+            print("== xdl-gradle-sync is measured already")
+            return
+        tool = os.path.join(self.distribution, "tools", "bin", "xdl-gradle-sync")
+        build = os.path.join(self.testbed, BUILD["xdl"])
+        # The daemon of the program then takes the JVM arguments of `gradle.properties` in the Gradle
+        # user home of the run, which `run` writes, and not the 32 GiB heap that the testbed asks for.
+        env = dict(self.env, GRADLE_USER_HOME=self.user_home)
+        command = [tool, "sync", build, "--gradle-installation", self.distribution]
+        for run in range(1 - warm_ups, runs + 1):
+            if 0 < run <= done:
+                continue
+            name = ("xdl-gradle-sync, run %d of %d" % (run, runs) if run > 0
+                    else "xdl-gradle-sync, warm-up %d of %d" % (run + warm_ups, warm_ups))
+            start = time.monotonic()
+            passed = self.step(name, command, env=env, log=os.path.join(
+                self.xdl_gradle_sync_dir, "run-%d.log" % run if run > 0 else "warm-up-%d.log" % (run + warm_ups)))
+            seconds = time.monotonic() - start
+            if not passed:
+                break
+            if run > 0:
+                with open(table, "a") as out:
+                    out.write("%d,%.2f\n" % (run, seconds))
+                print("   %.2f s" % seconds, flush=True)
+        subprocess.call([self.gradle, "--stop", "-g", self.user_home], env=self.env,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def xdl_gradle_sync_first_use(self, runs):
+        """Times the first-use runs of `xdl-gradle-sync sync` on the XDL build that `first-use.csv`
+        of `xdl_gradle_sync_dir` lacks, up to `runs`. Such a run has the state of a build of
+        `first_use`, and no build of Gradle runs before it
+        (`contributing/performance-measurements.md`, "What is measured"). Its Gradle user home holds
+        only a `gradle.properties` with `JVM_ARGS`. Each run adds its row to the table, and a run
+        that fails ends the series.
+
+        Deliberate: the script times the program, and not a scenario of Gradle Profiler; see
+        `xdl_gradle_sync`.
+        """
+        table = os.path.join(self.xdl_gradle_sync_dir, "first-use.csv")
+        os.makedirs(self.xdl_gradle_sync_dir, exist_ok=True)
+        if not os.path.isfile(table):
+            with open(table, "w") as out:
+                out.write("run,wallClockSeconds\n")
+        with open(table) as source:
+            done = sum(1 for _ in csv.DictReader(source))
+        build = os.path.join(self.testbed, BUILD["xdl"])
+        env = dict(self.env, GRADLE_USER_HOME=self.first_use_home)
+        for run in range(done + 1, runs + 1):
+            self.stop_first_use_daemons()
+            for directory in (self.first_use_home, os.path.join(build, ".gradle"),
+                              os.path.join(build, "build-logic", ".gradle"),
+                              os.path.join(build, "build-logic", "build")):
+                shutil.rmtree(directory, ignore_errors=True)
+            # The daemon of the program takes its JVM arguments from this file, as in `xdl_gradle_sync`.
+            os.makedirs(self.first_use_home)
+            with open(os.path.join(self.first_use_home, "gradle.properties"), "w") as out:
+                out.write("org.gradle.jvmargs=%s\n" % JVM_ARGS)
+            start = time.monotonic()
+            passed = self.step("xdlGradleSyncFirstUse, run %d of %d" % (run, runs),
+                               [os.path.join(self.distribution, "tools", "bin", "xdl-gradle-sync"), "sync", build,
+                                "--gradle-installation", self.distribution],
+                               env=env, log=os.path.join(self.xdl_gradle_sync_dir, "first-use-%d.log" % run))
+            seconds = time.monotonic() - start
+            self.stop_first_use_daemons()
+            if not passed:
+                return
+            with open(table, "a") as out:
+                out.write("%d,%.2f\n" % (run, seconds))
+            print("   %.2f s" % seconds, flush=True)
+        shutil.rmtree(self.first_use_home, ignore_errors=True)
 
     def cpu_capture(self, capture, captures):
         """Takes the CPU capture number `capture` of `captures`, one build of `CPU_SHARE_SCENARIO`
@@ -383,11 +489,12 @@ def stacks_of(capture_dir):
 
 
 def run(args):
-    selected = set(args.scenarios.split(",")) if args.scenarios else {s for s, _ in SCENARIOS} - OPTIONAL_SCENARIOS
+    measurable = [s for s, _ in SCENARIOS if s not in DERIVED_SCENARIOS]
+    selected = set(args.scenarios.split(",")) if args.scenarios else set(measurable) - OPTIONAL_SCENARIOS
     selected |= set(args.also.split(",")) if args.also else set()
-    unknown = selected - set(TITLE)
+    unknown = selected - set(measurable)
     if unknown:
-        fail("no scenario %s; the scenarios are %s" % (", ".join(sorted(unknown)), ", ".join(TITLE)))
+        fail("no scenario %s; the scenarios are %s" % (", ".join(sorted(unknown)), ", ".join(measurable)))
     dsls = args.dsls.split(",") if args.dsls else [dsl for dsl, _, _ in DSLS]
     if set(dsls) - set(LABEL):
         fail("the DSLs are %s" % ", ".join(LABEL))
@@ -404,6 +511,10 @@ def run(args):
     for name, scenario, dsl, prune in PROFILER_SERIES:
         if scenario in selected and dsl in dsls:
             measurement.profiler_series(name, scenario, dsl, prune)
+    if "ideSync" in selected and "xdl" in dsls:
+        measurement.xdl_gradle_sync(XDL_GRADLE_SYNC_WARM_UPS, XDL_GRADLE_SYNC_RUNS)
+    if "xdlGradleSyncFirstUse" in selected and "xdl" in dsls:
+        measurement.xdl_gradle_sync_first_use(args.first_use_runs)
     if "firstUse" in selected:
         for dsl in ("xdl", "groovy", "kts"):
             if dsl in dsls:
@@ -441,8 +552,10 @@ def collect(work):
     `{(scenario, dsl): {"total": [...], "configuration": [...], "series": {...}}}`.
 
     An entry pools the series of its scenario and its DSL, such as the two cold series of XDL, and
-    its `series` holds the median total time of each. An entry of the first use has `userHomeBytes`
-    in place of `configuration` and `series`.
+    its `series` holds the median total time of each. An entry of `firstUse` has `userHomeBytes` in
+    place of `configuration` and `series`. The entry `("xdlGradleSync", "xdl")` has only `total`,
+    the times of the measured runs of `xdl-gradle-sync` with a warm daemon. So has the entry
+    `("xdlGradleSyncFirstUse", "xdl")`, for the first-use runs of the program.
     """
     results = {}
     for path in sorted(glob.glob(os.path.join(work, "series", "*", "benchmark.json"))):
@@ -466,6 +579,18 @@ def collect(work):
                 entry = results.setdefault(("firstUse", row["dsl"]), {"total": [], "userHomeBytes": []})
                 entry["total"].append(float(row["wallClockSeconds"]))
                 entry["userHomeBytes"].append(int(row["userHomeBytes"]))
+    table = os.path.join(work, "xdl-gradle-sync", "xdl-gradle-sync.csv")
+    if os.path.isfile(table):
+        with open(table) as source:
+            seconds = [float(row["wallClockSeconds"]) for row in csv.DictReader(source)]
+        if seconds:
+            results[("xdlGradleSync", "xdl")] = {"total": seconds}
+    table = os.path.join(work, "xdl-gradle-sync", "first-use.csv")
+    if os.path.isfile(table):
+        with open(table) as source:
+            seconds = [float(row["wallClockSeconds"]) for row in csv.DictReader(source)]
+        if seconds:
+            results[("xdlGradleSyncFirstUse", "xdl")] = {"total": seconds}
     return results
 
 
@@ -613,13 +738,34 @@ def build_report(work):
     A row of its `comparison` holds, for a scenario with results, the summary of each DSL under the
     label of the DSL. Its `ratioToXdl` is the median of each other DSL divided by the median of XDL.
     Its `cpuShares` is null for a work directory with no CPU capture; see `collect_cpu_shares`.
+
+    The row of `ideSyncXdlSync` holds no measured build (`contributing/performance-measurements.md`,
+    "What is measured"). Its result of XDL has the median of `ideSync` plus the median of the runs
+    of `xdl-gradle-sync` as its `medianSeconds`, beside the first median and the summary of those
+    runs. Its `builds` is the number of the measured builds of `ideSync`. Its results of the other
+    DSLs are those of `ideSync`. A report has the row only when XDL has results of both.
+
+    The row of `xdlGradleSyncFirstUse` has a result of XDL only, whose `builds` is the number of the
+    first-use runs of `xdl-gradle-sync`.
     """
     results = collect(work)
     if not results:
         fail("no results in %s" % work)
     comparison = []
+    tool = results.get(("xdlGradleSync", "xdl"))
     for scenario, title in SCENARIOS:
         row = {"scenario": scenario, "title": title, "heap": HEAP.get(scenario, "6 GiB"), "results": {}}
+        if scenario == "ideSyncXdlSync":
+            model = next((r["results"] for r in comparison if r["scenario"] == "ideSync"), {})
+            if tool and "XDL" in model:
+                row["results"] = {label: dict(result) for label, result in model.items() if label != "XDL"}
+                sync = summary(tool["total"])
+                row["results"]["XDL"] = {
+                    "builds": model["XDL"]["builds"],
+                    "medianSeconds": round(model["XDL"]["medianSeconds"] + sync["medianSeconds"], 2),
+                    "projectModelMedianSeconds": model["XDL"]["medianSeconds"],
+                    "xdlGradleSync": sync,
+                }
         for dsl, label, _ in DSLS:
             entry = results.get((scenario, dsl))
             if not entry:
@@ -644,6 +790,7 @@ def build_report(work):
         "run": published_run(read_json(os.path.join(work, "run.json")) or {}),
         "method": {"tasks": "classes --dry-run", "jvmArgs": JVM_ARGS, "workers": WORKERS,
                    "statistic": "the median of the measured builds",
+                   "ideSyncModel": IDE_SYNC_MODEL,
                    "scenarios": os.path.relpath(SCENARIO_FILE, XDL_CHECKOUT)},
         "comparison": comparison,
         "cpuShares": collect_cpu_shares(work),
@@ -687,7 +834,9 @@ def source_text(state):
 def markdown(result):
     lines = ["# Configuration time: Kotlin DSL, Groovy DSL and XDL", "",
              "The median of the total time of `classes --dry-run`, with the median of the configuration "
-             "phase where Gradle Profiler measured it, and the number of measured builds.", "",
+             "phase where Gradle Profiler measured it, and the number of measured builds. An IDE sync is "
+             "a fetch of the model `IdeaProject` over the Tooling API, and not `classes --dry-run`. A row of "
+             "`xdl-gradle-sync` alone is a run of that program, with no build of `classes`.", "",
              "| Scenario | Kotlin DSL | Groovy DSL | XDL | Kotlin DSL / XDL | Groovy DSL / XDL |",
              "|---|---|---|---|---|---|"]
     for row in result["comparison"]:
@@ -696,6 +845,11 @@ def markdown(result):
             r = row["results"].get(label)
             if not r:
                 cells.append("–")
+                continue
+            if "xdlGradleSync" in r:
+                cells.append("%s (project model %s, xdl-gradle-sync %s with n=%d)" % (
+                    seconds_text(r["medianSeconds"]), seconds_text(r["projectModelMedianSeconds"]),
+                    seconds_text(r["xdlGradleSync"]["medianSeconds"]), r["xdlGradleSync"]["builds"]))
                 continue
             configuration = r.get("configurationMedianSeconds")
             cells.append("%s (%sn=%d)" % (seconds_text(r["medianSeconds"]),
@@ -713,6 +867,11 @@ def markdown(result):
     series = cold and cold["results"].get("XDL", {}).get("seriesMedianSeconds")
     if series and len(series) > 1:
         lines += ["", "The cold series of XDL, before and after the other two DSLs: %s."
+                  % ", ".join(seconds_text(value) for _, value in sorted(series.items()))]
+    sync = next((row for row in result["comparison"] if row["scenario"] == "ideSync"), None)
+    series = sync and sync["results"].get("XDL", {}).get("seriesMedianSeconds")
+    if series and len(series) > 1:
+        lines += ["", "The IDE sync series of XDL, before and after the other two DSLs: %s."
                   % ", ".join(seconds_text(value) for _, value in sorted(series.items()))]
     shares = result.get("cpuShares")
     if shares:
@@ -747,13 +906,14 @@ SVG_COLORS = {"Kotlin DSL": "#7f52ff", "Groovy DSL": "#4298b8", "XDL": "#02303a"
 
 
 def svg(result):
-    """The chart of a report: for each scenario, a bar per DSL for the median of its total time.
+    """The chart of a report: for each row of its `comparison`, a bar per DSL for the
+    `medianSeconds` of its result.
 
     Deliberate: each scenario has a scale of its own, and the chart has no scale for all of them. In
     the reference measurement of `contributing/performance-measurements.md`, the medians of two
     scenarios differ by a factor of 20.
     """
-    width, left, right, bar, gap, group_gap = 840, 290, 210, 16, 4, 22
+    width, left, right, bar, gap, group_gap = 880, 330, 210, 16, 4, 22
     rows = result["comparison"]
     shares = result.get("cpuShares")
     height = 74 + sum(len(row["results"]) * (bar + gap) + group_gap for row in rows) + (38 if shares else 22)
@@ -762,7 +922,7 @@ def svg(result):
            % (width, height, width, height),
            '<rect width="100%" height="100%" fill="#ffffff"/>',
            '<text x="16" y="26" font-size="15" font-weight="600" fill="#1f2328">'
-           'Time of classes --dry-run, 8,190 projects (median, lower is better)</text>']
+           'Time of classes --dry-run, of an IDE sync or of xdl-gradle-sync, 8,190 projects (median, lower is better)</text>']
     x = 16
     for _, label, _ in DSLS:
         out.append('<rect x="%d" y="40" width="12" height="12" rx="2" fill="%s"/>' % (x, SVG_COLORS[label]))
@@ -820,8 +980,8 @@ def report(args):
 
 def main():
     """Runs the script, whose command line is the docstring of the module and the help of each
-    command. It exits with 1 when a command fails, or a series or a CPU capture failed. argparse
-    exits with 2 for a usage error.
+    command. It exits with 1 when a command fails, or a series, a run of `xdl-gradle-sync` or a CPU
+    capture failed. argparse exits with 2 for a usage error.
     """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -839,7 +999,7 @@ def main():
     command.add_argument("--scenarios", help="the scenarios to measure, with commas (default: all but the 3 GiB heap)")
     command.add_argument("--also", help="scenarios to measure beside the default ones, such as cachedScripts3g")
     command.add_argument("--dsls", help="the DSLs to measure, of kts, groovy and xdl, with commas (default: all)")
-    command.add_argument("--first-use-runs", type=int, default=3, help="the builds of a first use per DSL (default: 3)")
+    command.add_argument("--first-use-runs", type=int, default=3, help="the builds of a first use per DSL, and the first-use runs of xdl-gradle-sync (default: 3)")
     command.add_argument("--cpu-captures", type=int, default=0,
                          help="the async-profiler captures of an XDL build-logic change, for the CPU shares (default: 0)")
     command.add_argument("--out", help="where the report goes (default: the work directory)")

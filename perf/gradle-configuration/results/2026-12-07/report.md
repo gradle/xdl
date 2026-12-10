@@ -1,6 +1,6 @@
 # Configuration time: Kotlin DSL, Groovy DSL and XDL
 
-The median of the total time of `classes --dry-run`, with the median of the configuration phase where Gradle Profiler measured it, and the number of measured builds.
+The median of the total time of `classes --dry-run`, with the median of the configuration phase where Gradle Profiler measured it, and the number of measured builds. An IDE sync is a fetch of the model `IdeaProject` over the Tooling API, and not `classes --dry-run`. A row of `xdl-gradle-sync` alone is a run of that program, with no build of `classes`.
 
 | Scenario | Kotlin DSL | Groovy DSL | XDL | Kotlin DSL / XDL | Groovy DSL / XDL |
 |---|---|---|---|---|---|
@@ -9,11 +9,16 @@ The median of the total time of `classes --dry-run`, with the median of the conf
 | Build-logic change, isolated projects | 3m30s (configuration 3m01s, n=3) | 1m00s (configuration 35.7s, n=5) | 30.0s (configuration 5.0s, n=5) | 7.0× | 2.0× |
 | Cold daemon, cached scripts | 42.0s (configuration 25.6s, n=5) | 45.4s (configuration 28.5s, n=5) | 24.6s (configuration 7.8s, n=10) | 1.7× | 1.9× |
 | Warm daemon, CC miss, isolated projects | 20.0s (configuration 3.0s, n=10) | 20.6s (configuration 2.9s, n=10) | 21.1s (configuration 2.9s, n=10) | 0.9× | 1.0× |
+| IDE sync, project model | 2m35s (configuration 9.3s, n=5) | 2m15s (configuration 6.2s, n=5) | 2m17s (configuration 6.0s, n=10) | 1.1× | 1.0× |
+| IDE sync, project model and xdl-gradle-sync | 2m35s (configuration 9.3s, n=5) | 2m15s (configuration 6.2s, n=5) | 2m23s (project model 2m17s, xdl-gradle-sync 6.1s with n=10) | 1.1× | 0.9× |
+| xdl-gradle-sync alone, first use | – | – | 18.4s (n=3) | – | – |
 | Cold daemon, cached scripts, 3 GiB heap | 1m57s (configuration 26.1s, n=5) | – | 25.4s (configuration 7.8s, n=5) | 4.6× | – |
 
 The Gradle user home after a first use: Kotlin DSL 984 MiB, Groovy DSL 558 MiB, XDL 191 MiB.
 
 The cold series of XDL, before and after the other two DSLs: 23.6s, 24.7s.
+
+The IDE sync series of XDL, before and after the other two DSLs: 2m58s, 2m15s.
 
 The CPU samples of an XDL build of `Build-logic change`, by the code that a stack holds: the median of 3 captures of about 7149 samples each.
 

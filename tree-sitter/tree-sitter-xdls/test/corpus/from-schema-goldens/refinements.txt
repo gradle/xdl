@@ -1,0 +1,297 @@
+==================
+positive Int via comparison
+==================
+
+type Positive = Int where it > 0
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (comparison_predicate
+        value: (int_literal)))))
+
+==================
+not-zero Int via inequality
+==================
+
+type NonZero = Int where it != 0
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (comparison_predicate
+        value: (int_literal)))))
+
+==================
+equality on Symbol
+==================
+
+type AlwaysOn = Symbol where it == :on
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (comparison_predicate
+        value: (symbol_literal)))))
+
+==================
+comparison with Float literal
+==================
+
+type Probability = Float where it >= 0.0
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (comparison_predicate
+        value: (float_literal)))))
+
+==================
+int range membership
+==================
+
+type Port = Int where it in 1..65535
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (range_membership_predicate
+        lo: (int_literal)
+        hi: (int_literal)))))
+
+==================
+range bounds preserved as literals
+==================
+
+type X = Int where it in 5..1
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (range_membership_predicate
+        lo: (int_literal)
+        hi: (int_literal)))))
+
+==================
+set membership over symbols
+==================
+
+type Mode = Symbol where it in [:on, :off, :auto]
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (set_membership_predicate
+        (symbol_literal)
+        (symbol_literal)
+        (symbol_literal)))))
+
+==================
+set membership over strings
+==================
+
+type Tier = String where it in ["bronze", "silver", "gold"]
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (set_membership_predicate
+        (string_literal)
+        (string_literal)
+        (string_literal)))))
+
+==================
+single-element set
+==================
+
+type One = Int where it in [1]
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (set_membership_predicate
+        (int_literal)))))
+
+==================
+trailing comma in set membership
+==================
+
+type Mode = Symbol where it in [:on, :off,]
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (set_membership_predicate
+        (symbol_literal)
+        (symbol_literal)))))
+
+==================
+regex via raw string
+==================
+
+type PackageName = String where it matches r"[a-z][a-z0-9-]*"
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (matches_predicate
+        pattern: (raw_string_literal)))))
+
+==================
+regex via regular string with escapes
+==================
+
+type Digits = String where it matches "\\d+"
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (matches_predicate
+        pattern: (string_literal
+          (escape_sequence))))))
+
+==================
+regex with anchors
+==================
+
+type Anchored = String where it matches r"^[a-z]+$"
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (matches_predicate
+        pattern: (raw_string_literal)))))
+
+==================
+length comparison
+==================
+
+type ShortName = String where length <= 32
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (comparison_predicate
+        value: (int_literal)))))
+
+==================
+length range membership
+==================
+
+type Token = String where length in 1..64
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (range_membership_predicate
+        lo: (int_literal)
+        hi: (int_literal)))))
+
+==================
+length equality
+==================
+
+type Eight = String where length == 8
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (comparison_predicate
+        value: (int_literal)))))
+
+==================
+refinement type referenced in a property
+==================
+
+type Port = Int where it in 1..65535
+
+root Server {
+  server {
+    port: Port = 8080
+  }
+}
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (refined_type
+      base: (primitive_type)
+      predicate: (range_membership_predicate
+        lo: (int_literal)
+        hi: (int_literal))))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (type_ref
+          (qualified_name
+            (identifier)))
+        default: (int_literal)))))

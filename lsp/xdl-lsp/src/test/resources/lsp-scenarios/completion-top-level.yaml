@@ -1,0 +1,111 @@
+cases:
+  - name: Empty .xdl file — every root block-name surfaces
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              version: String
+            }
+          }
+          root JavaApp {
+            javaApp {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: "<CURSOR>"
+    expectedCompletions:
+      - label: javaApp
+        kind: Class
+        detail: "root JavaApp"
+        insertText: "javaApp {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: versionCatalog
+        kind: Class
+        detail: "root VersionCatalog"
+        insertText: "versionCatalog {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: After an existing top-level body — roots still surface
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              version: String
+            }
+          }
+          root JavaApp {
+            javaApp {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            version "1.0"
+          }
+          <CURSOR>
+    expectedCompletions:
+      - label: javaApp
+        kind: Class
+        detail: "root JavaApp"
+        insertText: "javaApp {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: versionCatalog
+        kind: Class
+        detail: "root VersionCatalog"
+        insertText: "versionCatalog {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: Root doc comment surfaces as completion-item documentation
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Catalog of versioned **library** entries.
+          /// One per dependency the build pulls in.
+          root VersionCatalog {
+            versionCatalog {
+              version: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: "<CURSOR>"
+    expectedCompletions:
+      - label: versionCatalog
+        kind: Class
+        detail: "root VersionCatalog"
+        insertText: "versionCatalog {\n  $0\n}"
+        insertTextFormat: Snippet
+        documentation: |
+          Catalog of versioned **library** entries.
+          One per dependency the build pulls in.
+
+  - name: Mid-typing top-level IDENT — full set returned, client filters by prefix
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              version: String
+            }
+          }
+          root JavaApp {
+            javaApp {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: "vers<CURSOR>"
+    expectedCompletions:
+      - label: javaApp
+        kind: Class
+        detail: "root JavaApp"
+        insertText: "javaApp {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: versionCatalog
+        kind: Class
+        detail: "root VersionCatalog"
+        insertText: "versionCatalog {\n  $0\n}"
+        insertTextFormat: Snippet

@@ -1,0 +1,161 @@
+<idea-plugin>
+    <!-- The build patches the id, the name, the version, the vendor and the since-build into this file, from
+         `pluginConfiguration` in `editors/intellij/plugin/build.gradle.kts`. The id does not contain the word
+         "intellij", which the structure check of a plugin rejects in an id. -->
+    <id>org.xdl.ide</id>
+    <name>XDL</name>
+    <vendor>Gradle</vendor>
+    <description><![CDATA[
+        Language support for XDL (<code>.xdls</code> schemas and <code>.xdl</code> configurations):
+        diagnostics, hover, navigation, completion, structure view, type hierarchy, formatting,
+        semantic highlighting, inlay hints and code lenses, line comments, and file icons, all served by the
+        <code>xdl-lsp</code> language server through LSP4IJ. Nothing to install or configure by hand:
+        the plugin starts the server of the project's Gradle distribution, or the server that ships inside the
+        plugin, on the IDE's own Java runtime.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.redhat.devtools.lsp4ij</depends>
+    <!-- The class index that a `ClassRef` slot completes from (`docs/specs/intellij-lsp4ij-plugin.md` §4.9).
+         The dependency is optional. In an IDE without the Java plugin, the slots offer no classes, and the
+         other features work. -->
+    <depends optional="true" config-file="xdl-java.xml">com.intellij.java</depends>
+    <!-- The Gradle homes of the linked Gradle builds, where the plugin looks for the server of a Gradle distribution
+         (`docs/specs/intellij-lsp4ij-plugin.md` §4.2). The dependency is optional. In an IDE without the Gradle
+         plugin, the plugin asks the wrapper of the project's base path. -->
+    <depends optional="true" config-file="xdl-gradle.xml">com.intellij.gradle</depends>
+
+    <extensionPoints>
+        <!-- The source of the classes of a `ClassRef` slot. `xdl-java.xml` registers the index of the Java plugin. -->
+        <extensionPoint name="classRefLookup" interface="org.xdl.ide.classref.ClassRefLookup" dynamic="true"/>
+        <!-- The Gradle builds that a project links. `xdl-gradle.xml` registers the builds of the Gradle plugin. -->
+        <extensionPoint name="linkedGradleBuilds" interface="org.xdl.ide.LinkedGradleBuilds" dynamic="true"/>
+    </extensionPoints>
+    <!-- The visual editor uses the platform's Compose and Jewel. `composeUI()` in
+         `editors/intellij/plugin/build.gradle.kts` puts them on the compile classpath. These declarations put them
+         on the plugin's classloader at run time. -->
+    <dependencies>
+        <module name="intellij.libraries.compose.runtime.desktop"/>
+        <module name="intellij.libraries.compose.foundation.desktop"/>
+        <module name="intellij.libraries.skiko"/>
+        <module name="intellij.platform.compose"/>
+        <module name="intellij.platform.jewel.foundation"/>
+        <module name="intellij.platform.jewel.ui"/>
+        <module name="intellij.platform.jewel.ideLafBridge"/>
+        <module name="intellij.platform.jewel.markdown.core"/>
+        <module name="intellij.platform.jewel.markdown.ideLafBridgeStyling"/>
+    </dependencies>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- `.xdl` and `.xdls` as file types with icons of their own, which stay plain text to the platform
+             (`docs/specs/intellij-lsp4ij-plugin.md` §4.11). A `*.gradle.xdl` script gets the Gradle icon. -->
+        <fileType name="XDL" implementationClass="org.xdl.ide.XdlFileType" fieldName="INSTANCE" extensions="xdl"/>
+        <fileType name="XDLS" implementationClass="org.xdl.ide.XdlsFileType" fieldName="INSTANCE" extensions="xdls"/>
+        <fileIconProvider implementation="org.xdl.ide.XdlGradleScriptIconProvider"/>
+        <!-- The parts of plain text that a file type of its own does not get: the lexer and the brace
+             matcher, from which Enter reads the braces, and the word and TODO indexers. -->
+        <braceMatcher filetype="XDL" implementationClass="org.xdl.ide.XdlBraceMatcher"/>
+        <braceMatcher filetype="XDLS" implementationClass="org.xdl.ide.XdlBraceMatcher"/>
+        <syntaxHighlighter key="XDL" implementationClass="org.xdl.ide.XdlPlainTextHighlighter"/>
+        <syntaxHighlighter key="XDLS" implementationClass="org.xdl.ide.XdlPlainTextHighlighter"/>
+        <idIndexer filetype="XDL" implementationClass="com.intellij.psi.impl.cache.impl.id.PlainTextIdIndexer"/>
+        <idIndexer filetype="XDLS" implementationClass="com.intellij.psi.impl.cache.impl.id.PlainTextIdIndexer"/>
+        <todoIndexer filetype="XDL" implementationClass="com.intellij.psi.impl.cache.impl.todo.PlainTextTodoIndexer"/>
+        <todoIndexer filetype="XDLS" implementationClass="com.intellij.psi.impl.cache.impl.todo.PlainTextTodoIndexer"/>
+        <!-- The balloons of the XDL actions, when the server is not running or a command fails, and the balloon of a
+             server that does not serve a feature of the plugin (`XdlServerState`). -->
+        <notificationGroup id="XDL" displayType="BALLOON"/>
+        <!-- The program of the server that the user names, the first step of the order of
+             `docs/specs/intellij-lsp4ij-plugin.md` §4.2.
+
+             Deliberate: an advanced setting of the IDE, and not a setting of the server in LSP4IJ; see §4.3.
+
+             Deliberate: one value for every project, and not a setting of each project. A setting of a
+             project is a file under its `.idea`, which a repository can carry, and it would name a program
+             that the IDE starts. -->
+        <advancedSetting id="xdl.server.path" default="" groupKey="advanced.settings.group.xdl"
+                         bundle="messages.XdlBundle"/>
+        <!-- Opens the completion when `:` starts a symbol literal in an `.xdl` file. -->
+        <typedHandler implementation="org.xdl.ide.SymbolAutoPopup"/>
+        <!-- The text editor and the Visual editor of an `.xdl` file, as one composite editor in three layouts:
+             text, split and Visual. -->
+        <fileEditorProvider implementation="org.xdl.ide.visual.XdlVisualEditorProvider"/>
+        <!-- The corner button of a plain text editor of an `.xdl` file, which opens the Visual side of the
+             composite. -->
+        <editorFloatingToolbarProvider implementation="org.xdl.ide.visual.XdlFloatingToolbarProvider"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
+        <server id="xdl"
+                name="XDL Language Server"
+                factoryClass="org.xdl.ide.XdlLanguageServerFactory">
+            <description><![CDATA[
+                The <code>xdl-lsp</code> server. Feature toggles (semantic tokens, eager
+                diagnostics, inlay hint classes, provenance lenses) live in the Initialization Options tab.
+            ]]></description>
+        </server>
+        <!-- The mappings of the two file patterns to the server. A pattern mapping keeps the files plain text,
+             which the semantic-token highlighting of LSP4IJ requires. -->
+        <fileNamePatternMapping patterns="*.xdls" serverId="xdl" languageId="xdls"/>
+        <fileNamePatternMapping patterns="*.xdl" serverId="xdl" languageId="xdl"/>
+    </extensions>
+
+    <actions>
+        <!-- The submenu is compact, and hides its disabled entries. Today `ToggleVerticalSplitAction` is enabled
+             in every context (its `TODO`), so the submenu shows that entry, and itself, when no `.xdl` editor is
+             active. -->
+        <group id="org.xdl.ide.Tools" text="XDL" popup="true" compact="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="org.xdl.ide.ShowEffectiveDefinition"
+                    class="org.xdl.ide.actions.ShowEffectiveDefinitionAction"
+                    text="Show Effective Definition"
+                    description="Render the effective definition of the current .xdl file (xdl.showEffectiveDefinition)"/>
+            <action id="org.xdl.ide.ExplainValue"
+                    class="org.xdl.ide.actions.ExplainValueAction"
+                    text="Explain Value at Cursor"
+                    description="Explain how the property under the caret got its value (xdl.explainValue)"/>
+            <action id="org.xdl.ide.OpenVisualEditor"
+                    class="org.xdl.ide.visual.OpenVisualEditorAction"
+                    text="Open in Visual Editor"
+                    description="Show or hide the Visual editor of the current .xdl file, in the layout it last had"
+                    icon="AllIcons.Actions.PreviewDetails">
+                <keyboard-shortcut keymap="$default" first-keystroke="alt shift V"/>
+            </action>
+            <action id="org.xdl.ide.ToggleVerticalSplit"
+                    class="org.xdl.ide.visual.ToggleVerticalSplitAction"
+                    text="Split Visual Editor Vertically"
+                    description="Stack the text above the Visual editor instead of side by side"/>
+        </group>
+        <!-- Go to Declaration for the selected row of the Visual editor, on the shortcut of the platform's action.
+             It is shown in the Navigate menu only while a Visual tab has the focus, since the platform's action
+             works only in a text editor. -->
+        <action id="org.xdl.ide.VisualGoToDeclaration"
+                class="org.xdl.ide.visual.VisualGoToDeclarationAction"
+                text="Go to Declaration"
+                description="Open the declaration of the Visual editor's selected row, as Go to Declaration does on its name in the text"
+                use-shortcut-of="GotoDeclaration">
+            <add-to-group group-id="GoToMenu" anchor="after" relative-to-action="GotoDeclaration"/>
+        </action>
+        <group id="org.xdl.ide.VisualEditorFloatingToolbar">
+            <reference ref="org.xdl.ide.OpenVisualEditor"/>
+        </group>
+        <!-- Comment with Line Comment for `.xdl` and `.xdls` files, which the platform's action declines as plain
+             text (`docs/specs/editor-line-comments.md` §3). It has the shortcut of the platform's action, and is
+             enabled and shown only in these files. -->
+        <action id="org.xdl.ide.CommentByLineComment"
+                class="org.xdl.ide.XdlCommentByLineAction"
+                text="Comment with Line Comment"
+                description="Comment or uncomment the current line or the selected lines with //"
+                use-shortcut-of="CommentByLineComment">
+            <add-to-group group-id="CommentGroup" anchor="after" relative-to-action="CommentByLineComment"/>
+        </action>
+        <group id="org.xdl.ide.EditorPopup">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <separator/>
+            <reference ref="org.xdl.ide.ShowEffectiveDefinition"/>
+            <reference ref="org.xdl.ide.ExplainValue"/>
+            <reference ref="org.xdl.ide.OpenVisualEditor"/>
+            <reference ref="org.xdl.ide.ToggleVerticalSplit"/>
+        </group>
+    </actions>
+</idea-plugin>

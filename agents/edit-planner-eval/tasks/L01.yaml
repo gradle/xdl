@@ -1,0 +1,19 @@
+id: L01
+class: lossy-switch
+title: 'core becomes a library, port and main class dropped'
+workspace: p-switch-root
+source: 'switch-root.yaml: kept and dropped properties and a kept extension'
+prompt: |
+  Turn core into a library. It doesn't need its port or its main class any more, those can go.
+outcome: edit
+expected:
+  core/build.gradle.xdl: |
+    // The shared core.
+    lib {
+      name "x"
+      res {
+        // tuned
+        cpu 2
+      }
+      fast { delay 3 }
+    }

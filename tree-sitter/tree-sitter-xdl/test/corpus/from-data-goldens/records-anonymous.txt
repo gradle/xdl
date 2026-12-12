@@ -1,0 +1,127 @@
+==================
+record inline single-line
+==================
+
+foo {
+  daily {name "X"}
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (string_literal))))))
+
+==================
+record multi-line
+==================
+
+foo {
+  daily {
+    name "X"
+    tag :hot
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (string_literal))
+        (property_assignment
+          name: (identifier)
+          value: (symbol_literal))))))
+
+==================
+record in a list
+==================
+
+foo {
+  items [{name "A"}, {name "B"}]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (anonymous_block
+          (property_assignment
+            name: (identifier)
+            value: (string_literal)))
+        (anonymous_block
+          (property_assignment
+            name: (identifier)
+            value: (string_literal)))))))
+
+==================
+record inline comma-separated properties
+==================
+
+foo {
+  daily {name "X", tag :hot}
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (string_literal))
+        (property_assignment
+          name: (identifier)
+          value: (symbol_literal))))))
+
+==================
+record mixed comma and newline separators
+==================
+
+foo {
+  d {
+    a 1, b 2
+    c 3
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))))))

@@ -1,0 +1,862 @@
+# See `docs/specs/presets-spec.md` §14. Every scenario uses `contributors:`; see `buildDefaults` in
+# `DefaultsGoldenSpec.kt`.
+#
+# The error of a reference is a `defaultsErrors:` diagnostic, since a reference resolves while the table composes. The
+# invocation of a poisoned name, and a poisoned leaf that an invocation reaches, give `evalErrors:`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+        trait Widgetable { placeholder: Bool? }
+        extension MyExtension for Widgetable {
+          myExtension {
+            option1: Bool = false
+            option2: Int = 0
+            dep: Dep?
+            tags: [String]?
+          }
+        }
+        root MyRoot with Widgetable {
+          myRoot {
+            debug: Bool = true
+          }
+        }
+        record Dep {
+          tag: String = "none"
+          vendor: String?
+          memory: Int?
+          tags: [String]?
+        }
+        record Other {
+          label: String = "none"
+        }
+        type DepOrOther = Dep | Other
+        record SelfRec {
+          child: SelfRec?
+        }
+        record Holder {
+          s: SelfRec?
+        }
+        record RA {
+          b: RB?
+        }
+        record RB {
+          a: RA?
+        }
+        root DepHolder {
+          depHolder {
+            dep: Dep?
+            other: Dep?
+          }
+        }
+        root UnionHolder {
+          unionHolder {
+            u: DepOrOther?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 11
+          }
+        }
+
+valid:
+  - name: "spec §14 example — a root preset reusing an extension preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              myExtensionPreset: myExtension { option1 true  option2 42 }
+              myRootPreset: myRoot {
+                myExtensionPreset {}
+              }
+            ]
+          }
+    config: "myRootPreset {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = true (settings preset 'myExtensionPreset' for extension myExtension)
+          option2: Int = 42 (settings preset 'myExtensionPreset' for extension myExtension)
+
+  - name: "a 3-chain: root preset -> extension preset -> record preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              cName: Dep { tag "hello" }
+              bName: myExtension { dep cName {} }
+              aName: myRoot {
+                bName {}
+              }
+            ]
+          }
+    config: "aName {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 0 (default)
+          dep: Dep (settings preset 'bName' for extension myExtension)
+            tag: String = "hello" (settings preset 'cName' for record Dep)
+
+  - name: "late binding — a settings redefinition of a referenced preset flows to the referencer"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              q: Dep { tag "plugin-value" }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              q: Dep { tag "settings-value" }
+              p: myExtension { dep q {} }
+            ]
+          }
+    config: |
+      myRoot {
+        p {}
+      }
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 0 (default)
+          dep: Dep (settings preset 'p' for extension myExtension)
+            tag: String = "settings-value" (settings preset 'q' for record Dep)
+
+  - name: "a reference body's own assignment overrides one referenced cell"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              myExtensionPreset: myExtension { option1 true  option2 42 }
+              overridingPreset: myRoot {
+                myExtensionPreset { option1 false }
+              }
+            ]
+          }
+    config: "overridingPreset {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (settings preset 'overridingPreset' for root myRoot)
+          option2: Int = 42 (settings preset 'myExtensionPreset' for extension myExtension)
+
+  - name: "record-headed reference at value position"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              depPreset: Dep { tag "value" }
+              holderPreset: DepHolder { dep depPreset {} }
+            ]
+          }
+    config: "holderPreset {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (settings preset 'holderPreset' for root depHolder)
+          tag: String = "value" (settings preset 'depPreset' for record Dep)
+
+  - name: "a shadowed table name at a head position resolves to schema, not the table (no edge)"
+    # The shadowed preset `myExtension` writes `option1`, which `hostPreset` does not get.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              myExtension: myExtension { option1 true }
+              hostPreset: myRoot {
+                myExtension { option2 99 }
+              }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset 'myExtension' is shadowed by extension block name 'myExtension' and can never be invoked or referenced
+    config: "hostPreset {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 99 (settings preset 'hostPreset' for root myRoot)
+
+  # region Inherited points
+  # See `docs/specs/presets-spec.md` §17.1 and §17.2.
+
+  - name: "a reference body's own container op composes ABOVE the referenced layer's"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagBase: myExtension { tags { append ["base"] } }
+              tagUser: myRoot {
+                tagBase { tags { append ["own"] } }
+              }
+            ]
+          }
+    config: "tagUser {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 0 (default)
+          tags: [String] (composed)
+            [0]: "base" (settings.gradle.xdl, settings preset 'tagBase')
+            [1]: "own" (settings.gradle.xdl, settings preset 'tagUser')
+
+  - name: "a container leaf reached only through a reference keeps its definition-site provenance"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagBase: myExtension { tags { append ["base"] } }
+              plainUser: myRoot { tagBase {} }
+            ]
+          }
+    config: "plainUser {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 0 (default)
+          tags: [String] (composed)
+            [0]: "base" (settings.gradle.xdl, settings preset 'tagBase')
+
+  - name: "a written cell beats another contributor's inherited one, no poison"
+    contributors:
+      - documentName: a.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              optBase: myExtension { option2 1 }
+              mixed: myRoot { optBase {} }
+            ]
+          }
+      - documentName: b.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              mixed: myRoot {
+                myExtension { option2 2 }
+              }
+            ]
+          }
+    config: "mixed {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 2 (settings preset 'mixed' for root myRoot)
+
+  - name: "an inherited cell at a strictly higher layer beats a written cell below it"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              shared: myRoot {
+                myExtension { option2 7 }
+              }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: myExtension { option2 9 }
+              shared: myRoot { base {} }
+            ]
+          }
+    config: "shared {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 9 (settings preset 'base' for extension myExtension)
+
+  - name: "a referenced layer's nested-record leaves survive into the referencer"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              depBase: myExtension { dep { tag "deep" } }
+              depUser: myRoot { depBase {} }
+            ]
+          }
+    config: "depUser {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 0 (default)
+          dep: Dep (settings preset 'depBase' for extension myExtension)
+            tag: String = "deep" (settings preset 'depBase' for extension myExtension)
+
+  - name: "a written cell discards a poisoned inherited leaf"
+    # The warning is of the poisoned leaf of `pBase`, not of `pUser`.
+    contributors:
+      - documentName: a.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pBase: myExtension { option1 true }
+            ]
+          }
+      - documentName: b.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pBase: myExtension { option1 false }
+            ]
+          }
+      - documentName: c.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pUser: myRoot {
+                pBase { option1 true }
+              }
+            ]
+          }
+    defaultsWarnings: |
+      b.xdl:3:26:conflicting defaults for property 'option1' on extension 'MyExtension': a.xdl = true and b.xdl = false (incomparable — neither depends on the other)
+    config: "pUser {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = true (settings preset 'pUser' for root myRoot)
+          option2: Int = 0 (default)
+
+  - name: "an inherited duplicate of a written cell is not redundant"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              dupBase: myExtension { option2 42 }
+              dupUser: myRoot {
+                dupBase { option2 42 }
+              }
+            ]
+          }
+    config: "dupUser {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 42 (settings preset 'dupUser' for root myRoot)
+  # endregion
+
+  # region Value-position references
+  # See `docs/specs/presets-spec.md` §17.5.
+
+  - name: "§17.5 — two contributors delegating to the same bundle compose per leaf"
+    # `plugin-a.xdl` and `plugin-b.xdl` are incomparable, and only `plugin-b.xdl` adds to the bundle.
+    contributors:
+      - documentName: plugin-base.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { tags ["ref-value"] }
+            ]
+          }
+      - documentName: plugin-a.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep base {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep base { tags { append ["foo"] } } }
+            ]
+          }
+    config: "holder {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          tags: [String] (composed)
+            [0]: "ref-value" (plugin-base.xdl, plugin preset 'base')
+            [1]: "foo" (plugin-b.xdl, plugin preset 'holder')
+
+  - name: "§17.5 — two different bundles at one property union their disjoint leaves, silently"
+    contributors:
+      - documentName: plugin-base.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              baseA: Dep { vendor "acme" }
+              baseB: Dep { memory 2048 }
+            ]
+          }
+      - documentName: plugin-a.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep baseA {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep baseB {} }
+            ]
+          }
+    config: "holder {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          vendor: String = "acme" (plugin preset 'baseA' for record Dep)
+          memory: Int = 2048 (plugin preset 'baseB' for record Dep)
+
+  - name: "§17.5 — a plain body beside another contributor's reference merges, written winning"
+    contributors:
+      - documentName: plugin-base.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { vendor "acme" }
+            ]
+          }
+      - documentName: plugin-a.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep base {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep { vendor "written" } }
+            ]
+          }
+    config: "holder {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          vendor: String = "written" (plugin preset 'holder' for root depHolder)
+
+  - name: "§17.5 — a reference body's own assignment beats the bundle's inherited leaf"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Dep { vendor "acme"  memory 1 }
+              holder: DepHolder { dep base { vendor "own" } }
+            ]
+          }
+    config: "holder {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (settings preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          vendor: String = "own" (settings preset 'holder' for root depHolder)
+          memory: Int = 1 (settings preset 'base' for record Dep)
+
+  - name: "§17.5 — a reference's inherited leaf reaches the referencing position, not every R"
+    # `other` has the type of `dep`. This scenario and the next give the same values, the next with a plain body in
+    # place of the reference.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Dep { vendor "acme" }
+              holder: DepHolder { dep base {} }
+            ]
+          }
+    config: |
+      holder {
+        other {}
+      }
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (settings preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          vendor: String = "acme" (settings preset 'base' for record Dep)
+        other: Dep (config)
+          tag: String = "none" (default)
+
+  - name: "§17.5 — the plain-body twin of that reach"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep { vendor "acme" } }
+            ]
+          }
+    config: |
+      holder {
+        other {}
+      }
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (settings preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          vendor: String = "acme" (settings preset 'holder' for root depHolder)
+        other: Dep (config)
+          tag: String = "none" (default)
+
+  - name: "§17.5 — union: two same-branch bases merge per leaf"
+    contributors:
+      - documentName: plugin-base.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              baseA: Dep { vendor "acme" }
+              baseB: Dep { memory 7 }
+            ]
+          }
+      - documentName: plugin-a.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              unionUser: UnionHolder { u baseA {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              unionUser: UnionHolder { u baseB {} }
+            ]
+          }
+    config: "unionUser {}"
+    definition: |
+      unionHolder (root UnionHolder)
+        u: DepOrOther = Dep (plugin preset 'unionUser' for root unionHolder)
+          tag: String = "none" (default)
+          vendor: String = "acme" (plugin preset 'baseA' for record Dep)
+          memory: Int = 7 (plugin preset 'baseB' for record Dep)
+  # endregion
+
+invalid:
+  # region Inherited points
+  # See `docs/specs/presets-spec.md` §17.2.
+
+  - name: "two references disagreeing at one leaf take the ordinary incomparable poison"
+    contributors:
+      - documentName: a.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              fromA: myExtension { option2 1 }
+              shared: myRoot { fromA {} }
+            ]
+          }
+      - documentName: b.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              fromB: myExtension { option2 2 }
+              shared: myRoot { fromB {} }
+            ]
+          }
+    defaultsWarnings: |
+      b.xdl:3:26:conflicting defaults for property 'option2' on extension 'MyExtension': a.xdl (preset 'fromA') = 1 and b.xdl (preset 'fromB') = 2 (incomparable — neither depends on the other)
+    config: "shared {}"
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'option2' on 'myExtension': a.xdl (preset 'fromA') = 1 and b.xdl (preset 'fromB') = 2 (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+
+  - name: "a poisoned inherited leaf is adopted when the referencer writes nothing there"
+    contributors:
+      - documentName: a.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pBase: myExtension { option1 true }
+            ]
+          }
+      - documentName: b.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pBase: myExtension { option1 false }
+            ]
+          }
+      - documentName: c.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pUser: myRoot { pBase {} }
+            ]
+          }
+    defaultsWarnings: |
+      b.xdl:3:26:conflicting defaults for property 'option1' on extension 'MyExtension': a.xdl = true and b.xdl = false (incomparable — neither depends on the other)
+    config: "pUser {}"
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'option1' on 'myExtension': a.xdl = true and b.xdl = false (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+  # endregion
+
+  - name: "a reference cycle poisons both names; invocation is a located C-PRESET error"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              ra: RA { b rb {} }
+              rb: RB { a ra {} }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset reference cycle: ra → rb → ra
+    config: "ra {}"
+    evalErrors: |
+      config:1:1:conflicting preset 'ra': ra and rb (preset reference cycle: ra → rb → ra); invoking a conflicting preset name is not resolvable
+
+  - name: "a self-reference poisons the name as a 1-cycle"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              selfPreset: SelfRec { child selfPreset {} }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset reference cycle: selfPreset → selfPreset
+    config: "selfPreset {}"
+    evalErrors: |
+      config:1:1:conflicting preset 'selfPreset': selfPreset (preset reference cycle: selfPreset → selfPreset); invoking a conflicting preset name is not resolvable
+
+  - name: "referencing a poisoned name is a located compose-time error, and poisons the referencer"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              selfPreset: SelfRec { child selfPreset {} }
+              clean: Holder { s selfPreset {} }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset reference cycle: selfPreset → selfPreset
+    config: "clean {}"
+    defaultsErrors: |
+      settings.gradle.xdl:4:23:conflicting preset 'selfPreset': selfPreset (preset reference cycle: selfPreset → selfPreset); invoking a conflicting preset name is not resolvable
+
+  - name: "a root-headed reference inside a body is a compose-time kind mismatch"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              libPreset: javaLib { javaVersion 5 }
+              badPreset: myExtension {
+                libPreset {}
+              }
+            ]
+          }
+    config: "myRoot {}"
+    defaultsErrors: |
+      settings.gradle.xdl:5:7:preset 'libPreset' targets root 'JavaLibrary' — not usable as an extension activation
+
+  # region Value-position references
+  # See `docs/specs/presets-spec.md` §17.5.
+
+  - name: "§17.5 — different bundles disagreeing at one leaf poison only that leaf"
+    contributors:
+      - documentName: plugin-base.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              baseA: Dep { vendor "acme"  tags ["base-a"] }
+              baseB: Dep { vendor "zulu"  memory 2048  tags { append ["base-b"] } }
+            ]
+          }
+      - documentName: plugin-a.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep baseA {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              holder: DepHolder { dep baseB {} }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-base.xdl:4:18:conflicting defaults for property 'vendor' on record 'Dep': plugin-a.xdl (preset 'baseA') = "acme" and plugin-b.xdl (preset 'baseB') = "zulu" (incomparable — neither depends on the other)
+    config: "holder {}"
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'vendor' on 'Dep': plugin-a.xdl (preset 'baseA') = "acme" and plugin-b.xdl (preset 'baseB') = "zulu" (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+    partialDefinition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'holder' for root depHolder)
+          tag: String = "none" (default)
+          memory: Int = 2048 (plugin preset 'baseB' for record Dep)
+          tags: [String] (composed)
+            [0]: "base-a" (plugin-base.xdl, plugin preset 'baseA')
+            [1]: "base-b" (plugin-base.xdl, plugin preset 'baseB')
+
+  - name: "§17.5 — union: different-branch bases stay one branch-switch poison"
+    contributors:
+      - documentName: plugin-base.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              baseDep: Dep { vendor "acme" }
+              baseOther: Other { label "x" }
+            ]
+          }
+      - documentName: plugin-a.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              unionUser: UnionHolder { u baseDep {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-base.xdl]
+        source: |
+          host {
+            presets [
+              unionUser: UnionHolder { u baseOther {} }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b.xdl:3:30:conflicting defaults for property 'u' on root 'UnionHolder': plugin-a.xdl = branch Dep and plugin-b.xdl = branch Other (incomparable branch switch)
+    config: "unionUser {}"
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'u' on 'unionHolder': plugin-a.xdl = branch Dep and plugin-b.xdl = branch Other (incomparable branch switch); set it explicitly to resolve the conflict
+
+  - name: "§17.5 — a mistake inside a reference body is reported exactly once"
+    # The resolver walks the body of a reference twice, for the tree and for the contributions (`contributeReference`
+    # in `DefaultsEntryResolver.kt`).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Dep { vendor "acme" }
+              holder: DepHolder { dep base { bogus 1 } }
+            ]
+          }
+    config: "holder {}"
+    defaultsErrors: |
+      settings.gradle.xdl:4:36:unknown property 'bogus'
+  # endregion
+
+  - name: "an ambient defaults rule may not reference a preset (R1 narrowing)"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              myExtensionPreset: myExtension { option1 true }
+            ]
+            defaults [
+              myRoot {
+                myExtensionPreset {}
+              }
+            ]
+          }
+    config: "myRoot {}"
+    defaultsErrors: |
+      settings.gradle.xdl:7:7:preset 'myExtensionPreset' cannot be invoked in a defaults rule; presets can only be referenced from other presets

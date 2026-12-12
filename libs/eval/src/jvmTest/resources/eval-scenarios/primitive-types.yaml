@@ -1,0 +1,167 @@
+# See `README.md`, "Primitive Types".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Primitives {
+          primitives {
+            b: Bool
+            i: Int
+            f: Float
+            s: String
+            sym: Symbol
+          }
+        }
+
+valid:
+  - name: all primitives matched
+    config: |
+      primitives {
+        b true
+        i 42
+        f 3.14
+        s "hello"
+        sym :foo
+      }
+    definition: |
+      primitives (root Primitives)
+        b: Bool = true (config)
+        i: Int = 42 (config)
+        f: Float = 3.14 (config)
+        s: String = "hello" (config)
+        sym: Symbol = :foo (config)
+
+  - name: float with whole-number value still renders with decimal
+    config: |
+      primitives {
+        b false
+        i 0
+        f 1.0
+        s ""
+        sym :x
+      }
+    definition: |
+      primitives (root Primitives)
+        b: Bool = false (config)
+        i: Int = 0 (config)
+        f: Float = 1.0 (config)
+        s: String = "" (config)
+        sym: Symbol = :x (config)
+
+  - name: string escapes round-trip through the dump
+    config: |
+      primitives {
+        b true
+        i 1
+        f 1.0
+        s "a\tb\nc\"d\\e"
+        sym :s
+      }
+    definition: |
+      primitives (root Primitives)
+        b: Bool = true (config)
+        i: Int = 1 (config)
+        f: Float = 1.0 (config)
+        s: String = "a\tb\nc\"d\\e" (config)
+        sym: Symbol = :s (config)
+
+  - name: hyphenated and dotted symbols
+    config: |
+      primitives {
+        b true
+        i 1
+        f 1.0
+        s "x"
+        sym :foo.bar-baz
+      }
+    definition: |
+      primitives (root Primitives)
+        b: Bool = true (config)
+        i: Int = 1 (config)
+        f: Float = 1.0 (config)
+        s: String = "x" (config)
+        sym: Symbol = :foo.bar-baz (config)
+
+invalid:
+  - name: int property given string
+    config: |
+      primitives {
+        b true
+        i "not an int"
+        f 1.5
+        s "ok"
+        sym :foo
+      }
+    evalErrors: |
+      config:3:5:type mismatch: expected Int, got String
+    partialDefinition: |
+      primitives (root Primitives)
+        b: Bool = true (config)
+        f: Float = 1.5 (config)
+        s: String = "ok" (config)
+        sym: Symbol = :foo (config)
+
+  - name: float property given int (no widening)
+    config: |
+      primitives {
+        b true
+        i 42
+        f 3
+        s "ok"
+        sym :foo
+      }
+    evalErrors: |
+      config:4:5:type mismatch: expected Float, got Int
+
+  - name: bool property given symbol
+    config: |
+      primitives {
+        b :true
+        i 42
+        f 1.5
+        s "ok"
+        sym :foo
+      }
+    evalErrors: |
+      config:2:5:type mismatch: expected Bool, got Symbol
+
+  - name: string property given int
+    config: |
+      primitives {
+        b true
+        i 42
+        f 1.5
+        s 100
+        sym :foo
+      }
+    evalErrors: |
+      config:5:5:type mismatch: expected String, got Int
+
+  - name: symbol property given string
+    config: |
+      primitives {
+        b true
+        i 42
+        f 1.5
+        s "ok"
+        sym "foo"
+      }
+    evalErrors: |
+      config:6:7:type mismatch: expected Symbol, got String
+
+  - name: every property has a wrong type — multi-error collection
+    config: |
+      primitives {
+        b 1
+        i "x"
+        f true
+        s 42
+        sym "foo"
+      }
+    evalErrors: |
+      config:2:5:type mismatch: expected Bool, got Int
+      config:3:5:type mismatch: expected Int, got String
+      config:4:5:type mismatch: expected Float, got Bool
+      config:5:5:type mismatch: expected String, got Int
+      config:6:7:type mismatch: expected Symbol, got String

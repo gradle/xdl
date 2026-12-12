@@ -1,0 +1,201 @@
+# Two or more extensions that apply to one scope and declare one block name (`docs/specs/extension-targets.md` §3.4).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root T with Trait1 {
+          body {
+          }
+        }
+
+        trait Trait1
+
+        extension E1 for Trait1 {
+          shared {
+            a: Int = 1
+          }
+        }
+
+        extension E2 for Trait1 {
+          shared {
+            b: Int = 2
+          }
+        }
+
+        extension Unique for Trait1 {
+          unique {
+            c: Int = 3
+          }
+        }
+
+valid:
+  - name: collision warning recorded but config does not activate the blockName
+    config: |
+      body {
+      }
+    definition: |
+      body (root T)
+    warnings: |
+      schema.xdls:8:1:in root 'T': extensions 'E1' and 'E2' (declared at schema.xdls:14:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+
+  - name: non-colliding extension still activates with collision warning recorded
+    config: |
+      body {
+        unique {
+        }
+      }
+    definition: |
+      body (root T)
+        unique (extension Unique)
+          c: Int = 3 (default)
+    warnings: |
+      schema.xdls:8:1:in root 'T': extensions 'E1' and 'E2' (declared at schema.xdls:14:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+
+  # region A body with no with clause
+  - name: W1 fires inside a directly targeted extension body
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension Outer for T {
+            outer {
+            }
+          }
+
+          extension E1 for Outer {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for Outer {
+            shared {
+              b: Int = 2
+            }
+          }
+    config: |
+      t {
+      }
+    definition: |
+      t (root T)
+    warnings: |
+      schema.xdls:11:1:in extension 'Outer': extensions 'E1' and 'E2' (declared at schema.xdls:17:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+
+  - name: W1 fires inside a directly targeted record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              r: R
+            }
+          }
+
+          record R {
+          }
+
+          extension E1 for R {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for R {
+            shared {
+              b: Int = 2
+            }
+          }
+    config: |
+      t {
+        r {
+        }
+      }
+    definition: |
+      t (root T)
+        r: R (config)
+          (empty)
+    warnings: |
+      schema.xdls:10:1:in record 'R': extensions 'E1' and 'E2' (declared at schema.xdls:16:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+  # endregion
+
+invalid:
+  - name: activating colliding blockName fires C16
+    config: |
+      body {
+        shared {
+          a 5
+        }
+      }
+    evalErrors: |
+      config:2:3:extension 'shared' is invalid: 'E1' (at schema.xdls:8:1) and 'E2' (at schema.xdls:14:1) both declare this block name
+    warnings: |
+      schema.xdls:8:1:in root 'T': extensions 'E1' and 'E2' (declared at schema.xdls:14:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+
+  - name: three-way collision lists all colliding declarations
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with Trait1 {
+            body {
+            }
+          }
+
+          trait Trait1
+
+          extension E1 for Trait1 {
+            shared {
+            }
+          }
+
+          extension E2 for Trait1 {
+            shared {
+            }
+          }
+
+          extension E3 for Trait1 {
+            shared {
+            }
+          }
+    config: |
+      body {
+        shared {
+        }
+      }
+    evalErrors: |
+      config:2:3:extension 'shared' is invalid: 'E1' (at schema.xdls:8:1), 'E2' (at schema.xdls:13:1), and 'E3' (at schema.xdls:18:1) all declare this block name
+    warnings: |
+      schema.xdls:8:1:in root 'T': extensions 'E1', 'E2', and 'E3' (declared at schema.xdls:13:1, schema.xdls:18:1) all declare block name 'shared'; all will be unusable in this scope until renamed
+
+  - name: R12 (block name vs property) takes precedence over a W1 collision and pins first-conflict order
+    # `E1` is the first in registry order; see `checkExtensionPropertyConflicts` in `RegistryBuilder.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with Trait1 {
+            body {
+              shared: Int
+            }
+          }
+
+          trait Trait1
+
+          extension E1 for Trait1 {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for Trait1 {
+            shared {
+              b: Int = 2
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:9:1:extension 'E1' blockName 'shared' conflicts with property 'shared' on root 'T'

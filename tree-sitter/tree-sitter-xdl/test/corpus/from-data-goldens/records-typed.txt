@@ -1,0 +1,87 @@
+==================
+typed record in list
+==================
+
+foo {
+  items [This {id :one}, That {id :two}]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (symbol_literal)))
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (symbol_literal)))))))
+
+==================
+mixed anonymous and typed in list
+==================
+
+foo {
+  items [{a 1}, This {b 2}]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (anonymous_block
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))))))
+
+==================
+typed record nested
+==================
+
+foo {
+  v Outer {
+    inner Inner {x 1}
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (named_block
+        name: (scope_expr
+          (identifier))
+        (property_assignment
+          name: (identifier)
+          value: (named_block
+            name: (scope_expr
+              (identifier))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal))))))))

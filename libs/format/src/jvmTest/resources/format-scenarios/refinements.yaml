@@ -1,0 +1,106 @@
+# See `docs/specs/canonical-format.md` §4.4.
+
+cases:
+  - name: comparison predicate inline
+    input: |
+      type Positive = Int where it > 0
+    output: |
+      type Positive = Int where it > 0
+
+  - name: equality on symbol
+    input: |
+      type AlwaysOn = Symbol where it == :on
+    output: |
+      type AlwaysOn = Symbol where it == :on
+
+  - name: range membership
+    input: |
+      type Port = Int where it in 1..65535
+    output: |
+      type Port = Int where it in 1..65535
+
+  - name: length comparison
+    input: |
+      type ShortName = String where length <= 32
+    output: |
+      type ShortName = String where length <= 32
+
+  - name: set membership over symbols
+    input: |
+      type Mode = Symbol where it in [:on, :off, :auto]
+    output: |
+      type Mode = Symbol where it in [:on, :off, :auto]
+
+  - name: regex via raw string
+    input: |
+      type PackageName = String where it matches r"[a-z][a-z0-9-]*"
+    output: |
+      type PackageName = String where it matches r"[a-z][a-z0-9-]*"
+
+  - name: regex via regular escaped string
+    input: |
+      type Digits = String where it matches "\\d+"
+    output: |
+      type Digits = String where it matches "\\d+"
+
+  - name: long alias overflow wraps where to next line indented two
+    input: |
+      type LongPath = String where it matches r"^[a-zA-Z_][a-zA-Z0-9_/\\.-]*[a-zA-Z0-9_/\\.-]*[a-zA-Z0-9]$"
+    output: |
+      type LongPath = String
+        where it matches r"^[a-zA-Z_][a-zA-Z0-9_/\\.-]*[a-zA-Z0-9_/\\.-]*[a-zA-Z0-9]$"
+
+  - name: trailing comma after set members forces multi-line set and breaks where
+    input: |
+      type Mode = Symbol where it in [:on, :off, :auto,]
+    output: |
+      type Mode = Symbol
+        where it in [
+          :on,
+          :off,
+          :auto,
+        ]
+
+  - name: no trailing comma stays inline even when there is room
+    input: |
+      type Mode = Symbol where it in [:on, :off, :auto]
+    output: |
+      type Mode = Symbol where it in [:on, :off, :auto]
+
+  - name: whitespace around the trailing comma is still recognized as the multi-line marker
+    input: |
+      type T = String where it in ["foo"  , "bar"    ,    ]
+    output: |
+      type T = String
+        where it in [
+          "foo",
+          "bar",
+        ]
+
+  - name: line comment between the last value and the closing bracket stays inside the bracket
+    input: |
+      type T = String where it in ["foo", "bar",
+        // last entry
+      ]
+    output: |
+      type T = String
+        where it in [
+          "foo",
+          "bar",
+          // last entry
+        ]
+
+  - name: line comment above a value is emitted on its own line inside the bracket
+    input: |
+      type T = String where it in [
+        // about foo
+        "foo",
+        "bar",
+      ]
+    output: |
+      type T = String
+        where it in [
+          // about foo
+          "foo",
+          "bar",
+        ]

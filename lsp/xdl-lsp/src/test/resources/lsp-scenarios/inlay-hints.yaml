@@ -1,0 +1,1445 @@
+# See `InlayHintProvider`.
+cases:
+  - name: defaulted Int in empty body — single hint with one default line
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              javaVersion: Int = 17
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 0
+          label: "javaVersion 17"
+          kind: Parameter
+
+  - name: defaulted property next to a config-supplied one — hint at closing brace
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              javaVersion: Int = 17
+              debug: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            debug true
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "javaVersion 17"
+          kind: Parameter
+
+  - name: multiple defaulted properties — single hint, comma-separated in declaration order
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int = 1
+              y: String = "a"
+              z: Bool = false
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 0
+          label: 'x 1, y "a", z false'
+          kind: Parameter
+
+  - name: symbol default renders with leading colon
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              level: Symbol = :info
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 0
+          label: "level :info"
+          kind: Parameter
+
+  - name: refinement-typed default still renders as the underlying primitive
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port = 8080
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 0
+          label: "port 8080"
+          kind: Parameter
+
+  - name: no defaulted properties — empty hint list
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            x 1
+          }
+    inlayHints:
+      classes: [defaults]
+      expected: []
+
+  - name: defaults class disabled — no hints even when defaults exist
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              javaVersion: Int = 17
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: []
+      expected: []
+
+  - name: nested record with defaulted property — hint at inner block's closing brace
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Inner {
+            x: Int = 42
+          }
+          root T {
+            t {
+              inner: Inner
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            inner {
+            }
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 2
+          label: "x 42"
+          kind: Parameter
+
+  - name: optional absent — no hint (only defaults are advertised)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              optional: Int?
+              required: Int = 1
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 0
+          label: "required 1"
+          kind: Parameter
+
+  - name: user-default projects an optional property — surfaced as a ghost hint
+    # Only the rule of the `defaults:` source gives the optional property a value, since the schema gives it no
+    # default.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Component {
+            publishJavadoc: Bool?
+          }
+          root T with Component {
+            t {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            name "x"
+          }
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+        ]
+      }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "publishJavadoc true"
+          kind: Parameter
+
+  # region Refinement-context hints
+  - name: range refinement on Int — hint after the value literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            port 8080
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 11
+          label: "in 1..65535"
+
+  - name: set membership refinement on Symbol
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type LogLevel = Symbol where it in [:trace, :debug, :info, :warn, :error]
+          root T {
+            t {
+              level: LogLevel
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            level :info
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 13
+          label: "in [:trace, :debug, :info, :warn, :error]"
+
+  - name: length comparison refinement on String
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type NonEmpty = String where length > 0
+          root T {
+            t {
+              name: NonEmpty
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            name "alice"
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 14
+          label: "length > 0"
+
+  - name: regex matches refinement on String
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type SemVer = String where it matches r"^\d+\.\d+\.\d+$"
+          root T {
+            t {
+              version: SemVer
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            version "1.2.3"
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 17
+          label: 'matches "^\d+\.\d+\.\d+$"'
+
+  - name: default-provenance refinement value — no hint (validated at registry build)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port = 8080
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+          }
+    inlayHints:
+      classes: [refinements]
+      expected: []
+
+  - name: refinements disabled — no hint even when refinement-typed values exist
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            port 8080
+          }
+    inlayHints:
+      classes: []
+      expected: []
+
+  - name: refinement-typed list elements get a hint per element
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              modes: [Mode]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            modes [:on, :off]
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 12
+          label: "in [:on, :off]"
+        - uri: file:///app.xdl
+          line: 1
+          character: 18
+          label: "in [:on, :off]"
+
+  - name: refinement-typed map value gets a hint after the value literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              levels: [String: Mode]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            levels [foo: :on]
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 18
+          label: "in [:on, :off]"
+
+  - name: defaults and refinements compose — both classes enabled
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+              defaulted: Int = 1
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            port 8080
+          }
+    inlayHints:
+      classes: [defaults, refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "defaulted 1"
+          kind: Parameter
+        - uri: file:///app.xdl
+          line: 1
+          character: 11
+          label: "in 1..65535"
+  # endregion
+
+  # region Resolved-branch hints
+  - name: anonymous record in union list slot — hint with the resolved branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          type LibraryNotation = String | Library
+          root T {
+            t {
+              libraries: [LibraryNotation]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libraries [{ group "g", name "n", version "1.0" }]
+          }
+    inlayHints:
+      classes: [branches]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 14
+          label: "Library"
+          kind: Type
+
+  - name: anonymous record in union map-value slot — hint after the entry's `{`
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          type LibraryNotation = String | Library
+          root T {
+            t {
+              libraries: [String: LibraryNotation]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libraries [acme: { group "g", name "n", version "1.0" }]
+          }
+    inlayHints:
+      classes: [branches]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 20
+          label: "Library"
+          kind: Type
+
+  - name: typed-record discriminator already present — no branch hint
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record This { id: Symbol }
+          record That { id: Symbol }
+          type What = This | That
+          root T {
+            t {
+              what: [What]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            what [This { id :a }]
+          }
+    inlayHints:
+      classes: [branches]
+      expected: []
+
+  - name: uniform record list (no union) — no branch hint
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          root T {
+            t {
+              libraries: [Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libraries [{ group "g", name "n", version "1.0" }]
+          }
+    inlayHints:
+      classes: [branches]
+      expected: []
+
+  - name: branches disabled — no hint even when union resolution fires
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          type LibraryNotation = String | Library
+          root T {
+            t {
+              libraries: [LibraryNotation]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libraries [{ group "g", name "n", version "1.0" }]
+          }
+    inlayHints:
+      classes: []
+      expected: []
+
+  - name: mixed-branch union list — hints only on the record branches
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          type LibraryNotation = String | Library
+          root T {
+            t {
+              libraries: [LibraryNotation]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libraries ["acme:lib:1.0", { group "g", name "n", version "1.0" }, "other:lib:2.0"]
+          }
+    inlayHints:
+      classes: [branches]
+      expected:
+        - uri: file:///app.xdl
+          line: 1
+          character: 30
+          label: "Library"
+          kind: Type
+  # endregion
+
+  # region Applicable-extension hints
+  - name: extensible root with one inactive extension — hint listing it
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "+dependencies"
+
+  - name: extension already activated — no hint
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+            dependencies {
+              api ["x"]
+            }
+          }
+    inlayHints:
+      classes: [extensions]
+      expected: []
+
+  - name: multiple applicable extensions, none activated — sorted, space-joined
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+          extension HotReload for JavaComponent {
+            hotReload {
+              delay: Int = 0
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "+dependencies +hotReload"
+
+  - name: one of two applicable extensions activated — hint shows the remaining
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+          extension HotReload for JavaComponent {
+            hotReload {
+              delay: Int = 0
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+            dependencies {
+              api ["x"]
+            }
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 5
+          character: 0
+          label: "+hotReload"
+
+  - name: extensions disabled — no hint even when applicable extensions exist
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+          }
+    inlayHints:
+      classes: []
+      expected: []
+
+  - name: non-extensible root (no traits) — no extension hint
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            x 1
+          }
+    inlayHints:
+      classes: [extensions]
+      expected: []
+  # endregion
+
+  # region Composition chips
+  # Chips of the `composition` class, on a composed property written in the configuration
+  # (`InlayHintProvider.Class.Composition`).
+
+  - name: composition — a config-written composed list property shows its contribution count
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x"
+            tags ["from-config"]
+          }
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["from-plugin"] } }
+        ]
+      }
+    inlayHints:
+      classes: [composition]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 6
+          label: "⊕2"
+
+  - name: composition — a removed contribution (not config's own) adds the ⊖ chip
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x2"
+            tags { append ["c"] }
+          }
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["a", "b"] } }
+          Lib { tags { remove ["a"] } }
+        ]
+      }
+    inlayHints:
+      classes: [composition]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 6
+          label: "⊕2 ⊖1"
+
+  - name: composition — config's own remove op shows the removed-by-config count, anchored at the op
+    # The chip of a `remove` op of the configuration, after the op, and its absence with no `remove`, in this scenario
+    # and the next three.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x3"
+            tags { remove ["one-of-them"] }
+          }
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["one-of-them", "keep-me"] } }
+        ]
+      }
+    inlayHints:
+      classes: [composition]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 6
+          label: "⊕1 ⊖1"
+        - uri: file:///app.xdl
+          line: 2
+          character: 31
+          label: "→ removed 1"
+
+  - name: composition — config's own remove op matching nothing shows no-op, anchored at the op
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x5"
+            tags { remove ["not-there"] }
+          }
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["keep-me"] } }
+        ]
+      }
+    inlayHints:
+      classes: [composition]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 6
+          label: "⊕1"
+        - uri: file:///app.xdl
+          line: 2
+          character: 29
+          label: "→ no-op"
+
+  - name: composition — an op-record without a remove op gets no outcome chip
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x6"
+            tags { append ["only"] }
+          }
+    inlayHints:
+      classes: [composition]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 6
+          label: "⊕1"
+
+  - name: composition — config's own remove op on a map property shows the removed-by-config count
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Vers {
+            versions: [String: String]?
+          }
+          root Lib2 with Vers {
+            lib2 {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib2 {
+            name "y"
+            versions { remove ["groovy"] }
+          }
+    defaults: |
+      host {
+        defaults [
+          Vers { versions { put [groovy: "3.0", kotlin: "2.3"] } }
+        ]
+      }
+    inlayHints:
+      classes: [composition]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 10
+          label: "⊕1 ⊖1"
+        - uri: file:///app.xdl
+          line: 2
+          character: 30
+          label: "→ removed 1"
+
+  - name: composition — a plain scalar property gets no chip
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            name "x"
+          }
+    inlayHints:
+      classes: [composition]
+      expected: []
+
+  - name: composition class disabled — no chip even for a composed property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x"
+            tags ["from-config"]
+          }
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["from-plugin"] } }
+        ]
+      }
+    inlayHints:
+      classes: []
+      expected: []
+
+  - name: defaults — an absent composed property renders the compact ⊕ chip instead of being skipped
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Tags {
+            tags: [String]?
+          }
+          root Lib with Tags {
+            lib {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          lib {
+            name "x4"
+          }
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["a"] } }
+          Lib { tags { append ["b"] } }
+        ]
+      }
+    inlayHints:
+      classes: [defaults]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "tags ⊕1 defaults"
+          kind: Parameter
+  # endregion
+
+  # region Resolved-branch hints inside rule bodies
+  # Rules written in the document under test, and not in a `defaults:` source. The evaluator embeds each rule in the
+  # effective tree of the document (`docs/specs/defaults-as-typed-data.md` §4.4).
+
+  - name: anonymous record in a rule's union-typed property — resolved-branch hint, same as a config
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          type LibraryNotation = String | Library
+          root JavaLib {
+            javaLib {
+              libraries: [LibraryNotation]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              javaLib {
+                libraries [{ group "g", name "n", version "1.0" }]
+              }
+            ]
+          }
+    inlayHints:
+      classes: [branches]
+      expected:
+        - uri: file:///app.xdl
+          line: 3
+          character: 18
+          label: "Library"
+          kind: Type
+
+  - name: union value nested inside a record nested inside a rule body — hint still fires
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          type LibraryNotation = String | Library
+          record Deps {
+            libraries: [LibraryNotation]
+          }
+          root JavaLib {
+            javaLib {
+              deps: Deps
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              javaLib {
+                deps {
+                  libraries [{ group "g", name "n", version "1.0" }]
+                }
+              }
+            ]
+          }
+    inlayHints:
+      classes: [branches]
+      expected:
+        - uri: file:///app.xdl
+          line: 4
+          character: 20
+          label: "Library"
+          kind: Type
+
+  - name: typed-record discriminator already present inside a rule body — no branch hint
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record This { id: Symbol }
+          record That { id: Symbol }
+          type What = This | That
+          root JavaLib {
+            javaLib {
+              what: [What]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              javaLib {
+                what [This { id :a }]
+              }
+            ]
+          }
+    inlayHints:
+      classes: [branches]
+      expected: []
+
+  - name: refinement-typed value inside a rule body — hint after the value literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root JavaLib2 {
+            javaLib2 {
+              port: Port
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              javaLib2 { port 8080 }
+            ]
+          }
+    inlayHints:
+      classes: [refinements]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 24
+          label: "in 1..65535"
+
+  - name: defaults and composition classes stay silent inside a rule body — no ghost hint, no chip
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Lib2 {
+            lib2 {
+              tags: [String]?
+              extra: Int = 5
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              Lib2 { tags ["a"] }
+            ]
+          }
+    inlayHints:
+      classes: [defaults, composition]
+      expected: []
+  # endregion
+
+  - name: closed root carrying a targeted trait — no extension hint
+    # The scenario "extensible root with one inactive extension — hint listing it", with the root `closed`.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          closed root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+          }
+    inlayHints:
+      classes: [extensions]
+      expected: []
+
+  # region Bodies reached by a direct for target
+  # Bodies of the scenarios above, which an extension reaches through a `for` target that names the body in place
+  # of a trait (`docs/specs/extension-targets.md` §2.1).
+
+  - name: extension body targeted directly — chip for the further extension
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+            }
+          }
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+          extension Snapshots for Dependencies {
+            snapshots {
+              repo: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+            dependencies {
+            }
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 3
+          character: 2
+          label: "+snapshots"
+
+  - name: trait-less record body targeted directly — chip at the record's closing brace
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLib with JavaComponent {
+            javaLib {
+              lib: Library
+            }
+          }
+          record Library {
+            group: String
+          }
+          extension Sbom for Library {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+            lib {
+              group "g"
+            }
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 4
+          character: 2
+          label: "+sbom"
+  # endregion
+
+  # region A chain with no trait
+  # A root and an extension body that extensions name as their `for` targets, with no `with` clause anywhere.
+
+  - name: trait-less root targeted directly — chip at the root's closing brace
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Service {
+            service {
+              port: Int
+            }
+          }
+          extension Metrics for Service {
+            metrics {
+              interval: Int = 10
+            }
+          }
+          extension Export for Metrics {
+            export {
+              sink: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          service {
+            port 8080
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 2
+          character: 0
+          label: "+metrics"
+
+  - name: with-less extension body targeted directly — chip for the further extension inside it
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Service {
+            service {
+              port: Int
+            }
+          }
+          extension Metrics for Service {
+            metrics {
+              interval: Int = 10
+            }
+          }
+          extension Export for Metrics {
+            export {
+              sink: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          service {
+            port 8080
+            metrics {
+            }
+          }
+    inlayHints:
+      classes: [extensions]
+      expected:
+        - uri: file:///app.xdl
+          line: 3
+          character: 2
+          label: "+export"
+  # endregion

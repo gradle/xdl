@@ -1,0 +1,17 @@
+id: M06
+class: multi-step
+title: 'a service in the middle of the list'
+workspace: p-insert-after
+source: 'insert-after.yaml: a record element is written empty; then its fields set'
+prompt: |
+  The web front end also talks to search, on port 9200. List it right after a.
+outcome: edit
+expected:
+  web/build.gradle.xdl: |
+    // The web front end.
+    app {
+      services [{ name "a" }, {
+        name "search"
+        port 9200
+      }, { name "b" }]
+    }

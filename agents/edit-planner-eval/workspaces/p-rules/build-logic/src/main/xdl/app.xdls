@@ -1,0 +1,41 @@
+package acme.app
+
+/// # Resources
+record Res {
+  /// # CPUs
+  cpu: Int = 1
+  /// # Memory (MB)
+  memory: Int = 512
+}
+
+trait Named {
+  /// # Name
+  name: String?
+}
+
+trait Versioned {
+  /// # Version
+  version: String?
+}
+
+/// # Application
+root App with Named & Versioned {
+  app {
+    /// # HTTP port
+    port: Int = 8080
+    /// # Resources
+    res: Res?
+    /// # Tags
+    tags: [String]?
+    /// # Environment
+    env: [String: String]?
+  }
+}
+
+/// # Fast start
+extension Fast for App {
+  fast {
+    /// # Level
+    level: Int = 1
+  }
+}

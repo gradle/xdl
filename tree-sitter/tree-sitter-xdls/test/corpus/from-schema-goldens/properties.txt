@@ -1,0 +1,173 @@
+==================
+required property
+==================
+
+root T {
+  t {
+    x: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+optional property
+==================
+
+root T {
+  t {
+    x: Int?
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+int default
+==================
+
+root T {
+  t {
+    x: Int = 8
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (int_literal)))))
+
+==================
+bool default
+==================
+
+root T {
+  t {
+    x: Bool = true
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (bool_literal)))))
+
+==================
+float default
+==================
+
+root T {
+  t {
+    x: Float = 1.5
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (float_literal)))))
+
+==================
+string default
+==================
+
+root T {
+  t {
+    x: String = "hi"
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (string_literal)))))
+
+==================
+raw-string default preserves backslashes
+==================
+
+root T {
+  t {
+    pattern: String = r"\d+"
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (raw_string_literal)))))
+
+==================
+symbol default
+==================
+
+root T {
+  t {
+    x: Symbol = :hello
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (symbol_literal)))))

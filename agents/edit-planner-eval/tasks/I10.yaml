@@ -1,0 +1,35 @@
+id: I10
+class: inherited-value
+title: 'back to the plugin''s port'
+workspace: p-overrides
+source: 'overrides.yaml: reset brings the plugin''s value back'
+prompt: |
+  The order service should listen on the convention plugin's standard port again instead of 1.
+outcome: edit
+expected:
+  app/build.gradle.xdl: |
+    // The order service.
+    app {
+      owner "me"
+    }
+wrong:
+  - why: 'copies the plugin''s port, which then no longer follows the plugin'
+    files:
+      app/build.gradle.xdl: |
+        // The order service.
+        app {
+          port 9090
+          owner "me"
+        }
+  - why: 'writes the schema''s default port, not the plugin''s'
+    files:
+      app/build.gradle.xdl: |
+        // The order service.
+        app {
+          port 8080
+          owner "me"
+        }
+perturb:
+  build-logic/src/main/xdl/acme.app.xdl:
+    - from: 'port 9090'
+      to: 'port 9191'

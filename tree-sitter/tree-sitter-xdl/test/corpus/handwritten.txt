@@ -1,0 +1,357 @@
+==================
+empty file
+==================
+
+
+---
+
+(source_file)
+
+==================
+empty body
+==================
+
+javaLib {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))))
+
+==================
+body with primitive properties
+==================
+
+javaLib {
+  version 8
+  debug true
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      name: (identifier)
+      value: (bool_literal))))
+
+==================
+multiple top-level bodies separated by blank lines
+==================
+
+a {
+}
+
+b {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier)))
+  (named_block
+    name: (scope_expr
+      (identifier))))
+
+==================
+mixed comma and newline separators in property list
+==================
+
+foo {
+  a 1, b 2
+  c 3
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+empty list
+==================
+
+foo {
+  xs []
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value))))
+
+==================
+list with mixed primitives
+==================
+
+foo {
+  xs [1, 2, 3]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (int_literal)
+        (int_literal)))))
+
+==================
+list with newline separators
+==================
+
+foo {
+  xs [
+    1
+    2
+    3
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (int_literal)
+        (int_literal)))))
+
+==================
+map with bare identifier keys
+==================
+
+foo {
+  m [a: 1, b: 2]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+map with hyphenated identifier key
+==================
+
+foo {
+  m [groovy-core: "v"]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (string_literal))))))
+
+==================
+map with all key kinds
+==================
+
+foo {
+  m [
+    "quoted": 1
+    r"raw": 2
+    bare: 3
+    42: 4
+    1.5: 5
+    true: 6
+    false: 7
+    :sym: 8
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (string_literal)
+          value: (int_literal))
+        (map_entry
+          key: (raw_string_literal)
+          value: (int_literal))
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (int_literal)
+          value: (int_literal))
+        (map_entry
+          key: (float_literal)
+          value: (int_literal))
+        (map_entry
+          key: (bool_literal)
+          value: (int_literal))
+        (map_entry
+          key: (bool_literal)
+          value: (int_literal))
+        (map_entry
+          key: (symbol_literal)
+          value: (int_literal))))))
+
+==================
+anonymous record at value position
+==================
+
+foo {
+  daily {name "X"}
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (string_literal))))))
+
+==================
+typed record at value position
+==================
+
+foo {
+  items [This {id :one}, That {id :two}]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (symbol_literal)))
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (symbol_literal)))))))
+
+==================
+deeply nested
+==================
+
+a {
+  b {
+    c {
+      d 1
+    }
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (anonymous_block
+            (property_assignment
+              name: (identifier)
+              value: (int_literal))))))))
+
+==================
+triple-slash attaches as a doc comment
+==================
+
+foo { // top body
+  a 1
+  /// now a doc comment in xdl (D2 closed the line_comment divergence)
+  b 2
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (line_comment)
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      (doc_comment)
+      name: (identifier)
+      value: (int_literal))))

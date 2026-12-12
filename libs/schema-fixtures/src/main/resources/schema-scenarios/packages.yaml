@@ -1,0 +1,39 @@
+# See `README.md`, "Packages".
+
+- name: package only
+  schema: |
+    package org.foo
+  ast: |
+    SchemaFile @1:1
+      Package "org.foo" @1:1
+
+- name: package with multiple imports
+  schema: |
+    package org.foo
+
+    import org.bar
+    import org.baz
+  ast: |
+    SchemaFile @1:1
+      Package "org.foo" @1:1
+      Import "org.bar" @3:1
+      Import "org.baz" @4:1
+
+- name: package import and declaration
+  schema: |
+    package org.gradle.jvm.dependencies.dsl
+
+    import org.gradle.jvm.dsl
+
+    extension Dependencies for JavaComponent {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Package "org.gradle.jvm.dependencies.dsl" @1:1
+      Import "org.gradle.jvm.dsl" @3:1
+      Extension "Dependencies" @5:1
+        targetTraits:
+          Ref "JavaComponent" @5:28
+        Body "dependencies" @6:3

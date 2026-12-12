@@ -1,0 +1,8 @@
+// Billing.
+app {
+  a 1
+  /// Go fast.
+  /// Really.
+  fast { delay 3 } // tuned
+  b "x"
+}

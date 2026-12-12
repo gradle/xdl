@@ -1,0 +1,330 @@
+# See `docs/specs/map-key-types.md`. `checkMapKeyType` in `RegistryBuilder.kt` checks the key type. The scenarios of
+# `default` as a key type are in `default-rule-declaration-site.yaml`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        type Port = Int where it in 1..65535
+        type Level = Symbol where it in [:low, :high]
+        type Id = String
+
+        root Keys {
+          keys {
+            boolKey: [Bool: String]?
+            intKey: [Int: String]?
+            floatKey: [Float: String]?
+            stringKey: [String: String]?
+            symbolKey: [Symbol: String]?
+            refinedKey: [Port: String]?
+            symbolSetKey: [Level: String]?
+            aliasKey: [Id: String]?
+            nestedValue: [String: [Int: Bool]]?
+          }
+        }
+
+valid:
+  - name: every primitive kind is a legal map key
+    # See `README.md`, "Map Types".
+    config: |
+      keys {
+        boolKey [true: "t", false: "f"]
+        intKey [1: "one", 2: "two"]
+        floatKey [1.5: "half", 2.25: "more", 3.0: "three"]
+        stringKey ["s": "str"]
+        symbolKey [:sym: "sym"]
+      }
+    definition: |
+      keys (root Keys)
+        boolKey: [Bool: String] (config)
+          true: "t"
+          false: "f"
+        intKey: [Int: String] (config)
+          1: "one"
+          2: "two"
+        floatKey: [Float: String] (config)
+          1.5: "half"
+          2.25: "more"
+          3.0: "three"
+        stringKey: [String: String] (config)
+          "s": "str"
+        symbolKey: [Symbol: String] (config)
+          :sym: "sym"
+
+  - name: a refinement of Float is a legal map key
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Ratio = Float where it in 0.0..1.0
+          root T {
+            t {
+              m: [Ratio: String]?
+            }
+          }
+    config: |
+      t {
+        m [0.0: "none", 0.5: "half", 1.0: "all"]
+      }
+    definition: |
+      t (root T)
+        m: [Ratio: String] (config)
+          0.0: "none"
+          0.5: "half"
+          1.0: "all"
+
+  - name: a refinement of a primitive is a legal map key
+    config: |
+      keys {
+        refinedKey [8080: "http", 443: "https"]
+      }
+    definition: |
+      keys (root Keys)
+        refinedKey: [Port: String] (config)
+          8080: "http"
+          443: "https"
+
+  - name: a Symbol set refinement is a legal map key
+    config: |
+      keys {
+        symbolSetKey [:low: "quiet", :high: "loud"]
+      }
+    definition: |
+      keys (root Keys)
+        symbolSetKey: [Level: String] (config)
+          :low: "quiet"
+          :high: "loud"
+
+  - name: a transparent alias to a primitive is a legal map key
+    config: |
+      keys {
+        aliasKey ["a": "b"]
+      }
+    definition: |
+      keys (root Keys)
+        aliasKey: [String: String] (config)
+          "a": "b"
+
+  - name: a map nested as a map VALUE is unaffected — only the key is constrained
+    config: |
+      keys {
+        nestedValue ["outer": [1: true, 2: false]]
+      }
+    definition: |
+      keys (root Keys)
+        nestedValue: [String: [Int: Bool]] (config)
+          "outer": [Int: Bool]
+            1: true
+            2: false
+
+invalid:
+  # region Duplicate keys
+  # See `README.md`, "Map Types". There is no scenario of `-0.0` and `0.0`, since neither lexer has a `-` token.
+
+  - name: a bool key may not repeat
+    config: |
+      keys {
+        boolKey [true: "t", false: "f", true: "again"]
+      }
+    evalErrors: |
+      config:2:35:duplicate map key true
+
+  - name: a float key may not repeat
+    config: |
+      keys {
+        floatKey [1.5: "half", 1.5: "again"]
+      }
+    evalErrors: |
+      config:2:26:duplicate map key 1.5
+
+  - name: two spellings of one float are the same key
+    config: |
+      keys {
+        floatKey [1.0: "one", 1.00: "also one"]
+      }
+    evalErrors: |
+      config:2:25:duplicate map key 1.0
+  # endregion
+
+  - name: a refinement key still validates its predicate per key
+    config: |
+      keys {
+        refinedKey [0: "nope"]
+      }
+    evalErrors: |
+      config:2:15:value does not satisfy refinement 'Port': expected it in 1..65535; did you mean '1'?
+
+  - name: a record may not be a map key
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Rec { a: Int }
+          root T {
+            t {
+              m: [Rec: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:4:9:map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: a list may not be a map key
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              m: [[Int]: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:3:9:map key type '[Int]' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: a map may not be a map key
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              m: [[Int: Int]: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:3:9:map key type '[Int: Int]' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: a union may not be a map key even when every branch is a primitive
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type K = Int | String
+          root T {
+            t {
+              m: [K: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:4:9:map key type 'K' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: a transparent alias to a record is rejected like the record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Rec { a: Int }
+          type AR = Rec
+          root T {
+            t {
+              m: [AR: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:5:9:map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  # region Other positions of a map type
+  - name: alias RHS position
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Rec { a: Int }
+          type M = [Rec: Int]
+          root T {
+            t { m: M }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:2:11:map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: union branch position
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Rec { a: Int }
+          type U = Int | [Rec: Int]
+          root T {
+            t { m: U }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:2:17:map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: list element position
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Rec { a: Int }
+          root T {
+            t {
+              m: [[Rec: Int]]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:4:10:map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+
+  - name: nested map VALUE position
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Rec { a: Int }
+          root T {
+            t {
+              m: [String: [Rec: Int]]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:4:18:map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one
+  # endregion
+
+  # region Compound keys
+  # A record, a list or a map written in the configuration as a key, which parses (`docs/specs/map-key-types.md` §5).
+
+  - name: a compound key against a String-keyed map is a located mismatch
+    config: |
+      keys {
+        stringKey [{a 1}: "rec", [2]: "list", "ok": "kept"]
+      }
+    evalErrors: |
+      config:2:14:type mismatch: expected String, got record
+      config:2:28:type mismatch: expected String, got list
+    partialDefinition: |
+      keys (root Keys)
+        stringKey: [String: String] (config)
+          "ok": "kept"
+
+  - name: a compound key against an Int-keyed map is a located mismatch
+    config: |
+      keys {
+        intKey [1: "one", Rec {a 1}: "typed", [2: 3]: "map"]
+      }
+    evalErrors: |
+      config:2:21:type mismatch: expected Int, got record
+      config:2:41:type mismatch: expected Int, got map
+    partialDefinition: |
+      keys (root Keys)
+        intKey: [Int: String] (config)
+          1: "one"
+
+  - name: a compound key against a refinement-keyed map is a located mismatch
+    config: |
+      keys {
+        refinedKey [8080: "http", {a 1}: "rec"]
+      }
+    evalErrors: |
+      config:2:29:type mismatch: expected Int, got record
+    partialDefinition: |
+      keys (root Keys)
+        refinedKey: [Port: String] (config)
+          8080: "http"
+  # endregion

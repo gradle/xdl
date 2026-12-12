@@ -1,0 +1,65 @@
+# The models of documents with no definition (`docs/specs/visual-editor-model.md` §3).
+schemas:
+  - name: app.xdls
+    text: |
+      /// # Application
+      ///
+      /// A runnable application.
+      root App {
+        app {
+          name: String?
+          main: String
+        }
+      }
+
+      root Lib {
+        lib {
+          name: String?
+        }
+      }
+
+      root Host {
+        host {
+          presets: [String: default]?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        presets [
+          /// # Quick app
+          quick: app { main "Main" }
+        ]
+      }
+
+cases:
+  - name: a blank document offers every root and the root presets
+    config: ""
+    model: |
+      NO_DEFINITION
+      roots: app "Application", host, lib
+      root presets: quick "Quick app"
+
+  - name: a document of comments only offers them too
+    config: |
+      // nothing here yet
+    model: |
+      NO_DEFINITION
+      roots: app "Application", host, lib
+      root presets: quick "Quick app"
+
+  - name: a document with several bodies offers none
+    config: |
+      app {}
+      lib {}
+    model: |
+      NO_DEFINITION
+
+  - name: a document with an unknown block name offers none
+    config: |
+      nope {}
+    model: |
+      NO_DEFINITION

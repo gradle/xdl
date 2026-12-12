@@ -1,0 +1,12 @@
+// The shared core.
+app {
+  name "x"
+  // the port
+  port 8080
+  res {
+    // tuned
+    cpu 2
+  }
+  main "Main"
+  fast { delay 3 }
+}

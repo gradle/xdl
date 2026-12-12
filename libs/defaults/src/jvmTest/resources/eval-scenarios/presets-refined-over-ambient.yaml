@@ -1,0 +1,266 @@
+# A refinement invoked over an ambient container cell keeps the order its own composition gave its
+# points (presets-spec §6.3): the base's ops below the refining body's, both above the ambient rule
+# the activation folds over. The re-fold once gave every point of the preset one rank, so a base and
+# its refinement touching one list poisoned there as defined at the same specificity, while the same
+# preset over no ambient cell folded cleanly.
+
+environment:
+  schemas:
+    - documentName: climate.xdls
+      schema: |
+        root ClimateControl {
+          climateControl {
+            thermals: Heating?
+            zones: [String: Int]?
+          }
+        }
+        record Heating {
+          upTo: Int?
+          rooms: [String]?
+          targets: [String: Int]?
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- 1. One contributor: the base removes the ambient "hall" and appends "kitchen", the refinement appends "bath".
+  - name: "a refinement and its base, one contributor, over an ambient list"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl {
+                thermals { rooms { append ["hall"] } }
+              }
+            ]
+            presets [
+              base: Heating {
+                rooms { remove ["hall"], append ["kitchen"] }
+              }
+              refined: base {
+                rooms { append ["bath"] }
+              }
+            ]
+          }
+    config: |
+      climateControl {
+        thermals refined {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Heating (config)
+          rooms: [String] (composed)
+            [0]: "kitchen" (settings.xdl, settings preset 'base')
+            [1]: "bath" (settings.xdl, settings preset 'refined')
+            removed: "hall" (removed by settings.xdl, settings preset 'base'; added by settings.xdl, settings)
+  # ---- 2. The base from the plugin layer, the refinement and the ambient rule from settings.
+  - name: "a refinement and its base, two contributors, over an ambient list"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Heating {
+                rooms { remove ["hall"], append ["kitchen"] }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl {
+                thermals { rooms { append ["hall"] } }
+              }
+            ]
+            presets [
+              refined: base {
+                rooms { append ["bath"] }
+              }
+            ]
+          }
+    config: |
+      climateControl {
+        thermals refined {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Heating (config)
+          rooms: [String] (composed)
+            [0]: "kitchen" (plugin.xdl, plugin preset 'base')
+            [1]: "bath" (settings.xdl, settings preset 'refined')
+            removed: "hall" (removed by plugin.xdl, plugin preset 'base'; added by settings.xdl, settings)
+  # ---- 3. A map: the base puts and removes keys, the refinement puts another, over an ambient put.
+  - name: "a refinement and its base over an ambient map"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Heating {
+                targets { remove ["hall"], put ["kitchen": 21] }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl {
+                thermals { targets { put ["hall": 18] } }
+              }
+            ]
+            presets [
+              refined: base {
+                targets { put ["bath": 24] }
+              }
+            ]
+          }
+    config: |
+      climateControl {
+        thermals refined {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Heating (config)
+          targets: [String: Int] (composed)
+            "kitchen": 21 (plugin.xdl, plugin preset 'base')
+            "bath": 24 (settings.xdl, settings preset 'refined')
+            removed: "hall" (removed by plugin.xdl, plugin preset 'base'; added by settings.xdl, settings)
+  # ---- 4. A bundle invokes the refinement, and the configuration invokes the bundle.
+  - name: "a refinement invoked by a bundle over an ambient list"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Heating {
+                rooms { remove ["hall"], append ["kitchen"] }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl {
+                thermals { rooms { append ["hall"] } }
+              }
+            ]
+            presets [
+              refined: base {
+                rooms { append ["bath"] }
+              }
+              home: climateControl {
+                thermals refined {
+                  rooms { append ["attic"] }
+                }
+              }
+            ]
+          }
+    config: |
+      home {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Heating (settings preset 'home' for root climateControl)
+          rooms: [String] (composed)
+            [0]: "kitchen" (plugin.xdl, plugin preset 'base')
+            [1]: "bath" (settings.xdl, settings preset 'refined')
+            [2]: "attic" (settings.xdl, settings preset 'home')
+            removed: "hall" (removed by plugin.xdl, plugin preset 'base'; added by settings.xdl, settings)
+  # ---- 5. Case 4 with no ambient rule: the bundle's own fold orders the base below the refinement.
+  #         Nothing puts "hall", so the base's remove drops nothing, which the dump records.
+  - name: "a refinement invoked by a bundle, no ambient rule"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Heating {
+                rooms { remove ["hall"], append ["kitchen"] }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              refined: base {
+                rooms { append ["bath"] }
+              }
+              home: climateControl {
+                thermals refined {
+                  rooms { append ["attic"] }
+                }
+              }
+            ]
+          }
+    config: |
+      home {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Heating (settings preset 'home' for root climateControl)
+          rooms: [String] (composed)
+            [0]: "kitchen" (plugin.xdl, plugin preset 'base')
+            [1]: "bath" (settings.xdl, settings preset 'refined')
+            [2]: "attic" (settings.xdl, settings preset 'home')
+            unmatched remove: "hall" (plugin.xdl, plugin preset 'base')
+    configWarnings: ""
+  # ---- 6. A refinement of a refinement: the three ops keep the order of the chain.
+  - name: "a refinement of a refinement over an ambient list"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Heating {
+                rooms { remove ["hall"], append ["kitchen"] }
+              }
+              refined: base {
+                rooms { append ["bath"] }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl {
+                thermals { rooms { append ["hall"] } }
+              }
+            ]
+            presets [
+              mine: refined {
+                rooms { prepend ["porch"], append ["attic"] }
+              }
+            ]
+          }
+    config: |
+      climateControl {
+        thermals mine {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Heating (config)
+          rooms: [String] (composed)
+            [0]: "porch" (settings.xdl, settings preset 'mine')
+            [1]: "kitchen" (plugin.xdl, plugin preset 'base')
+            [2]: "bath" (plugin.xdl, plugin preset 'refined')
+            [3]: "attic" (settings.xdl, settings preset 'mine')
+            removed: "hall" (removed by plugin.xdl, plugin preset 'base'; added by settings.xdl, settings)

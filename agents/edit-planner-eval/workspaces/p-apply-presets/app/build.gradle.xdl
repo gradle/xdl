@@ -1,0 +1,4 @@
+// The hub service.
+app {
+  port 1
+}

@@ -1,0 +1,182 @@
+cases:
+  - name: equals as separator rejected
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+            x = 1
+          }
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [1, 4, 1, 5]
+          severity: Error
+          source: "xdl-parse"
+          message: "unexpected '='; properties are separated from their values by whitespace"
+
+  - name: colon as separator rejected
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+            x: 1
+          }
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [1, 3, 1, 4]
+          severity: Error
+          source: "xdl-parse"
+          message: "unexpected ':'; ':' is only valid inside '[...]' map literals"
+
+  - name: missing value after property name
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+            x
+          }
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [2, 0, 2, 1]
+          severity: Error
+          source: "xdl-parse"
+          message: "expected a value after property name 'x'"
+
+  - name: trailing junk after body
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+          }
+          extraneous
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [2, 0, 2, 10]
+          severity: Error
+          source: "xdl-parse"
+          message: "unexpected 'extraneous'; expected end of input"
+
+  - name: reserved true as property name
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+            true 1
+          }
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [1, 2, 1, 6]
+          severity: Error
+          source: "xdl-parse"
+          message: "'true' is a reserved keyword"
+
+  - name: bare ident at list element rejected
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+            xs [a, b]
+          }
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [1, 6, 1, 7]
+          severity: Error
+          source: "xdl-parse"
+          message: "unexpected identifier 'a'; bare identifiers are only valid as map keys"
+
+  - name: unquoted dotted value spans the whole name
+    docs:
+      - uri: file:///foo.xdl
+        text: |
+          foo {
+            group org.example
+          }
+    expectedDiagnostics:
+      file:///foo.xdl:
+        - range: [1, 8, 1, 19]
+          severity: Error
+          source: "xdl-parse"
+          message: "unexpected qualified name 'org.example'; quote it for a string value (\"org.example\") or open a block after it ('org.example {...}')"
+
+  - name: clean config against matching schema produces no diagnostics
+    docs:
+      - uri: file:///clean.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int = 8
+            }
+          }
+      - uri: file:///foo.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    expectedDiagnostics: {}
+
+  - name: xdls bad top-level keyword
+    docs:
+      - uri: file:///bad.xdls
+        text: |
+          templat Foo {
+          }
+    expectedDiagnostics:
+      file:///bad.xdls:
+        - range: [0, 0, 0, 7]
+          severity: Error
+          source: "xdls-parse"
+          message: "unexpected 'templat'; expected a top-level declaration"
+
+  - name: xdls missing brace after block name
+    docs:
+      - uri: file:///bad.xdls
+        text: |
+          root Foo
+    expectedDiagnostics:
+      file:///bad.xdls:
+        - range: [0, 8, 0, 8]
+          severity: Error
+          source: "xdls-parse"
+          message: "expected '{' after block name"
+
+  - name: xdls missing colon between property name and type
+    docs:
+      - uri: file:///bad.xdls
+        text: |
+          root Foo {
+            foo {
+              x Int
+            }
+          }
+    expectedDiagnostics:
+      file:///bad.xdls:
+        - range: [2, 6, 2, 9]
+          severity: Error
+          source: "xdls-parse"
+          message: "expected ':' after property name 'x'"
+
+  - name: xdls inline union forbidden in property type
+    docs:
+      - uri: file:///bad.xdls
+        text: |
+          root Foo {
+            foo {
+              x: String | Int
+            }
+          }
+    expectedDiagnostics:
+      file:///bad.xdls:
+        - range: [2, 14, 2, 15]
+          severity: Error
+          source: "xdls-parse"
+          message: "unexpected '|'; union types must be declared via 'type' alias"
+
+  - name: xdls clean schema produces no diagnostics
+    docs:
+      - uri: file:///clean.xdls
+        text: |
+          root Foo {
+            foo {
+              x: Int = 8
+            }
+          }
+    expectedDiagnostics: {}

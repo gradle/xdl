@@ -1,0 +1,198 @@
+# See `OpRecordCompletions.forContainerValuePosition` in `:xdl-lsp-core`.
+cases:
+  - name: list property value position offers the literal snippet plus the op algebra
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Lib {
+            javaLib {
+              tags: [Int]
+              versions: [String: Int]
+              metadata: Metadata
+              defaults: [default]?
+            }
+          }
+          record Metadata {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            tags <CURSOR>
+          }
+    expectedCompletions:
+      - label: "[Int]"
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: "[$1]"
+      - label: append
+        kind: Snippet
+        detail: "Adds elements after the seed (highest priority backmost)."
+        insertTextFormat: Snippet
+        insertText: "{ append [$0] }"
+      - label: prepend
+        kind: Snippet
+        detail: "Adds elements before the seed (highest priority frontmost)."
+        insertTextFormat: Snippet
+        insertText: "{ prepend [$0] }"
+      - label: remove
+        kind: Snippet
+        detail: "Drops matching elements from strictly lower-priority contributions."
+        insertTextFormat: Snippet
+        insertText: "{ remove [$0] }"
+      - label: reset
+        kind: Snippet
+        detail: "Sets the seed and floors every lower-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "{ reset [$0] }"
+      - label: restrict
+        kind: Snippet
+        detail: "Sets the seed and locks out every higher-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "{ restrict [$0] }"
+      - label: seed
+        kind: Snippet
+        detail: "Sets the base list (one seed op per descriptor: seed/reset/restrict)."
+        insertTextFormat: Snippet
+        insertText: "{ seed [$0] }"
+
+  - name: map property value position offers the literal snippet plus the op algebra
+    # TODO: Expect the item of the map's `sort` when `OpRecordCompletions` offers it.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Lib {
+            javaLib {
+              tags: [Int]
+              versions: [String: Int]
+              metadata: Metadata
+              defaults: [default]?
+            }
+          }
+          record Metadata {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            versions <CURSOR>
+          }
+    expectedCompletions:
+      - label: "[String: Int]"
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: "[:]"
+      - label: put
+        kind: Snippet
+        detail: "Adds or overrides entries, merged by key."
+        insertTextFormat: Snippet
+        insertText: "{ put [:] }"
+      - label: remove
+        kind: Snippet
+        detail: "Drops the listed keys from strictly lower-priority contributions."
+        insertTextFormat: Snippet
+        insertText: "{ remove [$0] }"
+      - label: reset
+        kind: Snippet
+        detail: "Sets the seed and floors every lower-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "{ reset [:] }"
+      - label: restrict
+        kind: Snippet
+        detail: "Sets the seed and locks out every higher-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "{ restrict [:] }"
+      - label: seed
+        kind: Snippet
+        detail: "Sets the base map (one seed op per descriptor: seed/reset/restrict)."
+        insertTextFormat: Snippet
+        insertText: "{ seed [:] }"
+
+  - name: list property value position inside a defaults rule body offers the op algebra too
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Lib {
+            javaLib {
+              tags: [Int]
+              versions: [String: Int]
+              metadata: Metadata
+              defaults: [default]?
+            }
+          }
+          record Metadata {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              javaLib {
+                tags <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: "[Int]"
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: "[$1]"
+      - label: append
+        kind: Snippet
+        detail: "Adds elements after the seed (highest priority backmost)."
+        insertTextFormat: Snippet
+        insertText: "{ append [$0] }"
+      - label: prepend
+        kind: Snippet
+        detail: "Adds elements before the seed (highest priority frontmost)."
+        insertTextFormat: Snippet
+        insertText: "{ prepend [$0] }"
+      - label: remove
+        kind: Snippet
+        detail: "Drops matching elements from strictly lower-priority contributions."
+        insertTextFormat: Snippet
+        insertText: "{ remove [$0] }"
+      - label: reset
+        kind: Snippet
+        detail: "Sets the seed and floors every lower-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "{ reset [$0] }"
+      - label: restrict
+        kind: Snippet
+        detail: "Sets the seed and locks out every higher-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "{ restrict [$0] }"
+      - label: seed
+        kind: Snippet
+        detail: "Sets the base list (one seed op per descriptor: seed/reset/restrict)."
+  - name: union with container branch offers only the branch literal, not the op algebra
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+          }
+          type Dep = Local | [String] | [String: Int]
+          root T {
+            t {
+              dep: Dep
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep <CURSOR>
+          }
+    expectedCompletions:
+      - label: Local
+        kind: Value
+        insertText: "{ path \"$1\" }"
+        insertTextFormat: Snippet
+      - label: "[String: Int]"
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: "[:]"
+      - label: "[String]"
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: "[$1]"

@@ -1,0 +1,572 @@
+# See `README.md`, "Map Types".
+
+- name: empty map
+  source: |
+    foo {
+      m [:]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+
+- name: empty map with surrounding whitespace
+  source: |
+    foo {
+      m [ : ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+
+- name: empty map with surrounding newlines
+  source: |
+    foo {
+      m [
+        :
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+
+- name: map with quoted string keys
+  source: |
+    foo {
+      m ["a": 1, "b": 2]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                StringValue "a" @2:6
+              value:
+                IntValue 1 @2:11
+            Entry @2:14
+              key:
+                StringValue "b" @2:14
+              value:
+                IntValue 2 @2:19
+
+- name: map with bare ident keys
+  source: |
+    foo {
+      m [a: 1, b: 2]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                IdentifierValue "a" @2:6
+              value:
+                IntValue 1 @2:9
+            Entry @2:12
+              key:
+                IdentifierValue "b" @2:12
+              value:
+                IntValue 2 @2:15
+
+- name: map with hyphenated key
+  source: |
+    foo {
+      m [groovy-core: "v"]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                IdentifierValue "groovy-core" @2:6
+              value:
+                StringValue "v" @2:19
+
+- name: map with int keys
+  source: |
+    foo {
+      m [0: :cold, 100: :hot]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                IntValue 0 @2:6
+              value:
+                SymbolValue :cold @2:9
+            Entry @2:16
+              key:
+                IntValue 100 @2:16
+              value:
+                SymbolValue :hot @2:21
+
+- name: map with symbol keys
+  source: |
+    foo {
+      m [:cold: 1, :warm: 2]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                SymbolValue :cold @2:6
+              value:
+                IntValue 1 @2:13
+            Entry @2:16
+              key:
+                SymbolValue :warm @2:16
+              value:
+                IntValue 2 @2:23
+
+- name: map trailing comma
+  source: |
+    foo {
+      m [a: 1,]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                IdentifierValue "a" @2:6
+              value:
+                IntValue 1 @2:9
+
+- name: map with record values
+  source: |
+    foo {
+      libs [acme: {group "a"}]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "libs" @2:3
+          Map @2:8
+            Entry @2:9
+              key:
+                IdentifierValue "acme" @2:9
+              value:
+                Record @2:15
+                  Property "group" @2:16
+                    StringValue "a" @2:22
+
+# region Bool and float keys
+# See `parseMapKey` in `:xdl-data` and `README.md`, "Map Types".
+
+- name: map with bool keys
+  source: |
+    foo {
+      m [true: "t", false: "f"]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                BoolValue true @2:6
+              value:
+                StringValue "t" @2:12
+            Entry @2:17
+              key:
+                BoolValue false @2:17
+              value:
+                StringValue "f" @2:24
+
+- name: map with float keys
+  source: |
+    foo {
+      m [1.5: "half", 2.25: "more", 3.0: "three"]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                FloatValue 1.5 @2:6
+              value:
+                StringValue "half" @2:11
+            Entry @2:19
+              key:
+                FloatValue 2.25 @2:19
+              value:
+                StringValue "more" @2:25
+            Entry @2:33
+              key:
+                FloatValue 3.0 @2:33
+              value:
+                StringValue "three" @2:38
+
+- name: map with a bool key in first, middle and last position
+  source: |
+    foo {
+      m [
+        true: 1
+        false: 2
+        true: 3
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @3:5
+              key:
+                BoolValue true @3:5
+              value:
+                IntValue 1 @3:11
+            Entry @4:5
+              key:
+                BoolValue false @4:5
+              value:
+                IntValue 2 @4:12
+            Entry @5:5
+              key:
+                BoolValue true @5:5
+              value:
+                IntValue 3 @5:11
+
+- name: map with doc comments on bool- and float-keyed entries
+  source: |
+    foo {
+      m [
+        /// the on case
+        true: 1,
+        /// the off case
+        false: 0
+      ]
+      n [
+        /// half
+        0.5: "h",
+        /// whole
+        1.0: "w"
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @4:5
+              docs:
+                Doc @3:5
+                  | the on case
+              key:
+                BoolValue true @4:5
+              value:
+                IntValue 1 @4:11
+            Entry @6:5
+              docs:
+                Doc @5:5
+                  | the off case
+              key:
+                BoolValue false @6:5
+              value:
+                IntValue 0 @6:12
+        Property "n" @8:3
+          Map @8:5
+            Entry @10:5
+              docs:
+                Doc @9:5
+                  | half
+              key:
+                FloatValue 0.5 @10:5
+              value:
+                StringValue "h" @10:10
+            Entry @12:5
+              docs:
+                Doc @11:5
+                  | whole
+              key:
+                FloatValue 1.0 @12:5
+              value:
+                StringValue "w" @12:10
+
+- name: nested map keyed by bool and float
+  source: |
+    foo {
+      m [true: [1.5: :a, 2.5: :b], false: [0.5: :c]]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                BoolValue true @2:6
+              value:
+                Map @2:12
+                  Entry @2:13
+                    key:
+                      FloatValue 1.5 @2:13
+                    value:
+                      SymbolValue :a @2:18
+                  Entry @2:22
+                    key:
+                      FloatValue 2.5 @2:22
+                    value:
+                      SymbolValue :b @2:27
+            Entry @2:32
+              key:
+                BoolValue false @2:32
+              value:
+                Map @2:39
+                  Entry @2:40
+                    key:
+                      FloatValue 0.5 @2:40
+                    value:
+                      SymbolValue :c @2:45
+# endregion
+
+- name: map mixing every non-compound key kind with comma and newline separators
+  source: |
+    foo {
+      m [
+        ident: 1, "str": 2
+        :sym: 3,
+        4: 4
+        true: 5, 5.5: 6
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @3:5
+              key:
+                IdentifierValue "ident" @3:5
+              value:
+                IntValue 1 @3:12
+            Entry @3:15
+              key:
+                StringValue "str" @3:15
+              value:
+                IntValue 2 @3:22
+            Entry @4:5
+              key:
+                SymbolValue :sym @4:5
+              value:
+                IntValue 3 @4:11
+            Entry @5:5
+              key:
+                IntValue 4 @5:5
+              value:
+                IntValue 4 @5:8
+            Entry @6:5
+              key:
+                BoolValue true @6:5
+              value:
+                IntValue 5 @6:11
+            Entry @6:14
+              key:
+                FloatValue 5.5 @6:14
+              value:
+                IntValue 6 @6:19
+
+- name: map with raw string keys
+  source: |
+    foo {
+      m [r"a\b": 1, r"c": 2]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                StringValue "a\\b" @2:6
+              value:
+                IntValue 1 @2:14
+            Entry @2:17
+              key:
+                StringValue "c" @2:17
+              value:
+                IntValue 2 @2:23
+
+# region Compound keys
+# Each parses, though no key type accepts it (`README.md`, "Map Types").
+
+- name: compound keys at first middle and last position
+  source: |
+    foo {
+      m [{a 1}: 10, [2]: 20, [3: 4]: 30]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                Record @2:6
+                  Property "a" @2:7
+                    IntValue 1 @2:9
+              value:
+                IntValue 10 @2:13
+            Entry @2:17
+              key:
+                List @2:17
+                  IntValue 2 @2:18
+              value:
+                IntValue 20 @2:22
+            Entry @2:26
+              key:
+                Map @2:26
+                  Entry @2:27
+                    key:
+                      IntValue 3 @2:27
+                    value:
+                      IntValue 4 @2:30
+              value:
+                IntValue 30 @2:34
+
+- name: typed-record and compound-head keys
+  source: |
+    foo {
+      m [Rec {a 1}: 10, A & B {b 2}: 20]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                TypedRecord "Rec" @2:6
+                  Property "a" @2:11
+                    IntValue 1 @2:13
+              value:
+                IntValue 10 @2:17
+            Entry @2:21
+              key:
+                TypedRecord "A" "B" @2:21
+                  Property "b" @2:28
+                    IntValue 2 @2:30
+              value:
+                IntValue 20 @2:34
+
+- name: compound keys mixed with literal keys
+  source: |
+    foo {
+      m [
+        plain: 1
+        {a 1}: 2
+        "quoted": 3
+        [4]: 5
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @3:5
+              key:
+                IdentifierValue "plain" @3:5
+              value:
+                IntValue 1 @3:12
+            Entry @4:5
+              key:
+                Record @4:5
+                  Property "a" @4:6
+                    IntValue 1 @4:8
+              value:
+                IntValue 2 @4:12
+            Entry @5:5
+              key:
+                StringValue "quoted" @5:5
+              value:
+                IntValue 3 @5:15
+            Entry @6:5
+              key:
+                List @6:5
+                  IntValue 4 @6:6
+              value:
+                IntValue 5 @6:10
+
+- name: doc comments on compound-keyed entries
+  source: |
+    foo {
+      m [
+        /// the record key
+        {a 1}: 10,
+        /// the list key
+        [2]: 20
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @4:5
+              docs:
+                Doc @3:5
+                  | the record key
+              key:
+                Record @4:5
+                  Property "a" @4:6
+                    IntValue 1 @4:8
+              value:
+                IntValue 10 @4:12
+            Entry @6:5
+              docs:
+                Doc @5:5
+                  | the list key
+              key:
+                List @6:5
+                  IntValue 2 @6:6
+              value:
+                IntValue 20 @6:10
+
+- name: multi-line block key with newline separators inside it
+  source: |
+    foo {
+      m [
+        Rec {
+          a 1
+          b 2
+        }: 10
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @3:5
+              key:
+                TypedRecord "Rec" @3:5
+                  Property "a" @4:7
+                    IntValue 1 @4:9
+                  Property "b" @5:7
+                    IntValue 2 @5:9
+              value:
+                IntValue 10 @6:8
+# endregion

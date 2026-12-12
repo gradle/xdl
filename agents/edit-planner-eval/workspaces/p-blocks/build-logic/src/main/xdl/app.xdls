@@ -1,0 +1,45 @@
+package acme.app
+
+record Res {
+  /// # CPUs
+  cpu: Int
+  /// # Memory (MB)
+  memory: Int = 512
+  /// # Disk (GB)
+  disk: Int?
+}
+
+/// Something that can be started fast or slow.
+trait Big
+
+/// # Application
+root App with Big {
+  app {
+    /// # Replicas
+    a: Int?
+    /// # Owner
+    b: String?
+    /// # Canary
+    c: Bool?
+    /// # Rollout strategy
+    d: Symbol?
+    /// # Resources
+    res: Res?
+  }
+}
+
+/// # Fast start
+extension Fast for Big {
+  fast {
+    /// # Start delay
+    delay: Int = 0
+  }
+}
+
+/// # Slow start
+extension Slow for Big {
+  slow {
+    /// # Start delay
+    delay: Int = 5
+  }
+}

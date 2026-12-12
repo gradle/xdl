@@ -1,0 +1,4 @@
+// The web front end.
+fast {
+  res { cpu 2 }
+}

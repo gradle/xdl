@@ -1,0 +1,199 @@
+# Invoking a preset over a poisoned list or map cell (#142). A poisoned container cell keeps the
+# points it was resolved from beside its empty fold, so the activation re-fold re-derives the
+# conflict over the wider set (presets-spec §6.3). A preset's op above the conflicting rules is none
+# of the escapes the spec names, so the conflict stays an error at the use site, exactly as when the
+# position is written plainly. A preset `reset` IS an escape (a reset at a strictly higher point),
+# and still resolves it.
+
+environment:
+  schemas:
+    - documentName: climate.xdls
+      schema: |
+        root ClimateControl {
+          climateControl {
+            thermals: Heating?
+          }
+        }
+        extension Night for ClimateControl {
+          night {
+            setback: Int = 2
+            rooms: [String]?
+            schedule: [String: Int]?
+          }
+        }
+        record Heating {
+          upToTemperature: Int = 20
+          zones: [String]?
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- 1. The control: a preset's `reset` sits strictly above both conflicting rules, which floors
+  # them, so the invocation resolves the conflict.
+  - name: "a preset reset above a poisoned list cell resolves the conflict"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { rooms { append ["kitchen"] } }
+              Night { rooms { append ["hall"] } }
+            ]
+            presets [
+              quiet: night { rooms { reset [], append ["bedroom"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings.xdl:4:13:conflicting defaults for property 'rooms' on extension 'Night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank)
+    config: |
+      climateControl {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 2 (default)
+          rooms: [String] (composed)
+            [0]: "bedroom" (settings.xdl, settings preset 'quiet')
+
+invalid:
+  # ---- 2. The reported case: two ambient rules append different rooms at the same specificity,
+  # and the invoked preset appends a third. Written plainly (`night {}`) the conflict is an error;
+  # invoked through `quiet`, it is the same error.
+  - name: "invoking a preset over a poisoned list cell reports the conflict"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { rooms { append ["kitchen"] } }
+              Night { rooms { append ["hall"] } }
+            ]
+            presets [
+              quiet: night { rooms { append ["bedroom"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings.xdl:4:13:conflicting defaults for property 'rooms' on extension 'Night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank)
+    config: |
+      climateControl {
+        quiet {}
+      }
+    evalErrors: |
+      config:2:9:conflicting defaults for property 'rooms' on 'night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank); set it explicitly to resolve the conflict
+
+  - name: "writing the extension plainly reports the same conflict"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { rooms { append ["kitchen"] } }
+              Night { rooms { append ["hall"] } }
+            ]
+            presets [
+              quiet: night { rooms { append ["bedroom"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings.xdl:4:13:conflicting defaults for property 'rooms' on extension 'Night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank)
+    config: |
+      climateControl {
+        night {}
+      }
+    evalErrors: |
+      config:2:9:conflicting defaults for property 'rooms' on 'night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank); set it explicitly to resolve the conflict
+
+  # ---- 3. The same at value position: a record preset over a poisoned list cell of the record.
+  - name: "invoking a record preset over a poisoned list cell reports the conflict"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Heating { zones { append ["north"] } }
+              Heating { zones { append ["south"] } }
+            ]
+            presets [
+              hot: Heating { upToTemperature 30, zones { append ["east"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings.xdl:4:15:conflicting defaults for property 'zones' on record 'Heating': record Heating and record Heating (defined at the same specificity; escape: a differentiating specificity rank)
+    config: |
+      climateControl {
+        thermals hot {}
+      }
+    evalErrors: |
+      config:2:12:conflicting defaults for property 'zones' on 'Heating': record Heating and record Heating (defined at the same specificity; escape: a differentiating specificity rank); set it explicitly to resolve the conflict
+
+  # ---- 4. A map cell: two ambient rules seed the schedule differently (a whole-map replace each),
+  # and the preset puts one more entry.
+  - name: "invoking a preset over a poisoned map cell reports the conflict"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { schedule [mon: 22] }
+              Night { schedule [tue: 23] }
+            ]
+            presets [
+              quiet: night { schedule { put [wed: 21] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings.xdl:4:13:conflicting defaults for property 'schedule' on extension 'Night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank)
+    config: |
+      climateControl {
+        quiet {}
+      }
+    evalErrors: |
+      config:2:9:conflicting defaults for property 'schedule' on 'night': extension night and extension night (defined at the same specificity; escape: a differentiating specificity rank); set it explicitly to resolve the conflict
+
+  # ---- 5. The preset's own fold is poisoned (two plugins define `quiet` with conflicting seeds),
+  # and the ambient cell is clean. The conflict reaches the use site through the re-fold too.
+  - name: "a preset whose own list cell is poisoned keeps the conflict over a clean ambient cell"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              quiet: night { rooms ["bedroom"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              quiet: night { rooms ["nursery"] }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { rooms { append ["hall"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:20:conflicting defaults for property 'rooms' on extension 'Night': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    config: |
+      climateControl {
+        quiet {}
+      }
+    evalErrors: |
+      config:2:9:conflicting defaults for property 'rooms' on 'night': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict

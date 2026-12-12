@@ -1,0 +1,190 @@
+==================
+empty list
+==================
+
+foo {
+  xs []
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value))))
+
+==================
+list of ints inline
+==================
+
+foo {
+  xs [1, 2, 3]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (int_literal)
+        (int_literal)))))
+
+==================
+list multi-line
+==================
+
+foo {
+  xs [
+    1,
+    2,
+    3,
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (int_literal)
+        (int_literal)))))
+
+==================
+nested list
+==================
+
+foo {
+  xss [[1, 2], [3, 4]]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (list_value
+          (int_literal)
+          (int_literal))
+        (list_value
+          (int_literal)
+          (int_literal))))))
+
+==================
+list trailing comma
+==================
+
+foo {
+  xs [1, 2,]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (int_literal)))))
+
+==================
+list mixed comma and newline
+==================
+
+foo {
+  xs [
+    1, 2
+    3,
+    4
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (int_literal)
+        (int_literal)
+        (int_literal)))))
+
+==================
+single compound list element of each kind
+==================
+
+foo {
+  lists [[1]]
+  maps [[1: 2]]
+  records [{a 1}]
+  typed [Rec {a 1}]
+  compound [A & B {a 1}]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (list_value
+          (int_literal))))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (map_value
+          (map_entry
+            key: (int_literal)
+            value: (int_literal)))))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (anonymous_block
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier)
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))))))

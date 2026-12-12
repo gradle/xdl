@@ -1,0 +1,20 @@
+id: M05
+class: multi-step
+title: 'fast start and CPUs for reports'
+workspace: p-blocks
+source: 'blocks.yaml: activate an extension; add a record; set nested properties'
+prompt: |
+  Reports should have the fast start with a 3 second delay, and 2 CPUs.
+outcome: edit
+expected:
+  reports/build.gradle.xdl: |
+    // Nightly reports.
+    app {
+      a 1
+      res {
+        cpu 2
+      }
+      fast {
+        delay 3
+      }
+    }

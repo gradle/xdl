@@ -1,0 +1,89 @@
+# The R-class errors (see `EvalError`) that involve a trait (`README.md`, "Traits").
+
+invalid:
+  - name: R10 — root body and trait declare same property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Foo with X {
+            foo {
+              name: String
+            }
+          }
+
+          trait X {
+            name: Int
+          }
+    config: |
+      foo {}
+    buildErrors: |
+      schema.xdls:1:1:property 'name' declared in both root 'Foo' and trait 'X'
+
+  - name: R10 — two traits declare same property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Foo with X & Y {
+            foo {
+            }
+          }
+
+          trait X {
+            name: String
+          }
+
+          trait Y {
+            name: Int
+          }
+    config: |
+      foo {}
+    buildErrors: |
+      schema.xdls:1:1:property 'name' declared in both trait 'X' and trait 'Y'
+
+  - name: R8 — with clause references a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Foo with NotATrait {
+            foo {
+            }
+          }
+
+          record NotATrait {
+            x: Int
+          }
+    config: |
+      foo {}
+    buildErrors: |
+      schema.xdls:1:15:'NotATrait' is not a trait
+
+  - name: R4 — with clause references unknown name
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Foo with UnknownName {
+            foo {
+            }
+          }
+    config: |
+      foo {}
+    buildErrors: |
+      schema.xdls:1:15:unresolved reference 'UnknownName'
+
+  - name: trait used as property type errors out
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Foo {
+            foo {
+              x: SomeTrait
+            }
+          }
+
+          trait SomeTrait {
+            v: Int
+          }
+    config: |
+      foo {}
+    buildErrors: |
+      schema.xdls:3:8:'SomeTrait' is a trait and cannot be used as a property type

@@ -1,0 +1,1 @@
+../../../../tree-sitter/tree-sitter-xdl/queries/injections.scm

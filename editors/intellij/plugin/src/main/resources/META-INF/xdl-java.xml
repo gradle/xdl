@@ -1,0 +1,7 @@
+<!-- The class index that a `ClassRef` slot completes from. The platform loads this file only where the Java plugin is
+     installed (the optional dependency in `plugin.xml`). Only this file names classes that require the Java plugin. -->
+<idea-plugin>
+    <extensions defaultExtensionNs="org.xdl.ide">
+        <classRefLookup implementation="org.xdl.ide.classref.java.JavaClassRefLookup"/>
+    </extensions>
+</idea-plugin>

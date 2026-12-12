@@ -1,0 +1,53 @@
+# See `docs/specs/visual-editor-model.md` §10.
+schemas:
+  - name: app.xdls
+    text: |
+      extension Outer for App & Outer {
+        outer {
+          level: Int = 3
+        }
+      }
+
+      root App {
+        app {
+          port: Int = 8080
+        }
+      }
+
+cases:
+  - name: a property of an available extension is not edited
+    config: |
+      app {}
+    op: {op: set, node: outer.level, literal: "4"}
+    refused: activate 'outer' to edit 'outer.level'
+
+  - name: an extension shown under an available one is not activated
+    config: |
+      app {}
+    op: {op: activate, node: outer.outer}
+    refused: activate 'outer' to edit 'outer.outer'
+
+  - name: the available extension itself is activated
+    config: |
+      app {
+        port 1
+      }
+    op: {op: activate, node: outer}
+    result: |
+      app {
+        port 1
+        outer {}
+      }
+
+  - name: once active, the same id is edited
+    config: |
+      app {
+        outer {}
+      }
+    op: {op: set, node: outer.level, literal: "4"}
+    result: |
+      app {
+        outer {
+          level 4
+        }
+      }

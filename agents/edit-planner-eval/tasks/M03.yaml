@@ -1,0 +1,14 @@
+id: M03
+class: multi-step
+title: 'reorder and rename docs labels'
+workspace: p-lists
+source: 'lists.yaml: move the last own element to the front; then set and add after'
+prompt: |
+  In the docs project's labels: move c to the front and rename it to changelog, then add a label d right after a.
+outcome: edit
+expected:
+  docs/build.gradle.xdl: |
+    // The documentation site.
+    app {
+      labels ["changelog", "a", "d", "b"]
+    }

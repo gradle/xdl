@@ -1,0 +1,519 @@
+# See `docs/specs/canonical-format.md` §2.
+
+cases:
+  - name: doc comment on a root
+    lang: xdls
+    input: |
+      /// A Java library root.
+      root JavaLibrary {
+        javaLib {
+          version: Int
+        }
+      }
+    output: |
+      /// A Java library root.
+      root JavaLibrary {
+        javaLib {
+          version: Int
+        }
+      }
+
+  - name: line comment between top-level decls
+    lang: xdls
+    input: |
+      root T {
+        t {}
+      }
+      // separator
+      record R {
+        x: Int
+      }
+    output: |
+      root T {
+        t {}
+      }
+
+      // separator
+      record R {
+        x: Int
+      }
+
+  - name: line comments preceding a property are kept on their own lines
+    lang: xdls
+    input: |
+      root T {
+        t {
+          // explain version
+          version: Int
+        }
+      }
+    output: |
+      root T {
+        t {
+          // explain version
+          version: Int
+        }
+      }
+
+  - name: doc comment on a property
+    lang: xdls
+    input: |
+      root T {
+        t {
+          /// The Java language version.
+          version: Int
+        }
+      }
+    output: |
+      root T {
+        t {
+          /// The Java language version.
+          version: Int
+        }
+      }
+
+  - name: multiple line comments stacked above a decl
+    lang: xdls
+    input: |
+      // first
+      // second
+      root T {
+        t {}
+      }
+    output: |
+      // first
+      // second
+      root T {
+        t {}
+      }
+
+  - name: blank line between two stacked comments is preserved
+    lang: xdls
+    input: |
+      // first
+
+      // second
+      root T {
+        t {}
+      }
+    output: |
+      // first
+
+      // second
+      root T {
+        t {}
+      }
+
+  - name: trailing comment at end of file is preserved
+    lang: xdls
+    input: |
+      root T {
+        t {}
+      }
+      // trailing
+    output: |
+      root T {
+        t {}
+      }
+
+      // trailing
+
+  - name: line comment between xdl properties
+    lang: xdl
+    input: |
+      javaLib {
+        version 8
+        // toggle for local builds
+        debug true
+      }
+    output: |
+      javaLib {
+        version 8
+        // toggle for local builds
+        debug true
+      }
+
+  - name: line comment before xdl top-level body
+    lang: xdl
+    input: |
+      // generated config
+      javaLib {
+        version 8
+      }
+    output: |
+      // generated config
+      javaLib {
+        version 8
+      }
+
+  - name: line comment between values in a multi-line xdl list stays inside the bracket
+    lang: xdl
+    input: |
+      javaLib {
+        tags ["a",
+          // middle entry
+          "b",
+        ]
+      }
+    output: |
+      javaLib {
+        tags [
+          "a",
+          // middle entry
+          "b",
+        ]
+      }
+
+  - name: line comment before the closing bracket of a multi-line xdl list stays inside
+    lang: xdl
+    input: |
+      javaLib {
+        tags ["a", "b",
+          // final
+        ]
+      }
+    output: |
+      javaLib {
+        tags [
+          "a",
+          "b",
+          // final
+        ]
+      }
+
+  - name: line comment between entries in a multi-line xdl map stays inside the bracket
+    lang: xdl
+    input: |
+      versions {
+        deps [a: "1",
+          // pinned for stability
+          b: "2",
+        ]
+      }
+    output: |
+      versions {
+        deps [
+          a: "1",
+          // pinned for stability
+          b: "2",
+        ]
+      }
+
+  - name: comment before a block value routes the record to the multi-line path
+    # The parser accepts the block value on the line after the comment (`README.md`, "Separators And Newlines").
+    # `blockFitsInline` finds the comment pending before the `}` of the block (`CommentTracker.hasPendingBefore`).
+    # Where such a comment goes is an open question (`docs/specs/canonical-format.md` §2.5).
+    lang: xdl
+    input: |
+      foo {
+        daily // c
+        { name "X" }
+      }
+    output: |
+      foo {
+        daily {
+          // c
+          name "X"
+        }
+      }
+
+  # region Comments before a closing brace
+  # See `closingComments`. The braces of a root or an extension declaration have no scenario here.
+
+  - name: line comment before the closing brace of an xdl record stays inside
+    lang: xdl
+    input: |
+      t {
+        a 1
+        // stray
+      }
+    output: |
+      t {
+        a 1
+        // stray
+      }
+
+  - name: line comment before the closing brace of a nested xdl block stays inside
+    lang: xdl
+    input: |
+      outer {
+        inner {
+          a 1
+          // bye
+        }
+      }
+    output: |
+      outer {
+        inner {
+          a 1
+          // bye
+        }
+      }
+
+  - name: line comment before the closing brace of an xdl defaults block stays inside
+    lang: xdl
+    input: |
+      settings {
+        defaults {
+          javaLibrary { version 17 }
+          // last word
+        }
+      }
+    output: |
+      settings {
+        defaults {
+          javaLibrary { version 17 }
+          // last word
+        }
+      }
+
+  - name: line comment before the closing brace of a schema record stays inside
+    lang: xdls
+    input: |
+      record R {
+        x: Int
+        // stray
+      }
+    output: |
+      record R {
+        x: Int
+        // stray
+      }
+
+  - name: line comment before the closing brace of a trait stays inside
+    lang: xdls
+    input: |
+      trait T {
+        x: Int
+        // stray
+      }
+    output: |
+      trait T {
+        x: Int
+        // stray
+      }
+
+  - name: line comment before the closing brace of a root body stays inside
+    lang: xdls
+    input: |
+      root T {
+        t {
+          x: Int
+          // stray
+        }
+      }
+    output: |
+      root T {
+        t {
+          x: Int
+          // stray
+        }
+      }
+
+  - name: line comment before the closing brace of an extension body stays inside
+    lang: xdls
+    input: |
+      extension E for Trait1 {
+        e {
+          x: Int
+          // stray
+        }
+      }
+    output: |
+      extension E for Trait1 {
+        e {
+          x: Int
+          // stray
+        }
+      }
+  # endregion
+
+  - name: interior doc comment between two schema properties is emitted once
+    # A `///` run (`DocComment` in `:xdl-schema`) of a schema stays in the comment tracker (`CommentTracker`).
+    lang: xdls
+    input: |
+      root T {
+        t {
+          a: Int
+          /// doc for b
+          b: Int
+        }
+      }
+    output: |
+      root T {
+        t {
+          a: Int
+          /// doc for b
+          b: Int
+        }
+      }
+
+  # region Comments in a short list or map
+  # A list or a map that fits the width, with no trailing `,`; see `bracketGroup`.
+
+  - name: interior line comment forces a short xdl list multi-line and stays inside
+    lang: xdl
+    input: |
+      t {
+        xs [1,
+          // middle
+          2]
+      }
+    output: |
+      t {
+        xs [
+          1,
+          // middle
+          2,
+        ]
+      }
+
+  - name: interior line comment forces a short xdl map multi-line and stays inside
+    lang: xdl
+    input: |
+      t {
+        m [a: 1,
+          // note
+          b: 2]
+      }
+    output: |
+      t {
+        m [
+          a: 1,
+          // note
+          b: 2,
+        ]
+      }
+  # endregion
+
+  # region Doc comments of the configuration language
+  # The printer renders a `///` run of a configuration from the AST, and not from the comment tracker
+  # (`docs/specs/xdl-doc-comments.md` §4).
+
+  - name: doc comment on an xdl top-level body
+    # This scenario and the next four put a run at each of the four positions of `docs/specs/xdl-doc-comments.md` §3.
+    lang: xdl
+    input: |
+      /// A Java library entry.
+      javaLib {
+        version 8
+      }
+    output: |
+      /// A Java library entry.
+      javaLib {
+        version 8
+      }
+
+  - name: doc comment on an xdl property assignment
+    lang: xdl
+    input: |
+      javaLib {
+        /// The Java language version.
+        version 21
+      }
+    output: |
+      javaLib {
+        /// The Java language version.
+        version 21
+      }
+
+  - name: multi-line doc comment on an xdl property coalesces
+    lang: xdl
+    input: |
+      javaLib {
+        /// Line one.
+        /// Line two.
+        version 21
+      }
+    output: |
+      javaLib {
+        /// Line one.
+        /// Line two.
+        version 21
+      }
+
+  - name: doc comment on an xdl map entry
+    lang: xdl
+    input: |
+      settings {
+        presets [
+          /// A Java library compiled to Java 21 with checkstyle enabled.
+          java21Lib: javaLib { javaVersion 21 },
+        ]
+      }
+    output: |
+      settings {
+        presets [
+          /// A Java library compiled to Java 21 with checkstyle enabled.
+          java21Lib: javaLib { javaVersion 21 },
+        ]
+      }
+
+  - name: doc comment on an xdl typed-record list element
+    lang: xdl
+    input: |
+      settings {
+        rules [
+          /// Applies checkstyle by default.
+          Checkstyle {},
+        ]
+      }
+    output: |
+      settings {
+        rules [
+          /// Applies checkstyle by default.
+          Checkstyle {},
+        ]
+      }
+
+  - name: doc comment on an xdl scalar list element forces the list multi-line
+    # In this scenario and the next, the `///` run puts the brackets in their multi-line form (`bracketGroup`). A `//`
+    # comment does the same in the region "Comments in a short list or map".
+    lang: xdl
+    input: |
+      javaLib {
+        xs [
+          /// The default value.
+          1, 2]
+      }
+    output: |
+      javaLib {
+        xs [
+          /// The default value.
+          1,
+          2,
+        ]
+      }
+
+  - name: doc comment on an xdl map entry forces the map multi-line
+    lang: xdl
+    input: |
+      javaLib {
+        m [
+          /// The first entry.
+          a: 1, b: 2]
+      }
+    output: |
+      javaLib {
+        m [
+          /// The first entry.
+          a: 1,
+          b: 2,
+        ]
+      }
+  # endregion
+
+  - name: line comment after a comma separator in a schema record
+    # See `docs/specs/canonical-format.md` §2.3.
+    lang: xdls
+    input: |
+      record R {
+        x: Int, // note
+        y: Int
+      }
+    output: |
+      record R {
+        x: Int
+        // note
+        y: Int
+      }

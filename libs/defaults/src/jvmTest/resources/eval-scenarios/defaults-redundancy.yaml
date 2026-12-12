@@ -1,0 +1,182 @@
+# The tie of two agreeing contributions of one contributor at one specificity, which resolves and warns
+# `W-DEFAULT-REDUNDANT` (`docs/specs/composable-defaults-spec.md` §12.6). `reportRedundant` in `DefaultsEngine.kt`
+# gives the warning for a scalar, union or container cell. `defaults-poison.yaml` holds the ties that disagree. The
+# controls here that poison fail a change under which a tie that disagrees resolves too.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        trait Tags { tags: [String]? }
+        type U = Int | String
+        trait Choosy { u: U? }
+        root JavaLibrary with Component {
+          javaLibrary {
+            name: String
+          }
+        }
+        root Lib with Tags {
+          lib {
+            name: String
+          }
+        }
+        root T with Choosy {
+          t {
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: "an agreeing same-specificity tie resolves and warns about the redundant contribution"
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+          Component { publishJavadoc true }
+        ]
+      }
+    config: |
+      javaLibrary {
+        name "app"
+      }
+    defaultsWarnings: |
+      defaults:4:17:redundant default for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true repeats an identical contribution at the same specificity (W-DEFAULT-REDUNDANT)
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (settings default for trait Component)
+
+  - name: "three identical rules warn once per duplicate, each at its own range"
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+          Component { publishJavadoc true }
+          Component { publishJavadoc true }
+        ]
+      }
+    config: |
+      javaLibrary {
+        name "app"
+      }
+    defaultsWarnings: |
+      defaults:4:17:redundant default for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true repeats an identical contribution at the same specificity (W-DEFAULT-REDUNDANT)
+      defaults:5:17:redundant default for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true repeats an identical contribution at the same specificity (W-DEFAULT-REDUNDANT)
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (settings default for trait Component)
+
+  - name: "a disagreeing same-specificity tie still poisons (negative control)"
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+          Component { publishJavadoc false }
+        ]
+      }
+    config: |
+      javaLibrary {
+        name "app"
+        publishJavadoc true
+      }
+    defaultsWarnings: |
+      defaults:4:17:conflicting defaults for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true and trait Component = false (defined at the same specificity)
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (config)
+
+  - name: "two incomparable contributors agreeing is convergence, not redundancy (silent)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc true }
+            ]
+          }
+    config: |
+      javaLibrary {
+        name "app"
+      }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (plugin default for trait Component)
+
+  - name: "two incomparable contributors disagreeing still poisons (negative control)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc false }
+            ]
+          }
+    config: |
+      javaLibrary {
+        name "app"
+        publishJavadoc true
+      }
+    defaultsWarnings: |
+      plugin-b:3:17:conflicting defaults for property 'publishJavadoc' on root 'JavaLibrary': plugin-a = true and plugin-b = false (incomparable — neither depends on the other)
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (config)
+
+  - name: "an agreeing same-specificity container tie composes and warns"
+    defaults: |
+      host {
+        defaults [
+          Tags { tags { append ["x"] } }
+          Tags { tags { append ["x"] } }
+        ]
+      }
+    defaultsWarnings: |
+      defaults:4:12:redundant default for property 'tags' on root 'Lib': trait Tags repeats an identical contribution at the same specificity (W-DEFAULT-REDUNDANT)
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "x" (defaults, settings)
+
+  - name: "an agreeing same-specificity union tie resolves and warns"
+    defaults: |
+      host {
+        defaults [
+          Choosy { u 5 }
+          Choosy { u 5 }
+        ]
+      }
+    config: |
+      t { }
+    defaultsWarnings: |
+      defaults:4:14:redundant default for property 'u' on root 'T': trait Choosy repeats an identical contribution at the same specificity (W-DEFAULT-REDUNDANT)
+    definition: |
+      t (root T)
+        u: U = Int 5 (settings default for trait Choosy)

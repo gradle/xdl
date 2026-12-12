@@ -1,0 +1,385 @@
+==================
+doc on top-level body
+==================
+
+/// A preset entry.
+foo {
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (named_block
+    name: (scope_expr
+      (identifier))))
+
+==================
+multi-line doc coalescing
+==================
+
+/// Line one.
+/// Line two.
+/// Line three.
+foo {
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (doc_comment)
+  (doc_comment)
+  (named_block
+    name: (scope_expr
+      (identifier))))
+
+==================
+doc on property assignment
+==================
+
+foo {
+  /// The version.
+  version 21
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      (doc_comment)
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+doc on map entry
+==================
+
+foo {
+  m [
+    /// The first entry.
+    a: 1
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          (doc_comment)
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+doc on scalar list element
+==================
+
+foo {
+  xs [
+    /// The default value.
+    1
+    2
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (doc_comment)
+        (int_literal)
+        (int_literal)))))
+
+==================
+doc on typed-record list element
+==================
+
+foo {
+  rules [
+    /// Applies checkstyle by default.
+    Checkstyle { }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (doc_comment)
+        (named_block
+          name: (scope_expr
+            (identifier)))))))
+
+==================
+doc on map entry whose value is a typed record
+==================
+
+settings {
+  presets [
+    /// A Java library compiled to Java 21 with checkstyle enabled.
+    java21Lib: javaLib { javaVersion 21 }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          (doc_comment)
+          key: (identifier_value
+            (identifier))
+          value: (named_block
+            name: (scope_expr
+              (identifier))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal))))))))
+
+==================
+doc as first thing inside a body
+==================
+
+foo {
+  /// The version.
+  version 21
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      (doc_comment)
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+doc as first thing inside a list
+==================
+
+foo {
+  xs [
+    /// The default items.
+    1,
+    2,
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (doc_comment)
+        (int_literal)
+        (int_literal)))))
+
+==================
+doc as first thing inside a map
+==================
+
+foo {
+  m [
+    /// The first entry.
+    a: 1,
+    b: 2,
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          (doc_comment)
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+doc after trailing comma separator in a map
+==================
+
+foo {
+  m [
+    a: 1,
+    /// The second entry.
+    b: 2
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          (doc_comment)
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+doc after newline separator between properties
+==================
+
+foo {
+  a 1
+  /// The second property.
+  b 2
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      (doc_comment)
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+doc after newline separator between list elements
+==================
+
+foo {
+  xs [
+    1
+    /// The second element.
+    2
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (doc_comment)
+        (int_literal)))))
+
+==================
+doc-run then ordinary comment then property (sandwich)
+==================
+
+foo {
+  /// The version.
+  // TODO bump this later
+  version 21
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      (doc_comment)
+      (line_comment)
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+doc-run then ordinary comment then list element (sandwich)
+==================
+
+foo {
+  xs [
+    /// The default value.
+    // TODO reconsider
+    1
+    2
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (doc_comment)
+        (line_comment)
+        (int_literal)
+        (int_literal)))))
+
+==================
+triple slash inside a string is not a doc comment
+==================
+
+foo {
+  x "see /// for details"
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (string_literal))))

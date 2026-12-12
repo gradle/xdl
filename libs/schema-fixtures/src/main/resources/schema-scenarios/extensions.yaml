@@ -1,0 +1,146 @@
+# See `README.md`, "Extensions".
+
+- name: extension for a root
+  schema: |
+    extension Dependencies for JavaLibrary {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @1:1
+        targetTraits:
+          Ref "JavaLibrary" @1:28
+        Body "dependencies" @2:3
+
+- name: extension for a trait
+  schema: |
+    extension Dependencies for JavaComponent {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @1:1
+        targetTraits:
+          Ref "JavaComponent" @1:28
+        Body "dependencies" @2:3
+
+- name: extension for trait intersection
+  schema: |
+    extension HotReloadExtension for JavaComponent & HotReloadable {
+      hotReload {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "HotReloadExtension" @1:1
+        targetTraits:
+          Ref "JavaComponent" @1:34
+          Ref "HotReloadable" @1:50
+        Body "hotReload" @2:3
+
+- name: extension with property and default
+  schema: |
+    extension HotReloadExtension for HotReloadable {
+      hotReload {
+        reloadDelayMs: Int = 0
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "HotReloadExtension" @1:1
+        targetTraits:
+          Ref "HotReloadable" @1:34
+        Body "hotReload" @2:3
+          Property "reloadDelayMs" @3:5
+            Primitive Int @3:20
+            default:
+              IntLiteral 0 @3:26
+
+- name: extension with body trait via with
+  schema: |
+    extension Dependencies with HasArtifacts for JavaComponent {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @1:1
+        traits:
+          Ref "HasArtifacts" @1:29
+        targetTraits:
+          Ref "JavaComponent" @1:46
+        Body "dependencies" @2:3
+
+- name: extension with intersection in with clause
+  schema: |
+    extension Dependencies with A & B for JavaComponent {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @1:1
+        traits:
+          Ref "A" @1:29
+          Ref "B" @1:33
+        targetTraits:
+          Ref "JavaComponent" @1:39
+        Body "dependencies" @2:3
+
+- name: extension with intersection in both clauses
+  schema: |
+    extension Dependencies with A & B for X & Y {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @1:1
+        traits:
+          Ref "A" @1:29
+          Ref "B" @1:33
+        targetTraits:
+          Ref "X" @1:39
+          Ref "Y" @1:43
+        Body "dependencies" @2:3
+
+- name: extension with body trait and properties
+  schema: |
+    extension Dependencies with HasArtifacts for JavaComponent {
+      dependencies {
+        api: [String]?
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @1:1
+        traits:
+          Ref "HasArtifacts" @1:29
+        targetTraits:
+          Ref "JavaComponent" @1:46
+        Body "dependencies" @2:3
+          Property "api" optional @3:5
+            List @3:10
+              Primitive String @3:11
+
+- name: extension body with inline comma-separated properties
+  schema: |
+    extension HotReloadExtension for HotReloadable {
+      hotReload { enabled: Bool = true, reloadDelayMs: Int = 0 }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "HotReloadExtension" @1:1
+        targetTraits:
+          Ref "HotReloadable" @1:34
+        Body "hotReload" @2:3
+          Property "enabled" @2:15
+            Primitive Bool @2:24
+            default:
+              BoolLiteral true @2:31
+          Property "reloadDelayMs" @2:37
+            Primitive Int @2:52
+            default:
+              IntLiteral 0 @2:58

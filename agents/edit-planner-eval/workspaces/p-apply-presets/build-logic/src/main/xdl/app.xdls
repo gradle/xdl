@@ -1,0 +1,58 @@
+package acme.app
+
+/// # Resources
+record Res {
+  /// # CPUs
+  cpu: Int = 1
+  /// # Memory (MB)
+  memory: Int = 512
+}
+
+/// # Disk
+record Disk {
+  /// # Size (GB)
+  size: Int = 10
+}
+
+type Storage = Res | Disk
+
+/// # Hot reload
+extension Hot for App {
+  hot {
+    /// # Interval (s)
+    interval: Int = 5
+    names: [String]?
+  }
+}
+
+/// # Tracing
+extension Trace for App {
+  trace {
+    /// # Enabled
+    on: Bool = true
+  }
+}
+
+/// # Application
+root App {
+  app {
+    /// # HTTP port
+    port: Int = 8080
+    /// # Resources
+    res: Res?
+    /// # Storage
+    store: Storage?
+    /// # Tags
+    tags: [String]?
+  }
+}
+
+/// # Library
+root Lib {
+  lib {
+    /// # Name
+    name: String?
+    /// # Port
+    port: Int?
+  }
+}

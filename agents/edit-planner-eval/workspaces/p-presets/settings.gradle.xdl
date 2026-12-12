@@ -1,0 +1,20 @@
+settings {
+  rootProject {
+    name "studio"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["app"]
+
+  presets [
+    /// # Quick
+    /// A short-lived app on port 7.
+    quick: app { port 7 }
+    big: Res { cpu 2 }
+    base: app {}
+    team: base {}
+    squad: team {}
+  ]
+}

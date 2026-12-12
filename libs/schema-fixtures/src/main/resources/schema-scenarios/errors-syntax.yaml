@@ -1,0 +1,252 @@
+- name: bad top-level keyword
+  schema: |
+    templat Foo {
+    }
+  errors: |
+    schema:1:1:unexpected 'templat'; expected a top-level declaration
+
+- name: missing brace after block name
+  schema: |
+    root Foo
+  errors: |
+    schema:1:9:expected '{' after block name
+
+- name: unclosed body
+  schema: |
+    root Foo {
+      foo {
+  errors: |
+    schema:3:1:unexpected end of input; expected '}'
+
+- name: missing colon between property name and type
+  schema: |
+    root Foo {
+      foo {
+        x Int
+      }
+    }
+  errors: |
+    schema:3:7:expected ':' after property name 'x'
+
+- name: missing type after colon
+  schema: |
+    root Foo {
+      foo {
+        x:
+      }
+    }
+  errors: |
+    schema:4:3:expected a type, got '}'
+
+- name: unterminated string literal
+  schema: |
+    root T {
+      t {
+        x: String = "hi
+      }
+    }
+  errors: |
+    schema:3:17:unterminated string literal
+
+- name: bare colon is not a symbol
+  schema: |
+    root T {
+      t {
+        x: Symbol = :
+      }
+    }
+  errors: |
+    schema:3:17:expected symbol name after ':'
+
+- name: empty list type
+  schema: |
+    root T {
+      t {
+        xs: []
+      }
+    }
+  errors: |
+    schema:3:10:expected a type before ']'
+
+- name: empty union after equals
+  schema: |
+    type X =
+  errors: |
+    schema:1:9:expected a type after '='
+
+# region Reserved names
+# A reserved name is at a name position: a boolean literal, then a primitive type name (`README.md`,
+# "Names And Keywords"). A structural keyword there is a name instead; see `contextual-keywords.yaml`.
+
+- name: reserved boolean literal as identifier
+  schema: |
+    root true {
+      t {
+      }
+    }
+  errors: |
+    schema:1:6:'true' is a reserved keyword
+
+- name: reserved primitive type name as identifier
+  schema: |
+    record String {
+    }
+  errors: |
+    schema:1:8:'String' is a reserved keyword
+# endregion
+
+- name: trailing junk after final declaration
+  schema: |
+    root Foo {
+      foo {
+      }
+    }
+    extraneous
+  errors: |
+    schema:5:1:unexpected 'extraneous'; expected end of input
+
+- name: inline union forbidden in property type
+  schema: |
+    root T {
+      t {
+        x: String | Int
+      }
+    }
+  errors: |
+    schema:3:15:unexpected '|'; union types must be declared via 'type' alias
+
+- name: inline union forbidden in list element
+  schema: |
+    root T {
+      t {
+        xs: [String | Int]
+      }
+    }
+  errors: |
+    schema:3:17:unexpected '|'; union types must be declared via 'type' alias
+
+- name: record with-clause without trait
+  schema: |
+    record R with {
+    }
+  errors: |
+    schema:1:15:expected identifier
+
+- name: extension with-clause consumes a keyword-named trait
+  # `for` after `with`, where the parser reads it as the name of a trait (`README.md`, "Names And Keywords"). It then
+  # reports the missing `for` at `T`.
+  schema: |
+    extension E with for T {
+    }
+  errors: |
+    schema:1:22:expected 'for' after extension name
+
+- name: extension missing for after with clause
+  schema: |
+    extension E with U {
+    }
+  errors: |
+    schema:1:20:expected 'for' after extension name
+
+- name: optional property cannot have a default value
+  schema: |
+    root T {
+      t {
+        debug: Bool? = true
+      }
+    }
+  errors: |
+    schema:3:18:optional property 'debug' cannot have a default value
+
+- name: optional property cannot have a default value (record)
+  schema: |
+    record R {
+      port: Int? = 8080
+    }
+  errors: |
+    schema:2:14:optional property 'port' cannot have a default value
+
+- name: integer default out of range
+  schema: |
+    root Foo {
+      foo {
+        x: Int = 99999999999999999999
+      }
+    }
+  errors: |
+    schema:3:14:integer literal out of range
+
+# region Commas
+- name: comma between top-level declarations
+  # See `parsePropertyList` in `:xdl-schema`.
+  schema: |
+    record A {
+    }
+    ,
+    record B {
+    }
+  errors: |
+    schema:3:1:unexpected ','; expected end of input
+
+- name: with-clause traits are separated by ampersand not comma
+  schema: |
+    record R with A, B {
+    }
+  errors: |
+    schema:1:16:expected '{' after record name
+# endregion
+
+# region The closed modifier
+# `closed` stands before a token that is not the keyword of a declaration that takes it. The parser reports the error
+# at that token; see `parseTopLevelDecl` in `:xdl-schema`.
+
+- name: closed cannot modify a type alias
+  schema: |
+    closed type X = Int
+  errors: |
+    schema:1:8:unexpected 'type' after 'closed'; expected 'root', 'record', 'trait' or 'extension'
+
+- name: closed at end of input
+  schema: |
+    closed
+  errors: |
+    schema:2:1:unexpected 'end of input' after 'closed'; expected 'root', 'record', 'trait' or 'extension'
+
+- name: closed before a non-keyword
+  schema: |
+    closed foo {
+  errors: |
+    schema:1:8:unexpected 'foo' after 'closed'; expected 'root', 'record', 'trait' or 'extension'
+
+- name: closed cannot be repeated
+  schema: |
+    closed closed {
+  errors: |
+    schema:1:8:unexpected 'closed' after 'closed'; expected 'root', 'record', 'trait' or 'extension'
+# endregion
+
+# region The closed keyword in a body
+# `closed` stands inside a body with no `:` after it, where it starts no property; see `canStartProperty` in
+# `:xdl-schema`.
+
+- name: closed where a property is expected
+  schema: |
+    root T {
+      t {
+        closed
+      }
+    }
+  errors: |
+    schema:3:5:expected '}'
+
+- name: stray closed declaration inside a body reports the missing brace
+  schema: |
+    root T {
+      t {
+        closed record R {
+        }
+      }
+    }
+  errors: |
+    schema:3:5:expected '}'
+# endregion

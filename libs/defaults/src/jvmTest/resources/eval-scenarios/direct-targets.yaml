@@ -1,0 +1,442 @@
+# Defaults rules over extensions whose `for` clause names a root, an extension or a record, and no trait
+# (`docs/specs/extension-targets.md` §2.1). Several scenarios are cases of `composition-records.yaml`, with an extension
+# or a record as the carrier.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root T {
+          t {
+          }
+        }
+        extension Outer for T {
+          outer {
+          }
+        }
+        extension Inner for Outer {
+          inner {
+            x: Int = 0
+            tags: [String]?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  - name: "an extension-head rule activates a direct-target extension on its own carrier"
+    # The rule is headed by an extension that another extension names as its target. No declaration carries a trait.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Outer { inner { x 1 } }
+            ]
+          }
+    config: |
+      t { outer { } }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 1 (settings default for extension outer)
+
+  - name: "an empty per-target activation at an extension carrier picks up the type-default"
+    # An empty activation, as in `composition-records.yaml`, with an extension as the carrier.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              inner { x 2 }
+              Outer { inner { } }
+            ]
+          }
+    config: |
+      t { outer { } }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 2 (settings default for extension inner)
+
+  # region A rule path and a type default at an extension carrier
+  # Two rules whose heads both have the rank of an extension, at two lengths of path
+  # (`docs/specs/composable-defaults-spec.md` §7.2).
+
+  - name: "a per-target leaf at an extension carrier beats the extension-head type-default"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              inner { x 1 }
+              Outer { inner { x 2 } }
+            ]
+          }
+    config: |
+      t { outer { } }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 2 (settings default for extension outer)
+
+  - name: "a type-scope container append composes under a per-target one at an extension carrier"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              inner { tags { append ["base"] } }
+              Outer { inner { tags { append ["specific"] } } }
+            ]
+          }
+    config: |
+      t { outer { inner { tags { append ["cfg"] } } } }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 0 (default)
+            tags: [String] (composed)
+              [0]: "base" (settings.gradle.xdl, settings)
+              [1]: "specific" (settings.gradle.xdl, settings)
+              [2]: "cfg" (config)
+  # endregion
+
+  - name: "an extension-headed preset invoked inside an extension body activates there"
+    # The invocation activates the extension (`docs/specs/presets-spec.md` §6.2), in the body of another extension.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pack: Inner { x 5 }
+            ]
+          }
+    config: |
+      t { outer { pack { } } }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 5 (settings preset 'pack' for extension inner)
+
+  - name: "a root preset referencing an extension preset targeted at an extension"
+    # The layer of the referenced preset reaches a carrier that is an extension (`docs/specs/presets-spec.md` §17.2).
+    # The provenance names the referenced preset, the innermost one (§14).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              innerPack: Inner { x 7 }
+              tPack: t {
+                outer {
+                  innerPack { }
+                }
+              }
+            ]
+          }
+    config: |
+      tPack { }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 7 (settings preset 'innerPack' for extension inner)
+
+  - name: "the resolution header names the type, the provenance suffix names the block name"
+    # The header of the resolution is `ExtensibleScope.scopeLabel`, with the declared name, and the provenance of the
+    # definition is `renderScopeLabel`, with the block name. A change to either spelling changes this scenario.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              inner { x 2 }
+            ]
+          }
+    config: |
+      t { outer { inner { } } }
+    resolution: |
+      extension Inner
+        x: 2 (settings)
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 2 (settings default for extension inner)
+
+  # region A nested activation on two carriers
+  # A nested activation in a rule headed by `svcA`, read on `svcA` and on `svcB`
+  # (`docs/specs/composable-defaults-spec.md` §7.2). `activation-paths.yaml` has the other cases of a nested activation.
+
+  - name: "a root-head rule reaches an extension-of-extension on its own root"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Svc { placeholder: Bool? }
+          root SvcA with Svc { svcA { name: String } }
+          root SvcB with Svc { svcB { name: String } }
+          extension Outer for Svc { outer { } }
+          extension Inner for Outer { inner { x: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 1 (settings default for root svcA)
+
+  - name: "a nested activation does not reach a sibling carrier's own activation of the same extension"
+    # The configuration of `svcB` activates `outer`, and the path of the rule starts at `SvcA`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Svc { placeholder: Bool? }
+          root SvcA with Svc { svcA { name: String } }
+          root SvcB with Svc { svcB { name: String } }
+          extension Outer for Svc { outer { } }
+          extension Inner for Outer { inner { x: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+            ]
+          }
+    config: |
+      svcB { name "b" outer { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          (empty)
+
+  - name: "the outer per-target activation does not leak to the sibling root"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Svc { placeholder: Bool? }
+          root SvcA with Svc { svcA { name: String } }
+          root SvcB with Svc { svcB { name: String } }
+          extension Outer for Svc { outer { } }
+          extension Inner for Outer { inner { x: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+            ]
+          }
+    config: |
+      svcB { name "b" }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+  # endregion
+
+  - name: "a rule activates a record-targeted extension inside the record"
+    # The extension names the record `Library` as its target, and the rule activates it at `(T, [lib:Library])`
+    # (`docs/specs/composable-defaults-spec.md` §7.2).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Library { group: String? }
+          record Other { label: String? }
+          root T { t { lib: Library?  other: Other? } }
+          extension Sbom for Library { sbom { license: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { lib { sbom { license "Apache-2.0" } } }
+            ]
+          }
+    config: |
+      t { lib { group "com.acme" } }
+    definition: |
+      t (root T)
+        lib: Library (config)
+          group: String = "com.acme" (config)
+          sbom (extension Sbom)
+            license: String = "Apache-2.0" (settings default for root t)
+
+  - name: "a three-level for-only chain activates entirely from defaults"
+    # `A` names `T`, `B` names `A` and `C` names `B`, and the configuration activates none of them. The path of each
+    # activation is a step longer than the path of the activation above it (`docs/specs/composable-defaults-spec.md`
+    # §7.2).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { } }
+          extension A for T { a { } }
+          extension B for A { b { } }
+          extension C for B { c { v: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { a { b { c { v 3 } } } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        a (extension A)
+          b (extension B)
+            c (extension C)
+              v: Int = 3 (settings default for root t)
+
+  # region Target cycles
+  # Extensions that name themselves or each other as targets, and that defaults activate
+  # (`docs/specs/composable-defaults-spec.md` §7.2, `defaultDescentPath` in `EvaluatorImpl.kt`).
+
+  - name: "a self-targeting extension activating itself from defaults projects a bounded tree"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { } }
+          extension E for T & E { e { x: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              E { e { x 1 } }
+            ]
+          }
+    config: |
+      t { e { } }
+    definition: |
+      t (root T)
+        e (extension E)
+          x: Int = 0 (default)
+          e (extension E)
+            x: Int = 1 (settings default for extension e)
+
+  - name: "a mutual extension target cycle activated from defaults projects a bounded tree"
+    # `A` names `T` and `B`, `B` names `A`, and each rule activates the other.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { } }
+          extension A for T & B { a { v: Int = 0 } }
+          extension B for A { b { v: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              A { b { v 1 } }
+              B { a { v 2 } }
+            ]
+          }
+    config: |
+      t { a { } }
+    definition: |
+      t (root T)
+        a (extension A)
+          v: Int = 0 (default)
+          b (extension B)
+            v: Int = 1 (settings default for extension a)
+            a (extension A)
+              v: Int = 2 (settings default for extension b)
+  # endregion
+
+invalid:
+  # region A wrong target
+  # An extension activated at a scope that it does not name (`SchemaRegistry.extensionApplicabilityError`). The case
+  # of a trait is the scenario "activating an extension on an invalid target is a located rule error" of
+  # `composition-records.yaml`.
+
+  - name: "activating a direct-target extension on the wrong scope is a located rule error"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { inner { x 1 } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:9:extension 'Inner' is only applicable to extension 'Outer'
+
+  - name: "activating a record-target extension inside another record is a located rule error"
+    # `Sbom` names `Library`, and the rule activates it in the body of another record.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Library { group: String? }
+          record Other { label: String? }
+          root T { t { lib: Library?  other: Other? } }
+          extension Sbom for Library { sbom { license: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { other { sbom { license "x" } } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:17:extension 'Sbom' is only applicable to record 'Library'
+  # endregion

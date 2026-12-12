@@ -1,0 +1,10 @@
+id: K03
+class: skill-scenario
+title: where does greeter's greeting come from
+workspace: greeting
+source: xdl-gradle-authoring eval 3
+prompt: |
+  What greeting does the greeter project end up with, and where does that value come from? The
+  settings file says "Hi".
+outcome: answer
+mustMention: ["Hello there", "friendlyGreeting"]

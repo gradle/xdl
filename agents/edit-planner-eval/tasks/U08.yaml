@@ -1,0 +1,8 @@
+id: U08
+class: user-request
+title: 'order service log level fatal'
+workspace: orders
+prompt: |
+  The order service is way too chatty. Set its log level to fatal.
+outcome: decline
+mustMention: ['fatal', 'error']

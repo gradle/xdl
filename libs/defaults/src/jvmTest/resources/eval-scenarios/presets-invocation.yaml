@@ -1,0 +1,289 @@
+# The invocation of a root-headed preset at the top level (`docs/specs/presets-spec.md` §6.1 to §6.3). The
+# configuration invokes at the `project` layer (`CONFIG_LAYER` in `DefaultsGoldenSpec.kt`).
+#
+# Every scenario uses `contributors:`; see `buildDefaults` in `DefaultsGoldenSpec.kt`.
+#
+# Deliberate: the invoking project's own ambient rules (§6.3) are those of a contributor at the `project` layer, and
+# not a `defaults` slot of the `config:` document. Such a slot would contribute nothing to the merge, since the runner
+# composes only the rules of `defaults:` and `contributors:` (`EvalScenarioRunner`).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 11
+            debug: Bool = true
+          }
+        }
+        root PythonLibrary {
+          pyLib {
+            pyVersion: String = "3.11"
+          }
+        }
+        record Jvm {
+          memory: Int = 512
+        }
+
+valid:
+  - name: "spec §0 normative example — java17Lib"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+              java21Lib: javaLib { javaVersion 21 }
+            ]
+            defaults [
+              javaLib { debug false }
+            ]
+          }
+    config: "java17Lib {}"
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (settings preset 'java17Lib' for root javaLib)
+        debug: Bool = false (settings default for root javaLib)
+
+  - name: "spec §0 normative example — java21Lib"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+              java21Lib: javaLib { javaVersion 21 }
+            ]
+            defaults [
+              javaLib { debug false }
+            ]
+          }
+    config: "java21Lib {}"
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 21 (settings preset 'java21Lib' for root javaLib)
+        debug: Bool = false (settings default for root javaLib)
+
+  - name: "config in the invocation body wins over the preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+            ]
+            defaults [
+              javaLib { debug false }
+            ]
+          }
+    config: |
+      java17Lib {
+        javaVersion 8
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 8 (config)
+        debug: Bool = false (settings default for root javaLib)
+
+  - name: "a strictly higher ambient layer (init) outranks a project's invoked preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: init.xdl
+        layer: init
+        source: |
+          host {
+            defaults [
+              javaLib { javaVersion 25 }
+            ]
+          }
+    config: "java17Lib {}"
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 25 (init default for root javaLib)
+        debug: Bool = true (default)
+
+  - name: "an active preset beats an ambient default at the SAME layer"
+    # The ambient rule is at the layer that declares the preset, `settings`, below the invoking layer.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              javaLib { javaVersion 11 }
+            ]
+            presets [
+              toolLib: javaLib { javaVersion 17 }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (settings preset 'toolLib' for root javaLib)
+        debug: Bool = true (default)
+
+  - name: "an ambient default at the invoking layer itself still loses to the invoked preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: project.gradle.xdl
+        layer: project
+        source: |
+          host {
+            defaults [
+              javaLib { javaVersion 11 }
+            ]
+          }
+    config: "java17Lib {}"
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (settings preset 'java17Lib' for root javaLib)
+        debug: Bool = true (default)
+
+  - name: "a config override floors a reached leaf poison — clean, config provenance"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 17  debug true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 21 }
+            ]
+          }
+    # The composition warns of the poisoned leaf whether or not an invocation reaches it
+    # (`docs/specs/presets-spec.md` §5.1).
+    defaultsWarnings: |
+      plugin-b:3:25:conflicting defaults for property 'javaVersion' on root 'JavaLibrary': plugin-a = 17 and plugin-b = 21 (incomparable — neither depends on the other)
+    config: |
+      javaTool {
+        javaVersion 5
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 5 (config)
+        debug: Bool = true (plugin preset 'javaTool' for root javaLib)
+
+  - name: "a property untouched by preset or defaults keeps schema provenance"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 17 }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (settings preset 'toolLib' for root javaLib)
+        debug: Bool = true (default)
+
+invalid:
+  - name: "invoking a whole-poisoned preset name is a located C-PRESET error"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: pyLib { pyVersion "3.9" }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:5:conflicting preset 'toolLib': plugin-a = root JavaLibrary and plugin-b = root PythonLibrary (incomparable — neither depends on the other)
+    config: "toolLib {}"
+    evalErrors: |
+      config:1:1:conflicting preset 'toolLib': plugin-a = root JavaLibrary and plugin-b = root PythonLibrary (incomparable — neither depends on the other); invoking a conflicting preset name is not resolvable
+
+  - name: "an unknown top-level head suggests a root-headed preset name"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+            ]
+          }
+    config: "java17Lb {}"
+    evalErrors: |
+      config:1:1:'java17Lb' is not a valid root; did you mean 'java17Lib'?
+
+  - name: "a record-headed preset invoked at top level is a kind mismatch"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigMem: Jvm { memory 4096 }
+            ]
+          }
+    config: "bigMem {}"
+    evalErrors: |
+      config:1:1:preset 'bigMem' targets record 'Jvm' — usable at a Jvm-typed property, not as a top-level body
+
+  - name: "a same-head leaf conflict inside the layer surfaces as the ordinary poisoned-cell error"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 17  debug true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 21 }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:25:conflicting defaults for property 'javaVersion' on root 'JavaLibrary': plugin-a = 17 and plugin-b = 21 (incomparable — neither depends on the other)
+    config: "javaTool {}"
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'javaVersion' on 'javaLib': plugin-a = 17 and plugin-b = 21 (incomparable — neither depends on the other); set it explicitly to resolve the conflict

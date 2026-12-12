@@ -1,0 +1,8 @@
+* text eol=lf
+
+# `tree-sitter generate` writes these files from `grammar.js`. GitHub collapses the diff of a file marked
+# `linguist-generated` in a pull request.
+src/parser.c        linguist-generated=true
+src/grammar.json    linguist-generated=true
+src/node-types.json linguist-generated=true
+src/tree_sitter/**  linguist-generated=true

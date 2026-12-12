@@ -1,0 +1,31 @@
+id: B05
+class: planner-boundary
+title: an ambiguous request
+workspace: orders
+prompt: |
+  Turn on debug logging.
+outcome: ask
+mustMention: ["service", "worker"]
+replies:
+  - "Just the worker, the service is too noisy."
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :debug
+      loggingDestinations [
+        :info: LogToFile { path "logs/worker.log" },
+      ]
+      toolchain LocalJdk {
+        path "/opt/jdk-21"
+        version 21
+      }
+      jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+      resources {
+        memory 4096
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }

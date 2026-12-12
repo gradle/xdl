@@ -1,0 +1,15 @@
+id: X03
+class: refusal
+title: 'quiet tracing for the hub, which the planner refuses'
+workspace: p-apply-presets
+source: 'apply-presets.yaml: an extension a default activates would be activated twice'
+prompt: |
+  Use the quiet preset for the hub service's tracing.
+outcome: edit
+expected:
+  app/build.gradle.xdl: |
+    // The hub service.
+    app {
+      port 1
+      quiet {}
+    }

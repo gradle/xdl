@@ -1,0 +1,220 @@
+cases:
+  - name: R4 unresolved type reference (single schema)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            body {
+              x: NotARealType
+            }
+          }
+    expectedDiagnostics:
+      file:///s.xdls:
+        - range: [2, 7, 2, 19]
+          severity: Error
+          source: "xdl-eval"
+          message: "unresolved reference 'NotARealType'"
+
+  - name: R-class fan-out — error attaches to the originating schema
+    docs:
+      - uri: file:///clean.xdls
+        text: |
+          root Clean {
+            clean {
+              x: Int = 1
+            }
+          }
+      - uri: file:///broken.xdls
+        text: |
+          root Broken {
+            broken {
+              y: NotARealType
+            }
+          }
+    expectedDiagnostics:
+      file:///broken.xdls:
+        - range: [2, 7, 2, 19]
+          severity: Error
+          source: "xdl-eval"
+          message: "unresolved reference 'NotARealType'"
+
+  - name: R2 duplicate top-level declaration
+    docs:
+      - uri: file:///dup.xdls
+        text: |
+          root Foo { body {} }
+          root Foo { body {} }
+    expectedDiagnostics:
+      file:///dup.xdls:
+        - range: [1, 0, 1, 20]
+          severity: Error
+          source: "xdl-eval"
+          message: "duplicate declaration of 'Foo'; first declared at file:///dup.xdls:1:1"
+
+  # region Closed declarations as extension targets
+  # See `docs/specs/extension-targets.md` §4.2.
+
+  - name: R-class closed root named as an extension target
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root Shut {
+            shut {
+            }
+          }
+
+          extension E for Shut {
+            e {
+              v: Int?
+            }
+          }
+    expectedDiagnostics:
+      file:///s.xdls:
+        - range: [5, 16, 5, 20]
+          severity: Error
+          source: "xdl-eval"
+          message: "'Shut' is closed and cannot be extended"
+
+  - name: R-class closed trait named as an extension target
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed trait Sealed
+
+          extension E for Sealed {
+            e {
+              v: Int?
+            }
+          }
+    expectedDiagnostics:
+      file:///s.xdls:
+        - range: [2, 16, 2, 22]
+          severity: Error
+          source: "xdl-eval"
+          message: "'Sealed' is closed and cannot be an extension target"
+  # endregion
+
+  # region What a for target may name
+  # See `docs/specs/extension-targets.md` §2.1. The first scenario of this region names targets that build with no
+  # error.
+
+  - name: an extension targeting another extension and a record builds clean
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+
+          root Server with Cacheable {
+            server {
+              port: Int
+            }
+          }
+
+          record Sensor {
+            reading: Int
+          }
+
+          extension Base for Cacheable {
+            base {
+              v: Int
+            }
+          }
+
+          extension Extra for Base {
+            extra {
+              w: Int
+            }
+          }
+
+          extension Probe for Sensor {
+            probe {
+              hz: Int
+            }
+          }
+
+  - name: R-class type alias named as an extension target
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Int
+
+          extension E for Mode {
+            e {
+              v: Int
+            }
+          }
+    expectedDiagnostics:
+      file:///s.xdls:
+        - range: [2, 16, 2, 20]
+          severity: Error
+          source: "xdl-eval"
+          message: "'Mode' is a type alias and cannot be an extension target"
+  # endregion
+
+  # region Extension names in the resolution namespace
+  # The declared name of an extension shares the namespace of the other declared names
+  # (`docs/specs/extension-targets.md` §2.2).
+
+  - name: R-class an extension name used as a property type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+
+          extension E for Cacheable {
+            e {
+              v: Int
+            }
+          }
+
+          record R {
+            x: E
+          }
+    expectedDiagnostics:
+      file:///s.xdls:
+        - range: [11, 5, 11, 6]
+          severity: Error
+          source: "xdl-eval"
+          message: "'E' is an extension and cannot be used as a property type"
+
+  - name: R5 ambiguity between an imported extension and an imported record
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+
+          trait Anchor
+
+          extension Dependencies for Anchor {
+            dependencies {
+              v: Int
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+
+          record Dependencies {
+            name: String
+          }
+      - uri: file:///c.xdls
+        text: |
+          package c
+
+          import a
+          import b
+
+          record Uses {
+            d: Dependencies
+          }
+    expectedDiagnostics:
+      file:///c.xdls:
+        - range: [6, 5, 6, 17]
+          severity: Error
+          source: "xdl-eval"
+          message: "ambiguous reference 'Dependencies'; defined in 'a', 'b'"
+  # endregion

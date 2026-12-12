@@ -1,0 +1,205 @@
+cases:
+  - name: typed-record value offers the record's properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+            tags: [Symbol]
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "String"
+      - label: tags
+        kind: Property
+        detail: "[Symbol]"
+
+  - name: typed-record completion filters already-supplied properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+            tags: [Symbol]
+            spicy: Bool?
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              name "Pepperoni"
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: spicy
+        kind: Property
+        detail: "Bool?"
+      - label: tags
+        kind: Property
+        detail: "[Symbol]"
+
+  - name: unknown record name yields no completions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p NotARecord {
+              <CURSOR>
+            }
+          }
+    expectedCompletions: []
+
+  - name: nested typed-record offers the inner record's properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            chef: Chef
+          }
+
+          record Chef {
+            name: String
+            stars: Int
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              chef Chef {
+                <CURSOR>
+              }
+            }
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "String"
+      - label: stars
+        kind: Property
+        detail: "Int"
+
+  - name: typed-record property type renders list shorthand
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            sizes: [Int]
+            named: [String: Int]
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: named
+        kind: Property
+        detail: "[String: Int]"
+      - label: sizes
+        kind: Property
+        detail: "[Int]"
+
+  - name: typed-record property completion surfaces property doc comments
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pizza {
+            /// Pizza name as it appears on the menu.
+            name: String
+          }
+          root Menu {
+            menu {
+              special: Pizza
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          menu {
+            special Pizza {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "String"
+        documentation: |
+          Pizza name as it appears on the menu.
+
+  - name: typed-record property completion falls back to its type's doc comment
+    # The items of a typed record come from its parse, with no resolved type (`SchemaDecls.docsForPropertyItem` in
+    # `:xdl-lsp-core`).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A tasty disk of dough.
+          record Pizza {
+            name: String
+          }
+          record Order {
+            pizza: Pizza
+          }
+          root Menu {
+            menu {
+              order: Order
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          menu {
+            order Order {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: pizza
+        kind: Property
+        detail: "Pizza"
+        documentation: |
+          A tasty disk of dough.

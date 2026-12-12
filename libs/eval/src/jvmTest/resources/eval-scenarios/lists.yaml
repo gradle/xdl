@@ -1,0 +1,194 @@
+# See `README.md`, "List Types".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Container {
+          container {
+            bools: [Bool]
+            ints: [Int]
+            floats: [Float]
+            strings: [String]
+            symbols: [Symbol]
+            listOfInts: [[Int]]
+            optInts: [Int]?
+          }
+        }
+
+valid:
+  - name: lists of every primitive
+    config: |
+      container {
+        bools [true, false, true]
+        ints [1, 2, 3]
+        floats [1.0, 2.5, 3.14]
+        strings ["a", "b", "c"]
+        symbols [:x, :y, :z]
+        listOfInts [[1, 2], [3, 4, 5]]
+      }
+    definition: |
+      container (root Container)
+        bools: [Bool] (config)
+          true
+          false
+          true
+        ints: [Int] (config)
+          1
+          2
+          3
+        floats: [Float] (config)
+          1.0
+          2.5
+          3.14
+        strings: [String] (config)
+          "a"
+          "b"
+          "c"
+        symbols: [Symbol] (config)
+          :x
+          :y
+          :z
+        listOfInts: [[Int]] (config)
+          [0]: [Int]
+            1
+            2
+          [1]: [Int]
+            3
+            4
+            5
+
+  - name: empty lists render as (empty)
+    config: |
+      container {
+        bools []
+        ints []
+        floats []
+        strings []
+        symbols []
+        listOfInts []
+      }
+    definition: |
+      container (root Container)
+        bools: [Bool] (config)
+          (empty)
+        ints: [Int] (config)
+          (empty)
+        floats: [Float] (config)
+          (empty)
+        strings: [String] (config)
+          (empty)
+        symbols: [Symbol] (config)
+          (empty)
+        listOfInts: [[Int]] (config)
+          (empty)
+
+  - name: optional list omitted has no entry
+    config: |
+      container {
+        bools [true]
+        ints [1]
+        floats [1.0]
+        strings ["x"]
+        symbols [:x]
+        listOfInts [[1]]
+      }
+    definition: |
+      container (root Container)
+        bools: [Bool] (config)
+          true
+        ints: [Int] (config)
+          1
+        floats: [Float] (config)
+          1.0
+        strings: [String] (config)
+          "x"
+        symbols: [Symbol] (config)
+          :x
+        listOfInts: [[Int]] (config)
+          [0]: [Int]
+            1
+
+  - name: optional list present
+    config: |
+      container {
+        bools [true]
+        ints [1]
+        floats [1.0]
+        strings ["x"]
+        symbols [:x]
+        listOfInts [[1]]
+        optInts [10, 20, 30]
+      }
+    definition: |
+      container (root Container)
+        bools: [Bool] (config)
+          true
+        ints: [Int] (config)
+          1
+        floats: [Float] (config)
+          1.0
+        strings: [String] (config)
+          "x"
+        symbols: [Symbol] (config)
+          :x
+        listOfInts: [[Int]] (config)
+          [0]: [Int]
+            1
+        optInts: [Int] (config)
+          10
+          20
+          30
+
+invalid:
+  - name: list element type mismatch
+    config: |
+      container {
+        bools [true, false]
+        ints [1, "two", 3]
+        floats [1.0]
+        strings ["x"]
+        symbols [:x]
+        listOfInts [[1]]
+      }
+    evalErrors: |
+      config:3:12:type mismatch: expected Int, got String
+
+  - name: nested list element type mismatch
+    config: |
+      container {
+        bools [true]
+        ints [1]
+        floats [1.0]
+        strings ["x"]
+        symbols [:x]
+        listOfInts [[1, 2], [true, 3]]
+      }
+    evalErrors: |
+      config:7:24:type mismatch: expected Int, got Bool
+
+  - name: list expected got primitive
+    config: |
+      container {
+        bools true
+        ints [1]
+        floats [1.0]
+        strings ["x"]
+        symbols [:x]
+        listOfInts [[1]]
+      }
+    evalErrors: |
+      config:2:9:type mismatch: expected [Bool], got Bool
+
+  - name: list expected got empty map
+    config: |
+      container {
+        bools [:]
+        ints [1]
+        floats [1.0]
+        strings ["x"]
+        symbols [:x]
+        listOfInts [[1]]
+      }
+    evalErrors: |
+      config:2:9:type mismatch: expected [Bool], got map

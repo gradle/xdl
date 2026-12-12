@@ -1,0 +1,107 @@
+# The Gradle Profiler scenarios that compare the configuration time of one build in the Kotlin DSL,
+# the Groovy DSL and XDL. The procedure, and what a scenario measures, are
+# `contributing/performance-measurements.md`. `measure.py` runs a scenario by its name,
+# `<dsl>_<scenario>`, in the build of its DSL in the testbed.
+
+default-scenarios = []
+
+# The settings of every scenario, but for those that a scenario states again
+# (`contributing/performance-measurements.md`, "What is measured"). `jvm-args` and
+# `org.gradle.workers.max` are equal to `JVM_ARGS` and `WORKERS` of `measure.py`; see `JVM_ARGS`.
+# With `measured-build-ops`, Gradle Profiler gives the time of the configuration phase beside the
+# total time.
+base {
+  tasks = ["classes"]
+  gradle-args = ["--dry-run"]
+  run-using = cli
+  daemon = cold
+  warm-ups = 2
+  iterations = 5
+  jvm-args = ["-Xmx6g", "-XX:-MaxFDLimit", "-Dfile.encoding=UTF-8"]
+  system-properties {
+    "org.gradle.workers.max" = "8"
+  }
+  measured-build-ops = [
+    "org.gradle.initialization.ConfigureBuildBuildOperationType"
+  ]
+}
+
+isolated-projects {
+  system-properties {
+    "org.gradle.unsafe.isolated-projects" = "true"
+  }
+}
+
+# A new daemon for each build, no configuration cache, and the compiled scripts in the Gradle user
+# home. The warm-ups write the compiled scripts of the Kotlin DSL and of the Groovy DSL there. They
+# warm no daemon, since each of them runs in a daemon of its own.
+kts_cachedScripts    = ${base} {title = "Kotlin DSL. Cold daemon, cached scripts"}
+groovy_cachedScripts = ${base} {title = "Groovy DSL. Cold daemon, cached scripts"}
+xdl_cachedScripts    = ${base} {title = "XDL. Cold daemon, cached scripts"}
+
+# The same with a 3 GiB heap, where the Kotlin DSL build thrashes or runs out of memory
+# (measurement not recorded). Each scenario states every argument of `jvm-args` again, since HOCON
+# replaces an array of a derived scenario and does not merge it.
+kts_cachedScripts3g = ${base} {
+  title = "Kotlin DSL. Cold daemon, cached scripts, 3 GiB heap"
+  jvm-args = ["-Xmx3g", "-XX:-MaxFDLimit", "-Dfile.encoding=UTF-8"]
+}
+xdl_cachedScripts3g = ${base} {
+  title = "XDL. Cold daemon, cached scripts, 3 GiB heap"
+  jvm-args = ["-Xmx3g", "-XX:-MaxFDLimit", "-Dfile.encoding=UTF-8"]
+}
+
+# A change of the ABI of the build logic before each build, in the included build `build-logic`.
+#
+# For the Kotlin DSL and the Groovy DSL, Gradle Profiler changes a Java class that the convention
+# plugin of the build calls. The jar of the build logic then changes on the classpath of every
+# project script, and the build compiles every script again.
+build-logic-change {
+  apply-abi-change-to = "build-logic/src/main/java/conventions/Support.java"
+}
+# For XDL, Gradle Profiler changes the reaction class of the declarative plugin of the build. The
+# XDL build has no script of the Kotlin DSL or of the Groovy DSL to compile again.
+xdl-build-logic-change {
+  apply-abi-change-to = "build-logic/src/main/java/perf/buildlogic/JavaLibraryReaction.java"
+}
+
+# One warm-up and three measured builds in this scenario and in `kts_buildLogicChangeIP`, since
+# one build takes minutes. The median of the reference measurement of
+# `contributing/performance-measurements.md` is 3m32s.
+kts_buildLogicChange = ${base} ${build-logic-change} {
+  title = "Kotlin DSL. Build-logic change"
+  warm-ups = 1
+  iterations = 3
+}
+groovy_buildLogicChange = ${base} ${build-logic-change} {title = "Groovy DSL. Build-logic change"}
+xdl_buildLogicChange = ${base} ${xdl-build-logic-change} {title = "XDL. Build-logic change"}
+
+kts_buildLogicChangeIP = ${base} ${build-logic-change} ${isolated-projects} {
+  title = "Kotlin DSL. Build-logic change, isolated projects"
+  warm-ups = 1
+  iterations = 3
+}
+# Three warm-ups, since the build times of the Groovy DSL still fall after two warm-ups
+# (measurement not recorded).
+groovy_buildLogicChangeIP = ${base} ${build-logic-change} ${isolated-projects} {
+  title = "Groovy DSL. Build-logic change, isolated projects"
+  warm-ups = 3
+}
+xdl_buildLogicChangeIP = ${base} ${xdl-build-logic-change} ${isolated-projects} {
+  title = "XDL. Build-logic change, isolated projects"
+}
+
+# A warm daemon, and a configuration cache miss at every build, the warm-ups included.
+#
+# Deliberate: Gradle Profiler deletes the configuration cache entry before each build, and edits
+# no build script to cause the miss. An edit of a build script is not the same work in the three
+# DSLs.
+warm-daemon {
+  daemon = warm
+  warm-ups = 5
+  iterations = 10
+  clear-configuration-cache-state-before = BUILD
+}
+kts_warmDaemonIP    = ${base} ${isolated-projects} ${warm-daemon} {title = "Kotlin DSL. Warm daemon, CC miss, isolated projects"}
+groovy_warmDaemonIP = ${base} ${isolated-projects} ${warm-daemon} {title = "Groovy DSL. Warm daemon, CC miss, isolated projects"}
+xdl_warmDaemonIP    = ${base} ${isolated-projects} ${warm-daemon} {title = "XDL. Warm daemon, CC miss, isolated projects"}

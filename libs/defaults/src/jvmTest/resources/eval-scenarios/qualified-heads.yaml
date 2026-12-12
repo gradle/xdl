@@ -1,0 +1,700 @@
+# See `docs/specs/defaults-as-typed-data.md` §3.1.
+
+environment:
+  schemas:
+    - documentName: x.xdls
+      schema: |
+        package x
+        record widget { label: String? }
+        root widgetT {
+          widget {
+            name: String
+            wtProp: Int?
+          }
+        }
+        extension widgetE for widget { widget { we: Int? } }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+        root Carrier {
+          carrier {
+            w: widget?
+          }
+        }
+
+valid:
+  # region The tie of kinds
+  # A bare `widget` names the record `widget`, the root `widgetT` by its block name and the extension `widgetE` by its
+  # block name. Each qname names one of them.
+
+  - name: "a qualified head names the RECORD by its qname"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              x.widget { label "from-record-rule" }
+            ]
+          }
+    config: |
+      carrier { w { } }
+    definition: |
+      carrier (root Carrier)
+        w: widget (config)
+          label: String = "from-record-rule" (settings default for record widget)
+
+  - name: "a qualified head names the ROOT by its type qname"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              x.widgetT { wtProp 7 }
+            ]
+          }
+    config: |
+      widget { name "cfg" }
+    definition: |
+      widget (root widgetT)
+        name: String = "cfg" (config)
+        wtProp: Int = 7 (settings default for root widget)
+
+  - name: "a qualified head names the EXTENSION by its type qname"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              x.widgetE { we 3 }
+            ]
+          }
+    config: |
+      carrier {
+        w { widget { } }
+      }
+    definition: |
+      carrier (root Carrier)
+        w: widget (config)
+          widget (extension widgetE)
+            we: Int = 3 (settings default for extension widget)
+  # endregion
+
+  # region Qualified components of an intersection
+  # See `docs/specs/root-block-names.md` §7 for the label of an intersection.
+
+  - name: "a compound head with two qualified components intersects them"
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          trait Dup { da: Bool? }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          trait Dup { db: Bool? }
+      - documentName: c.xdls
+        schema: |
+          package c
+          import a
+          import b
+          root Both with a.Dup & b.Dup { both { name: String } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.Dup & b.Dup { da true, db false }
+            ]
+          }
+    config: |
+      both { name "x" }
+    definition: |
+      both (root Both)
+        name: String = "x" (config)
+        da: Bool = true (settings default for trait a.Dup & b.Dup)
+        db: Bool = false (settings default for trait a.Dup & b.Dup)
+
+  - name: "a qualified component labels the intersection like its bare spelling"
+    # `defaults.yaml` has the bare spelling, with the label `trait Component & Testable`.
+    schemas: &oneDupSchemas
+      - documentName: a.xdls
+        schema: |
+          package a
+          trait Dup { da: Bool? }
+          trait Named { dn: Bool? }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - documentName: c.xdls
+        schema: |
+          package c
+          import a
+          root Both with a.Dup & a.Named { both { name: String } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.Dup & Named { da true, dn true }
+            ]
+          }
+    config: |
+      both { name "x" }
+    definition: |
+      both (root Both)
+        name: String = "x" (config)
+        da: Bool = true (settings default for trait Dup & Named)
+        dn: Bool = true (settings default for trait Dup & Named)
+  # endregion
+
+  - name: "a qualified head at a rule body's union property selects its branch"
+    # The head names the second branch, so that a walk that takes the first branch fails
+    # (`ResolvedUnion.recordBranchNamed`).
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          record R { av: Int? }
+      - documentName: b.xdls
+        schema: |
+          package b
+          record S { bv: Int? }
+      - documentName: main.xdls
+        schema: |
+          package main
+          import a
+          import b
+          type U = a.R | b.S
+          root T {
+            t {
+              u: U?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { u b.S { bv 2 } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        u: U = S (settings default for root t)
+          bv: Int = 2 (settings default for root t)
+
+  - name: "a qualified PRESET head resolves absolutely"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tuned: x.widgetT { wtProp 9 }
+            ]
+          }
+    config: |
+      tuned { name "cfg" }
+    definition: |
+      widget (root widgetT)
+        name: String = "cfg" (config)
+        wtProp: Int = 9 (settings preset 'tuned' for root widget)
+
+  - name: "a qualified host keeps contributing its rules and presets"
+    # The host writes its qualified block name, which the reading of its quotation slots takes
+    # (`SchemaRegistry.defaultRuleProperty`).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          x.host {
+            defaults [
+              x.widgetT { wtProp 7 }
+            ]
+            presets [
+              tuned: x.widgetT { name "from-preset" }
+            ]
+          }
+    config: |
+      tuned { }
+    definition: |
+      widget (root widgetT)
+        name: String = "from-preset" (settings preset 'tuned' for root widget)
+        wtProp: Int = 7 (settings default for root widget)
+
+  # region A block name that two roots share
+  # A rule head names each root by its declared qname (`docs/specs/root-block-names.md` §6.1).
+
+  - name: "a qualified head reaches a root whose block name another root also declares"
+    # Only `a.App` declares `fromA`. The configuration reaches `a.App` through the preset `viaA`, which no block name
+    # shadows.
+    schemas: &sharedRootSchemas
+      - documentName: a.xdls
+        schema: |
+          package a
+          root App {
+            app {
+              fromA: Int?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+              presets: [String: default]?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              viaA: a.App { }
+            ]
+            defaults [
+              a.App { fromA 1 }
+            ]
+          }
+    config: |
+      viaA { }
+    definition: |
+      app (root App)
+        fromA: Int = 1 (settings default for root app)
+    warnings: &sharedRootWarnings |
+      a.xdls:3:3:roots 'a.App' (at a.xdls:3:3) and 'b.App' (at b.xdls:3:3) both declare block name 'app'; a top-level body must write it qualified, as 'a.app' or 'b.app'
+      b.xdls:3:3:roots 'a.App' (at a.xdls:3:3) and 'b.App' (at b.xdls:3:3) both declare block name 'app'; a top-level body must write it qualified, as 'a.app' or 'b.app'
+
+  - name: "a qualified preset head reaches a root whose block name another root also declares"
+    schemas: *sharedRootSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              viaA: a.App { fromA 2 }
+            ]
+          }
+    config: |
+      viaA { }
+    definition: |
+      app (root App)
+        fromA: Int = 2 (settings preset 'viaA' for root app)
+    warnings: *sharedRootWarnings
+  # endregion
+
+invalid:
+  # region A block name that two roots share
+  # A bare head that names two roots, by the declared name or the block name they share, is ambiguous at a rule head
+  # and at a preset head. A preset named after a shared block name is shadowed (`docs/specs/root-block-names.md` §6.1).
+
+  - name: "a bare type name two roots share is ambiguous"
+    # The two roots share a declared name too, as two records can (`SchemaRegistry.rootsWithSimpleName`).
+    schemas: *sharedRootSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              App { fromB 1 }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:ambiguous target 'App' in a defaults rule; it matches a.App, b.App — qualify the name to disambiguate
+    warnings: *sharedRootWarnings
+
+  - name: "a bare shared block name at a rule head is ambiguous"
+    schemas: *sharedRootSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              app { fromA 1 }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:ambiguous target 'app' in a defaults rule; it matches a.App, b.App — qualify the name to disambiguate
+    warnings: *sharedRootWarnings
+
+  - name: "a bare shared block name at a preset head is ambiguous"
+    schemas: *sharedRootSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              viaApp: app { }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:13:ambiguous target 'app' in a defaults rule; it matches a.App, b.App — qualify the name to disambiguate
+    warnings: *sharedRootWarnings
+
+  - name: "a head naming a shared block name never refines the preset of that name"
+    # A shared block name is a schema name, which shadows a preset of the same name in this scenario and the next
+    # (`docs/specs/presets-spec.md` §6.1).
+    schemas: *sharedRootSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              app: a.App { fromA 1 }
+              refined: app { }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:4:14:ambiguous target 'app' in a defaults rule; it matches a.App, b.App — qualify the name to disambiguate
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset 'app' is shadowed by root block name 'app' and can never be invoked or referenced
+    warnings: *sharedRootWarnings
+
+  - name: "a preset named after a shared block name is never invoked at top level"
+    schemas: *sharedRootSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              app: a.App { fromA 1 }
+            ]
+          }
+    config: |
+      app { }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'a.App' (at a.xdls:3:3) and 'b.App' (at b.xdls:3:3) both declare this block name; qualify it as 'a.app' or 'b.app'
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset 'app' is shadowed by root block name 'app' and can never be invoked or referenced
+    warnings: *sharedRootWarnings
+  # endregion
+
+  # region A qualified head that names nothing
+  # The did-you-mean offers names of the package of the head, qualified (`DefaultsEntryResolver.namesInPackageOf`).
+
+  - name: "a qualified head naming nothing in an existing package suggests that package's names"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              x.widgeT { name "x" }
+            ]
+          }
+    config: |
+      widget { name "cfg" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'x.widgeT' in a defaults rule; did you mean one of 'x.widget', 'x.widgetT', 'x.widgetE'?
+
+  - name: "a qualified head in a package that declares nothing gets no suggestion"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              nosuch.Dep { name "x" }
+            ]
+          }
+    config: |
+      widget { name "cfg" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'nosuch.Dep' in a defaults rule
+
+  - name: "a qualified head's did-you-mean scores the simple name"
+    # `Bogus` is three edits from `Bo`, which is too short for a match of its prefix. The dotted `a.Bogus` and `a.Bo`
+    # would pass that bound (`docs/specs/schema-registry.md` §5.2).
+    schemas: &shortNameSchemas
+      - documentName: a.xdls
+        schema: |
+          package a
+          record Bo { bv: Int? }
+          root Host {
+            host {
+              defaults: [default]?
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.Bogus { bv 1 }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'a.Bogus' in a defaults rule
+
+  - name: "a qualified preset head's did-you-mean scores the simple name"
+    schemas: *shortNameSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              p: a.Bogus { bv 1 }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:8:unknown target 'a.Bogus' in a defaults rule
+  # endregion
+
+  # region A block name at a qualified head
+  # A qualified head whose last segment is a block name of its package (`DefaultsEntryResolver.unknownAbsolute`).
+
+  - name: "a qualified root block name at a rule head suggests the root's declared name"
+    # The record `a.javaLibs` is a near miss, which the hint replaces.
+    schemas: &blockNameSchemas
+      - documentName: a.xdls
+        schema: |
+          package a
+          root JavaLibrary {
+            javaLib {
+              version: String?
+            }
+          }
+          root Tool {
+            tool {
+              name: String?
+            }
+          }
+          extension Cover for JavaLibrary {
+            coverage {
+              min: Int?
+            }
+          }
+          extension Tests for JavaLibrary {
+            testing {
+              junit: Bool?
+            }
+          }
+          extension Probes for Tool {
+            testing {
+              deep: Bool?
+            }
+          }
+          record javaLibs { n: Int? }
+          trait Marker { m: Bool? }
+          root Host {
+            host {
+              defaults: [default]?
+              presets: [String: default]?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          record javaLibs { n: Int? }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.javaLib { version "1" }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'a.javaLib' in a defaults rule; a qualified rule head names a declaration by its declared name; did you mean 'a.JavaLibrary'?
+
+  - name: "a qualified extension block name at a rule head suggests the extension's declared name"
+    schemas: *blockNameSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.coverage { min 80 }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'a.coverage' in a defaults rule; a qualified rule head names a declaration by its declared name; did you mean 'a.Cover'?
+
+  - name: "a block name several declarations share suggests every declared name"
+    # Two extensions of one package declare one block name.
+    schemas: *blockNameSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.testing { junit true }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'a.testing' in a defaults rule; a qualified rule head names a declaration by its declared name; did you mean one of 'a.Probes', 'a.Tests'?
+
+  - name: "a qualified block name at a preset head suggests the declared name"
+    schemas: *blockNameSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              p: a.javaLib { version "1" }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:8:unknown target 'a.javaLib' in a defaults rule; a qualified rule head names a declaration by its declared name; did you mean 'a.JavaLibrary'?
+
+  - name: "a block name declared only in another package keeps the near-miss suggestion"
+    # `b` declares no block name `javaLib`.
+    schemas: *blockNameSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              b.javaLib { n 1 }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:unknown target 'b.javaLib' in a defaults rule; did you mean 'b.javaLibs'?
+
+  - name: "a qualified block name at a compound component gets no declared-name hint"
+    # A component of a compound head names a trait, which has no block name.
+    schemas: *blockNameSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              a.Marker & a.javaLib { m true }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:16:unknown target 'a.javaLib' in a defaults rule
+  # endregion
+
+  - name: "a qualified head naming a quotation-only trait still says why it cannot head a rule"
+    schemas:
+      - documentName: q.xdls
+        schema: |
+          package q
+          trait Slots {
+            defaults: [default]?
+          }
+          root Host with Slots {
+            host {
+              name: String?
+            }
+          }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              q.Slots { name "x" }
+            ]
+          }
+    config: |
+      host { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:trait 'q.Slots' cannot head a defaults rule on its own: every property it declares is '[default]'- or '[String: default]'-typed, which a rule body may not assign (no defaults-about-defaults); use a compound head ('q.Slots & <trait>') to target the scopes carrying it
+
+  # region A repeated component
+  # See `DefaultsEntryResolver.resolveCompoundHead`.
+
+  - name: a repeated intersection member is refused at the repeat
+    schemas: *oneDupSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Dup & Dup { da true }
+            ]
+          }
+    config: |
+      both { name "x" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:11:repeated component 'Dup' in a trait intersection; '&' is idempotent, so each trait may appear once
+
+  - name: the two spellings of one trait are a repeat
+    # `Dup` and `a.Dup` name one trait.
+    schemas: *oneDupSchemas
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Dup & a.Dup { da true }
+            ]
+          }
+    config: |
+      both { name "x" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:11:repeated component 'a.Dup' in a trait intersection; '&' is idempotent, so each trait may appear once
+  # endregion

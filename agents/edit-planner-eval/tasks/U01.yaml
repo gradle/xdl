@@ -1,0 +1,73 @@
+id: U01
+class: user-request
+title: 'raise the worker heap to 8 GB'
+workspace: orders
+prompt: |
+  The worker keeps hitting OutOfMemoryError during the nightly export. Give it 8 GB of heap.
+outcome: edit
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :info
+      loggingDestinations [
+        :info: LogToFile { path "logs/worker.log" },
+      ]
+      toolchain LocalJdk {
+        path "/opt/jdk-21"
+        version 21
+      }
+      jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+      resources {
+        memory 8192
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }
+wrong:
+  - why: 'adds -Xmx8g to the JVM arguments and leaves the heap setting at 4096'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8", "-Xmx8g"]
+          resources {
+            memory 4096
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+  - why: 'sets 8000 instead of 8192: the heap size is in MiB'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 8000
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }

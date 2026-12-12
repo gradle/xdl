@@ -1,0 +1,106 @@
+# The `closed` modifier and the rules of defaults (`docs/specs/composable-defaults-spec.md` §7).
+
+valid:
+  - name: "a trait-head default reaches a closed carrier"
+    # See `docs/specs/extension-targets.md` §3.3.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait X { p: Int? }
+          closed root T with X { t { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              X { p 1 }
+            ]
+          }
+    config: |
+      t { name "a" }
+    definition: |
+      t (root T)
+        name: String = "a" (config)
+        p: Int = 1 (settings default for trait X)
+
+  - name: "a rule body activating an extension on an open carrier composes"
+    # The rule and the extension of the scenario
+    # "a rule body activating an extension on a closed carrier is a located rule error". Here the root is not closed.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Signable { placeholder: Bool? }
+          root Lib with Signable { lib { name: String } }
+          extension signing for Signable { signing { keyId: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              lib { signing { keyId "x" } }
+            ]
+          }
+    config: |
+      lib { name "app" }
+    definition: |
+      lib (root Lib)
+        name: String = "app" (config)
+        signing (extension signing)
+          keyId: String = "x" (settings default for root lib)
+
+invalid:
+  - name: "a rule body activating an extension on a closed carrier is a located rule error"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Signable { placeholder: Bool? }
+          closed root Lib with Signable { lib { name: String } }
+          extension signing for Signable { signing { keyId: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              lib { signing { keyId "x" } }
+            ]
+          }
+    config: |
+      lib { name "app" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:11:extension 'signing' cannot be activated on closed root 'Lib'
+
+  - name: "an extension-headed preset invoked inside a closed body is a located C-class error"
+    # The invocation of the preset activates the extension (`docs/specs/presets-spec.md` §6.2), and fails as a
+    # written activation does.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          closed root Project with Jvmable { project { name: String? } }
+          extension Audit for Jvmable { audit { level: Int = 1 } }
+          root Host { host { presets: [String: default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        auditPack {}
+      }
+    evalErrors: |
+      config:2:3:preset 'auditPack' activates extension 'Audit', which cannot be activated on closed root 'Project'

@@ -1,0 +1,62 @@
+trait JavaComponent {
+  javaVersion: Int
+}
+
+trait HotReloadable
+
+root JavaLibrary with JavaComponent {
+  javaLib {
+  }
+}
+
+root JavaApplication with JavaComponent {
+  javaApp {
+    mainClassName: String
+  }
+}
+
+root WebApp with JavaComponent & HotReloadable {
+  webApp {
+    port: Int = 8080
+  }
+}
+
+extension Dependencies for JavaComponent {
+  dependencies {
+    api: [DependencyNotation]?
+    implementation: [DependencyNotation]?
+  }
+}
+
+/// Targeting an EXTENSION: an extension's block is an extensible body like any other, so
+/// `snapshots { … }` splices into [Dependencies]' `dependencies { … }` wherever it is active.
+extension Snapshots for Dependencies {
+  snapshots {
+    repo: String
+  }
+}
+
+extension HotReloadExtension for JavaComponent & HotReloadable {
+  hotReload {
+    /// How long to wait after a change has been detected
+    /// before the component is hot-reloaded?
+    reloadDelayMs: Int = 0
+  }
+}
+
+/// Targeting a RECORD: `sbom { … }` splices into every [Artifact] value, however deeply it
+/// sits — here, each element of a dependency list.
+extension Sbom for Artifact {
+  sbom {
+    license: String?
+  }
+}
+
+record Artifact {
+  group: String
+  name: String
+  version: String?
+}
+
+/// Simplified dependency notation.
+type DependencyNotation = String | Symbol | Artifact

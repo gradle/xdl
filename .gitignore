@@ -1,0 +1,12 @@
+/.gradle/
+/.kotlin/
+build/
+/.idea/
+/.claude/
+/wip/
+buildSrc/.gradle/
+buildSrc/.kotlin/
+buildSrc/build/
+# IntelliJ Platform Gradle Plugin cache (:xdl-intellij)
+/.intellijPlatform/
+.DS_Store

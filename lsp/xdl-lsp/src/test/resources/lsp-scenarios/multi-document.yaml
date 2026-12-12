@@ -1,0 +1,56 @@
+cases:
+  - name: two .xdl files with different errors against shared schema
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app1.xdl
+        text: |
+          javaLib {
+            version "x"
+          }
+      - uri: file:///app2.xdl
+        text: |
+          javaLib {
+          }
+    expectedDiagnostics:
+      file:///app1.xdl:
+        - range: [1, 10, 1, 13]
+          severity: Error
+          source: "xdl-eval"
+          message: "type mismatch: expected Int, got String"
+      file:///app2.xdl:
+        - range: [0, 0, 1, 1]
+          severity: Error
+          source: "xdl-eval"
+          message: "missing required property 'version' on 'javaLib'"
+
+  - name: clean .xdl alongside broken .xdl produces fan-out
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int = 8
+            }
+          }
+      - uri: file:///clean.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+      - uri: file:///broken.xdl
+        text: |
+          javaLib {
+            version "x"
+          }
+    expectedDiagnostics:
+      file:///broken.xdl:
+        - range: [1, 10, 1, 13]
+          severity: Error
+          source: "xdl-eval"
+          message: "type mismatch: expected Int, got String"

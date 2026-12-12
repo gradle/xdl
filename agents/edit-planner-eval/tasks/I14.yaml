@@ -1,0 +1,33 @@
+id: I14
+class: inherited-value
+title: 'the importer owns its worker pools'
+workspace: p-maps
+source: 'maps.yaml: own a map of records writes the merged values'
+prompt: |
+  The batch importer should define its worker pools entirely on its own: pools the plugin adds later must not show up there. Keep what it has today.
+outcome: edit
+expected:
+  cli/build.gradle.xdl: |
+    // The batch importer.
+    app {
+      pools { reset ["main": { cpu 4, memory 1024 }] }
+    }
+wrong:
+  - why: 'a plain map is only a seed: pools the plugin puts still show up'
+    files:
+      cli/build.gradle.xdl: |
+        // The batch importer.
+        app {
+          pools ["main": { cpu 4, memory 1024 }]
+        }
+  - why: 'loses the 1024 MB the main pool has today'
+    files:
+      cli/build.gradle.xdl: |
+        // The batch importer.
+        app {
+          pools { reset ["main": { cpu 4 }] }
+        }
+perturb:
+  build-logic/src/main/xdl/acme.app.xdl:
+    - from: 'pools { put ["main": { memory 1024 }] }'
+      to: 'pools { put ["main": { memory 1024 }, "spare": { cpu 2 }] }'

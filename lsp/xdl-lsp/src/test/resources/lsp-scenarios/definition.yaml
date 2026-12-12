@@ -1,0 +1,550 @@
+cases:
+  - name: goto-def from body name lands on RootDecl name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 0, character: 3 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [0, 5, 0, 16]
+
+  - name: goto-def from a root property name lands on PropertyDecl name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 4, 2, 11]
+
+  - name: goto-def from a typed-record name lands on RecordDecl name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              name "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 5 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [6, 7, 6, 12]
+
+  - name: goto-def from a typed-record property name lands on the record's PropertyDecl name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              name "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [7, 2, 7, 6]
+
+  - name: goto-def from extension activation lands on ExtensionDecl name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            t {
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 3 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [7, 10, 7, 22]
+
+  - name: goto-def from extension property lands on ExtensionDecl PropertyDecl name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            t {
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+              api "..."
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [9, 4, 9, 7]
+
+  - name: goto-def from unknown body name yields no location
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          unknownRoot {
+            x 1
+          }
+    cursor: { uri: file:///app.xdl, line: 0, character: 4 }
+    expectedDefinition: null
+
+  - name: goto-def on inner-scope property lands on inner record's decl, not outer root's
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: Int = 0
+              inner: R
+            }
+          }
+
+          record R {
+            foo: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            foo 5
+            inner {
+              foo "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 5 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [8, 2, 8, 5]
+
+  - name: goto-def on outer-scope property lands on outer root's decl, not inner record's
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: Int = 0
+              inner: R
+            }
+          }
+
+          record R {
+            foo: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            foo 5
+            inner {
+              foo "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 3 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 4, 2, 7]
+
+  - name: goto-def on unknown property in a resolved nested scope yields no location
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              config: Config
+            }
+          }
+
+          record Config {
+            api: String?
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            config {
+              bogus "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedDefinition: null
+
+  - name: goto-def on unknown property in a record-with-trait scope yields no location
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              config: Config
+            }
+          }
+
+          record Config with Trait1 {
+            api: String?
+          }
+
+          trait Trait1
+
+          extension SBom for Trait1 {
+            sbom {
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            config {
+              bogus "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedDefinition: null
+
+  - name: goto-def crosses package boundary correctly
+    docs:
+      - uri: file:///core.xdls
+        text: |
+          package org.acme.core
+
+          record Pizza {
+            name: String
+          }
+      - uri: file:///main.xdls
+        text: |
+          package org.acme.main
+
+          import org.acme.core
+
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              name "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 5 }
+    expectedDefinition:
+      uri: file:///core.xdls
+      range: [2, 7, 2, 12]
+
+  - name: goto-def from a property inside an anonymous block in a map of union of records
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: LibraryNotation]?
+            }
+          }
+
+          type LibraryNotation = String | Library
+
+          record Library {
+            group: String
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+                group "org.codehaus.groovy"
+              },
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 8 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [9, 2, 9, 7]
+
+  - name: goto-def from a property inside a deeply nested anonymous block resolves via union
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: Library]?
+            }
+          }
+
+          record Library {
+            name: String
+            version: VersionNotation
+          }
+
+          type VersionNotation = String | VersionRef
+
+          record VersionRef {
+            ref: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+                version { ref "groovy" }
+              },
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 16 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [14, 2, 14, 5]
+
+  - name: goto-def on extension activated inside an anon block at list-of-union position
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with JavaComponent {
+            javaLib {
+              dependencies: Dependencies?
+            }
+          }
+
+          record Dependencies {
+            implementation: [DependencyNotation]?
+          }
+
+          type DependencyNotation = Symbol | Dependency
+
+          record Dependency with ArtifactSource {
+            on: Symbol
+          }
+
+          trait ArtifactSource
+
+          trait JavaComponent
+
+          extension SBom for ArtifactSource {
+            sbom {
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            dependencies {
+              implementation [
+                {
+                  on :foo
+                  sbom {
+                  }
+                },
+              ]
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 5, character: 8 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [20, 10, 20, 14]
+
+  - name: goto-def on extension property activated inside a nested record block
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              config: Config
+            }
+          }
+
+          record Config with Trait1 {
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            config {
+              dependencies {
+                api "x"
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 7 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [13, 4, 13, 7]
+
+  - name: goto-def on recursive extension-of-extension activation at deep level
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Head with List { head {} }
+          extension Cons with List for List { cons {} }
+          trait List
+      - uri: file:///app.xdl
+        text: |
+          head {
+            cons {
+              cons {
+                cons {}
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 7 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [1, 10, 1, 14]
+
+  - name: goto-def on a root property contributed by a trait lands on the trait's PropertyDecl
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with Versioned {
+            javaLib {
+              name: String
+            }
+          }
+
+          trait Versioned {
+            version: Int
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            name "x"
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [7, 2, 7, 9]
+
+  - name: goto-def on a record property contributed by a trait lands on the trait's PropertyDecl
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          record Library with Versioned {
+            name: String
+          }
+
+          trait Versioned {
+            version: Int
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            lib Library {
+              name "x"
+              version 17
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 6 }
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [11, 2, 11, 9]
+
+  - name: goto-def on a trait property crosses package boundary to the trait's PropertyDecl
+    docs:
+      - uri: file:///core.xdls
+        text: |
+          package org.acme.core
+
+          trait Versioned {
+            version: Int
+          }
+      - uri: file:///main.xdls
+        text: |
+          package org.acme.main
+
+          import org.acme.core
+
+          root JavaLibrary with Versioned {
+            javaLib {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            name "x"
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedDefinition:
+      uri: file:///core.xdls
+      range: [3, 2, 3, 9]

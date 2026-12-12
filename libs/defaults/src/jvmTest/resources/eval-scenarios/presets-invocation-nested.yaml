@@ -1,0 +1,476 @@
+# The invocation of a record-headed preset at a value position and of an extension-headed preset at an activation
+# position (`docs/specs/presets-spec.md` §6.2 and §6.4). The configuration invokes at the `project` layer
+# (`CONFIG_LAYER` in `DefaultsGoldenSpec.kt`).
+#
+# Every scenario uses `contributors:`; see `buildDefaults` in `DefaultsGoldenSpec.kt`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Jvmable { placeholder: Bool? }
+        extension Audit for Jvmable {
+          audit {
+            level: Int = 1
+          }
+        }
+        record Jvm {
+          memory: Int = 512
+          heap: Int = 256
+        }
+        record Gpu {
+          vendor: String = "nvidia"
+        }
+        type Runtime = Jvm | Gpu
+        root Project with Jvmable {
+          project {
+            jvm: Jvm?
+            testJvm: Jvm?
+            runtime: Runtime?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 11
+          }
+        }
+        root PythonLibrary {
+          pyLib {
+            pyVersion: String = "3.11"
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  - name: "record-headed preset at a record-typed property; sibling stays plain"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigMem: Jvm { memory 4096 }
+            ]
+          }
+    config: |
+      project {
+        jvm bigMem {}
+        testJvm {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 4096 (settings preset 'bigMem' for record Jvm)
+          heap: Int = 256 (default)
+        testJvm: Jvm (config)
+          memory: Int = 512 (default)
+          heap: Int = 256 (default)
+
+  - name: "record-headed preset at a union position selects the branch and applies the layer"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              desktop: Gpu { vendor "amd" }
+            ]
+          }
+    config: |
+      project {
+        runtime desktop {}
+      }
+    definition: |
+      project (root Project)
+        runtime: Runtime = Gpu (config)
+          vendor: String = "amd" (settings preset 'desktop' for record Gpu)
+
+  - name: "extension-headed preset at activation position activates with the layer's leaves"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        auditPack {}
+      }
+    definition: |
+      project (root Project)
+        audit (extension Audit)
+          level: Int = 5 (settings preset 'auditPack' for extension audit)
+
+  - name: "proximity: the inner record-headed preset wins over the outer root-headed one"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigProject: Project { jvm { memory 2048  heap 999 } }
+              bigMem: Jvm { memory 4096 }
+            ]
+          }
+    config: |
+      bigProject {
+        jvm bigMem {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 4096 (settings preset 'bigMem' for record Jvm)
+          heap: Int = 999 (settings preset 'bigProject' for root project)
+
+  - name: "a config literal inside the invocation body wins over the preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigMem: Jvm { memory 4096 }
+            ]
+          }
+    config: |
+      project {
+        jvm bigMem { memory 7 }
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 7 (config)
+          heap: Int = 256 (default)
+
+  - name: "an init-layer ambient default on the Jvm leaf beats the record-headed preset"
+    # The head of the init rule is the record (`docs/specs/defaults-as-typed-data.md` §3.1).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigMem: Jvm { memory 4096 }
+            ]
+          }
+      - documentName: init.xdl
+        layer: init
+        source: |
+          host {
+            defaults [
+              Jvm { memory 999 }
+            ]
+          }
+    config: |
+      project {
+        jvm bigMem {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 999 (init default for record Jvm)
+          heap: Int = 256 (default)
+
+invalid:
+  - name: "a typo'd preset name at union position suggests the close preset name"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              desktop: Gpu { vendor "amd" }
+            ]
+          }
+    config: |
+      project {
+        runtime desktoq {}
+      }
+    evalErrors: |
+      config:2:11:'desktoq' is not a valid branch of union [Jvm, Gpu]; did you mean 'desktop'?
+
+  - name: "an extension-headed preset at a record value position is a kind mismatch"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        jvm auditPack {}
+      }
+    evalErrors: |
+      config:2:7:preset 'auditPack' targets extension 'Audit' — usable at an activation position inside a carrier the extension applies to, not as a Jvm-typed value
+
+  - name: "a record-headed preset at activation position is a kind mismatch"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigMem: Jvm { memory 4096 }
+            ]
+          }
+    config: |
+      project {
+        bigMem {}
+      }
+    evalErrors: |
+      config:2:3:preset 'bigMem' targets record 'Jvm' — usable at a Jvm-typed property, not as an extension activation
+
+  - name: "a root-headed preset at a value position is a kind mismatch"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigProject: Project { jvm { memory 2048 } }
+            ]
+          }
+    config: |
+      project {
+        jvm bigProject {}
+      }
+    evalErrors: |
+      config:2:7:preset 'bigProject' targets root 'Project' — usable at the top-level body, not as a Jvm-typed value
+
+  # region Double activation
+  # See `docs/specs/presets-spec.md` §6.2.
+
+  - name: "a preset activating an already-directly-activated extension is a located C-class error"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        audit {
+          level 2
+        }
+        auditPack {}
+      }
+    evalErrors: |
+      config:5:3:preset 'auditPack' activates extension 'audit', which is already activated directly
+    partialDefinition: |
+      project (root Project)
+        audit (extension Audit)
+          level: Int = 2 (config)
+
+  - name: "the double-activation error lands on the preset even when it is written first"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        auditPack {}
+        audit {
+          level 2
+        }
+      }
+    evalErrors: |
+      config:2:3:preset 'auditPack' activates extension 'audit', which is already activated directly
+    partialDefinition: |
+      project (root Project)
+        audit (extension Audit)
+          level: Int = 2 (config)
+
+  - name: "two presets activating the same extension name each other"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+              auditPackPlus: Audit { level 9 }
+            ]
+          }
+    config: |
+      project {
+        auditPack {}
+        auditPackPlus {}
+      }
+    evalErrors: |
+      config:3:3:preset 'auditPackPlus' activates extension 'audit', which is already activated by preset 'auditPack'
+    partialDefinition: |
+      project (root Project)
+        audit (extension Audit)
+          level: Int = 5 (settings preset 'auditPack' for extension audit)
+  # endregion
+
+  # region Activation where the extension does not apply
+  # The error gives the reason that a written activation gives (`applicabilityFailureReason` in `SchemaRegistry.kt` in
+  # `:xdl-eval`), one scenario for each reason.
+
+  - name: "a preset whose extension targets another body and a missing trait names both"
+    # `javaLib` is not `Project`, and does not carry `Jvmable`.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      javaLib {
+        auditPack {}
+      }
+    evalErrors: |
+      config:2:3:preset 'auditPack' activates extension 'Audit', which is only applicable to root 'Project' and requires trait 'Jvmable'
+
+  - name: "a preset whose extension needs a trait the body lacks names the trait"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Signed { signed: Bool? }
+          root Project { project { name: String? } }
+          extension Signing for Project & Signed { signing { keyId: String = "k" } }
+          root Host { host { presets: [String: default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              signPack: Signing { keyId "x" }
+            ]
+          }
+    config: |
+      project {
+        signPack {}
+      }
+    evalErrors: |
+      config:2:3:preset 'signPack' activates extension 'Signing', which requires trait 'Signed', but root 'Project' does not declare it
+
+  - name: "a preset whose extension targets another body names that body"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Project { project { name: String? } }
+          root JavaLibrary { javaLib { javaVersion: Int = 11 } }
+          extension Pinned for Project { pinned { version: String = "1" } }
+          root Host { host { presets: [String: default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              pinPack: Pinned { version "2" }
+            ]
+          }
+    config: |
+      javaLib {
+        pinPack {}
+      }
+    evalErrors: |
+      config:2:3:preset 'pinPack' activates extension 'Pinned', which is only applicable to root 'Project'
+
+  - name: "a preset whose extension shares its block name in this body names both declarations"
+    # The head of the preset names the extension by its declared name, which is not ambiguous.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root Project with Jvmable { project { name: String? } }
+          extension Audit for Jvmable { audit { level: Int = 1 } }
+          extension LegacyAudit for Jvmable { audit { verbose: Bool = false } }
+          root Host { host { presets: [String: default]? } }
+    warnings: |
+      schema.xdls:4:1:in root 'Project': extensions 'Audit' and 'LegacyAudit' (declared at schema.xdls:5:1) both declare block name 'audit'; both will be unusable in this scope until renamed
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        auditPack {}
+      }
+    evalErrors: |
+      config:2:3:preset 'auditPack' activates extension 'Audit', which is invalid here: 'Audit' (at schema.xdls:4:1) and 'LegacyAudit' (at schema.xdls:5:1) both declare block name 'audit'
+  # endregion
+
+  - name: "the same preset invoked twice is a duplicate-name error naming the preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              auditPack: Audit { level 5 }
+            ]
+          }
+    config: |
+      project {
+        auditPack {}
+        auditPack {}
+      }
+    evalErrors: |
+      config:3:3:preset 'auditPack' is invoked more than once
+    partialDefinition: |
+      project (root Project)
+        audit (extension Audit)
+          level: Int = 5 (settings preset 'auditPack' for extension audit)
+
+  - name: "invoking a whole-poisoned preset name at a nested position is a located C-PRESET error"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: pyLib { pyVersion "3.9" }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:5:conflicting preset 'toolLib': plugin-a = root JavaLibrary and plugin-b = root PythonLibrary (incomparable — neither depends on the other)
+    config: |
+      project {
+        jvm toolLib {}
+      }
+    evalErrors: |
+      config:2:7:conflicting preset 'toolLib': plugin-a = root JavaLibrary and plugin-b = root PythonLibrary (incomparable — neither depends on the other); invoking a conflicting preset name is not resolvable

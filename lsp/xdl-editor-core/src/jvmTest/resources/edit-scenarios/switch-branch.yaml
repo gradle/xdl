@@ -1,0 +1,356 @@
+# See `docs/specs/visual-editor-edits.md` §6.2, "Branch switch and reuse".
+schemas:
+  - name: app.xdls
+    text: |
+      record Meta {
+        note: String?
+      }
+
+      record Coords {
+        lat: Float
+        lon: Float
+        label: String?
+        meta: Meta?
+      }
+
+      record Area {
+        lat: Float
+        lon: Float
+        radius: Float
+      }
+
+      /// # Postal address
+      record Address {
+        street: String
+        label: String?
+        meta: Meta?
+      }
+
+      type Port = Int where it in 1..65535
+
+      type Place = Coords | Area | Address | String | [String]
+
+      type Size = Int | Float
+
+      type Name = String | Symbol
+
+      type Endpoint = Port | Float
+
+      root App {
+        app {
+          /// # Place
+          place: Place?
+          size: Size?
+          name: Name?
+          endpoint: Endpoint?
+          count: Int?
+          places: [Place]?
+        }
+      }
+
+cases:
+  - name: record to record keeps a same-typed value verbatim with its comment
+    config: |
+      app {
+        place {
+          street "Main"
+          label "home"
+          meta {
+            // keep me
+            note "n"
+          }
+        }
+      }
+    op: {op: switchBranch, node: place, branch: Coords}
+    dropped: [street]
+    added: [lat, lon]
+    label: Switch Place to Coords
+    result: |
+      app {
+        place Coords {
+          label "home"
+          meta {
+            // keep me
+            note "n"
+          }
+        }
+      }
+
+
+  - name: a typed head is written when another record branch accepts the same keys
+    config: |
+      app { place { street "Main" } }
+    op: {op: switchBranch, node: place, branch: Coords}
+    dropped: [street]
+    added: [lat, lon]
+    result: |
+      app { place Coords {} }
+
+
+  - name: a typed head is kept when the carried keys fit another branch too
+    config: |
+      app { place Coords { lat 1.5, lon 2.5 } }
+    op: {op: switchBranch, node: place, branch: Area}
+    added: [radius]
+    result: |
+      app { place Area { lat 1.5, lon 2.5 } }
+
+
+  - name: Int to Float keeps the number
+    config: |
+      app { size 3 }
+    op: {op: switchBranch, node: size, branch: Float}
+    label: Switch size to Float
+    result: |
+      app { size 3.0 }
+
+  - name: Float to Int keeps an integral number
+    config: |
+      app { size 2.0 }
+    op: {op: switchBranch, node: size, branch: Int}
+    result: |
+      app { size 2 }
+
+  - name: Float to Int applies at once, a fractional number replaced by the zero value
+    config: |
+      app { size 2.5 }
+    op: {op: switchBranch, node: size, branch: Int}
+    result: |
+      app { size 0 }
+
+  - name: Float to Int with a value given writes it, nothing dropped to confirm
+    config: |
+      app { size 2.5 }
+    op: {op: switchBranch, node: size, branch: Int, literal: "3"}
+    result: |
+      app { size 3 }
+
+  - name: a refinement to its base type keeps the number
+    config: |
+      app { endpoint 8080 }
+    op: {op: switchBranch, node: endpoint, branch: Float}
+    result: |
+      app { endpoint 8080.0 }
+
+  - name: Float to a refinement keeps a number it accepts
+    config: |
+      app { endpoint 443.0 }
+    op: {op: switchBranch, node: endpoint, branch: Port}
+    result: |
+      app { endpoint 443 }
+
+  - name: String to Symbol keeps a valid symbol
+    config: |
+      app { name "fast" }
+    op: {op: switchBranch, node: name, branch: Symbol}
+    result: |
+      app { name :fast }
+
+  - name: String to Symbol applies at once, text that is no symbol replaced by the starting symbol
+    config: |
+      app { name "two words" }
+    op: {op: switchBranch, node: name, branch: Symbol}
+    result: |
+      app { name :name }
+
+  - name: Symbol to String keeps the text
+    config: |
+      app { name :fast }
+    op: {op: switchBranch, node: name, branch: String}
+    result: |
+      app { name "fast" }
+
+  - name: a scalar to a record writes it empty, with its head
+    config: |
+      app {
+        place "home"
+      }
+    op: {op: switchBranch, node: place, branch: Address}
+    dropped: ['"home"']
+    added: [street]
+    label: Switch Place to Postal address
+    result: |
+      app {
+        place Address {}
+      }
+
+
+  - name: a record to a list writes an empty list
+    config: |
+      app { place { street "Main" } }
+    op: {op: switchBranch, node: place, branch: "[]"}
+    dropped: [street]
+    result: |
+      app { place [] }
+
+  - name: a record to a string writes the empty string, the record's properties dropped
+    config: |
+      app { place { street "Main" } }
+    op: {op: switchBranch, node: place, branch: String}
+    dropped: [street]
+    result: |
+      app { place "" }
+
+  - name: a number to a number it cannot become, with the value given, drops nothing to confirm
+    config: |
+      app { size 2.5 }
+    op: {op: switchBranch, node: size, branch: Int, literal: "7"}
+    result: |
+      app { size 7 }
+
+  - name: an unwritten union property is inserted as set would
+    config: |
+      app {
+        count 1
+      }
+    op: {op: switchBranch, node: size, branch: Float, literal: "0.0"}
+    result: |
+      app {
+        size 0.0
+        count 1
+      }
+
+  - name: an unwritten record branch is inserted empty, with its head
+    config: |
+      app {}
+    op: {op: switchBranch, node: place, branch: Coords}
+    added: [lat, lon]
+    result: |
+      app {
+        place Coords {}
+      }
+
+
+  - name: a list element this document writes
+    config: |
+      app { places ["x", { street "a" }] }
+    op: {op: switchBranch, node: "places[0]", branch: Address}
+    dropped: ['"x"']
+    added: [street]
+    result: |
+      app { places [Address {}, { street "a" }] }
+
+
+  - name: an unknown branch is refused with the branches named
+    config: |
+      app { size 3 }
+    op: {op: switchBranch, node: size, branch: Bool}
+    refused: "'size' has no branch 'Bool'; its branches are Int, Float"
+
+  - name: switching to the current branch is refused
+    config: |
+      app { size 3 }
+    op: {op: switchBranch, node: size, branch: Int}
+    refused: "'size' is already Int"
+
+  - name: a record element keeps a same-typed property and drops the rest
+    config: |
+      app {
+        places [Coords { lat 1.5, lon 2.5, label "x" }]
+      }
+    op: {op: switchBranch, node: "places[0]", branch: Address}
+    dropped: [lat, lon]
+    added: [street]
+    result: |
+      app {
+        places [Address { label "x" }]
+      }
+
+
+  - name: a list element that is not written here is refused
+    config: |
+      app {}
+    op: {op: switchBranch, node: "places[0]", branch: Address}
+    refused: "no node 'places[0]' in this document's model"
+
+  - name: a node that is not a union is refused
+    config: |
+      app { count 3 }
+    op: {op: switchBranch, node: count, branch: Int}
+    refused: "'count' is not a union"
+
+  - name: removing the key that picks a branch writes the branch as the value's head
+    config: |
+      app { place { street "Main" } }
+    op: {op: reset, node: place.street}
+    result: |
+      app { place Address { } }
+
+  - name: a head the keys no longer need is dropped
+    config: |
+      app { place Address { } }
+    op: {op: set, node: place.street, literal: '"Main"'}
+    result: |
+      app { place {
+        street "Main"
+      } }
+
+  - name: set types over a scalar branch of a union whose first branch is a record
+    config: |
+      app { place "home" }
+    op: {op: set, node: place, literal: '"work"'}
+    result: |
+      app { place "work" }
+
+  # region A switch from a written list
+  - name: a written list switched to a string drops the list
+    config: |
+      app { place ["a", "b"] }
+    op: {op: switchBranch, node: place, branch: String, literal: '"c"'}
+    dropped: ['["a", "b"]']
+    result: |
+      app { place "c" }
+
+  - name: an empty written list switched to a string drops nothing
+    config: |
+      app { place [] }
+    op: {op: switchBranch, node: place, branch: String, literal: '"c"'}
+    result: |
+      app { place "c" }
+  # endregion
+
+  # region set over a written union value
+  # See `docs/specs/visual-editor-edits.md` §2 for what `dropped` names.
+
+  - name: set of a record literal over a record drops the properties it leaves out
+    config: |
+      app {
+        place {
+          street "Main"
+          label "home"
+        }
+      }
+    op: {op: set, node: place, literal: 'Coords { lat 1.0, lon 2.0 }'}
+    dropped: [street, label]
+    result: |
+      app {
+        place Coords { lat 1.0, lon 2.0 }
+      }
+
+  - name: set of a record literal that keeps every property drops nothing
+    config: |
+      app { place { street "Main", label "home" } }
+    op: {op: set, node: place, literal: '{ street "Elm", label "home" }'}
+    result: |
+      app { place { street "Elm", label "home" } }
+
+  - name: set of a string over a written list drops the list
+    config: |
+      app { place ["a"] }
+    op: {op: set, node: place, literal: '"b"'}
+    dropped: ['["a"]']
+    result: |
+      app { place "b" }
+
+  - name: set of a record literal over a list element of another branch drops what it leaves out
+    config: |
+      app {
+        places [Coords { lat 1.5, lon 2.5, label "x" }]
+      }
+    op: {op: set, node: "places[0]", literal: '{ street "Main Street 1" }'}
+    dropped: [lat, lon, label]
+    result: |
+      app {
+        places [{ street "Main Street 1" }]
+      }
+  # endregion

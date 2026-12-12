@@ -1,0 +1,97 @@
+# Drafts a GitHub release of the IntelliJ plugin from a release branch (`contributing/releasing-editors.md`).
+
+name: release-intellij-plugin
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs of one version at once would both pass the checks.
+concurrency:
+  group: release-intellij-plugin
+  cancel-in-progress: false
+
+jobs:
+  # Gradle takes the two JDKs of the plugin build through `fromEnv` (`docs/specs/intellij-lsp4ij-plugin.md` §6).
+  release:
+    name: Draft a release of the IntelliJ plugin
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      # The IDEs that `verifyPlugin` downloads do not fit on the disk of the runner (as in `gradle-canary.yml`).
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift 2>/dev/null || true
+          sudo docker image prune --all --force 2>/dev/null || true
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^xdlIntellijPluginVersion=//p' editors/intellij/plugin/gradle.properties)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=intellij-plugin-v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the version, the tag and the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: .github/scripts/prepare-editor-release.sh "$VERSION" "$TAG" editors/intellij/CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+
+      - name: Set up JDK 25 and 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Test, build and verify the plugin
+        run: >
+          ./gradlew -p editors/intellij/plugin test buildPlugin verifyPluginStructure verifyPlugin
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_25_X64
+          --no-daemon --stacktrace
+
+      - name: Write the checksums
+        working-directory: editors/intellij/plugin/build/distributions
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: sha256sum "xdl-intellij-$VERSION.zip" > SHA256SUMS
+
+      - name: Attest the provenance of the plugin
+        uses: actions/attest@v4
+        with:
+          subject-path: editors/intellij/plugin/build/distributions/xdl-intellij-${{ steps.version.outputs.version }}.zip
+
+      # Deliberate: the target is the built commit, not the branch, since GitHub creates the tag only at publication.
+      - name: Create the draft release
+        working-directory: editors/intellij/plugin/build/distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: >
+          gh release create "$TAG" --draft --target "$GITHUB_SHA"
+          --title "XDL IntelliJ plugin $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          "xdl-intellij-$VERSION.zip" SHA256SUMS
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intellij-plugin-test-reports
+          path: editors/intellij/plugin/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7

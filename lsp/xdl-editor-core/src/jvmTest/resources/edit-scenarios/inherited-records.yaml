@@ -1,0 +1,55 @@
+# See `docs/specs/visual-editor-edits.md` §2, and `add` and `recordInstead` in `EditPlanner` for the reasons of the
+# refusals.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          res: Res?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            res { cpu 2 }
+          }
+        ]
+      }
+
+cases:
+  - name: add an inherited record is refused, naming the property op
+    config: |
+      app {}
+    op: {op: add, node: res}
+    refused: "'res' is an inherited record; set only the properties the change needs, each as 'res.<property>'"
+
+  - name: override an inherited record is refused, naming the property op
+    config: |
+      app {}
+    op: {op: override, node: res}
+    refused: "'res' is a record; set only the properties the change needs, each as 'res.<property>'"
+
+  - name: set a property of an inherited record writes the record around it
+    config: |
+      app {}
+    op: {op: set, node: res.cpu, literal: "4"}
+    result: |
+      app {
+        res { cpu 4 }
+      }

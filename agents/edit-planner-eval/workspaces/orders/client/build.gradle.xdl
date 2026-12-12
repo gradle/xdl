@@ -1,0 +1,10 @@
+// The Java client other teams use to call the order service.
+javaLib {
+  apiStability :incubating
+  multiJavaVersionArtifactsFor [:]
+  javaVersion 17
+  dependencies {
+    api ["com.acme:orders-api:1.4.0"]
+    implementation [:libs.okhttp]
+  }
+}

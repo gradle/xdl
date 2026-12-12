@@ -1,0 +1,402 @@
+==================
+empty file
+==================
+
+
+---
+
+(source_file)
+
+==================
+package decl
+==================
+
+package org.foo.bar
+
+---
+
+(source_file
+  (package_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)
+      (identifier))))
+
+==================
+import decl
+==================
+
+import org.foo.Bar
+
+---
+
+(source_file
+  (import_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)
+      (identifier))))
+
+==================
+empty root body
+==================
+
+root Foo {
+  body {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+record with two properties
+==================
+
+record Pizza {
+  name: String
+  count: Int
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+trait without body
+==================
+
+trait Marker
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)))
+
+==================
+trait with body
+==================
+
+trait HasName {
+  name: String
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+extension with intersection of traits
+==================
+
+extension Foo for A & B {
+  body {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+type alias to primitive
+==================
+
+type Name = String
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (primitive_type)))
+
+==================
+type alias to union
+==================
+
+type Either = String | Int
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type)))))
+
+==================
+list type property
+==================
+
+record R {
+  xs: [Int]
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (list_type
+        element: (primitive_type)))))
+
+==================
+map type property
+==================
+
+record R {
+  m: [String: Int]
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (map_type
+        key: (primitive_type)
+        value: (primitive_type)))))
+
+==================
+optional property with default
+==================
+
+record R {
+  x: Int = 42
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)
+      default: (int_literal))))
+
+==================
+symbol literal default
+==================
+
+record R {
+  x: Symbol = :foo.bar
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)
+      default: (symbol_literal))))
+
+==================
+doc comment on decl
+==================
+
+/// A pizza.
+record Pizza {
+  name: String
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+doc comment on property
+==================
+
+record R {
+  /// the x
+  x: Int
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      (doc_comment)
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+doc-comment vs line-comment precedence
+==================
+
+/// docs
+// just a comment
+record R {
+  x: Int
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (line_comment)
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+symbol literal followed by colon (token fusion)
+==================
+
+type Lookup = Symbol
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (primitive_type)))
+
+==================
+closed modifier on every declaration kind
+==================
+
+closed root T {
+  t {
+  }
+}
+
+closed record R {
+  x: Int
+}
+
+closed trait C
+
+closed extension E for C {
+  e {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)))
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)))
+  (trait_decl
+    name: (identifier))
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+closed in name positions
+==================
+
+trait closed
+
+root closed {
+  closed {
+    closed: Int
+  }
+}
+
+record R with closed {
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))))
+  (record_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))))
+
+==================
+closed as modifier and name in one declaration
+==================
+
+closed root closed {
+  closed {
+    closed: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))

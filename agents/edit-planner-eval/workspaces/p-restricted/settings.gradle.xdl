@@ -1,0 +1,17 @@
+settings {
+  rootProject {
+    name "locked"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["app"]
+
+  defaults [
+    // Only the approved tag, whatever a project adds.
+    app {
+      tags { append ["a"], restrict ["a"] }
+    }
+  ]
+}

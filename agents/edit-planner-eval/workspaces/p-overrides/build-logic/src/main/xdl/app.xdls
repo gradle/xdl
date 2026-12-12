@@ -1,0 +1,23 @@
+package acme.app
+
+record Res {
+  /// # CPUs
+  cpu: Int = 1
+}
+
+/// # Application
+root App {
+  app {
+    /// # HTTP port
+    port: Int = 8080
+    /// # Debug
+    debug: Bool = true
+    /// # Resources
+    res: Res?
+    /// # Owner
+    /// The team on call for the application.
+    owner: String
+    /// # Tags
+    tags: [String]?
+  }
+}

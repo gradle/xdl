@@ -1,0 +1,462 @@
+# See `docs/specs/visual-editor-edits.md` §8.3c and §9.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      record Disk {
+        size: Int = 10
+      }
+
+      type Storage = Res | Disk
+
+      extension Hot for App {
+        hot {
+          interval: Int = 5
+          names: [String]?
+        }
+      }
+
+      extension Trace for App {
+        trace {
+          on: Bool = true
+        }
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+      root App {
+        app {
+          port: Int = 8080
+          res: Res?
+          store: Storage?
+          tags: [String]?
+        }
+      }
+
+      root Lib {
+        lib {
+          name: String?
+          port: Int?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app { trace {} }
+        ]
+        presets [
+          /// # Fast app
+          fast: app { port 7070 }
+          full: app {
+            port 7171
+            res { cpu 4 }
+            hot { interval 9 }
+          }
+          tagged: app { tags ["x"] }
+          opped: app { tags { append ["o"], remove ["x"] } }
+          deps: hot { interval 2, names { append ["n"] } }
+          stack: app { deps {} }
+          lib8: lib { name "eight" }
+          /// # Big
+          big: Res { cpu 8 }
+          small: Res { memory 256 }
+          bigDisk: Disk { size 100 }
+          quick: hot { interval 1 }
+          quiet: trace { on false }
+        ]
+      }
+
+cases:
+  # region applyPreset on the root
+
+  - name: a preset of the current root keeps the whole body
+    config: |
+      app {
+        port 1
+      }
+    op: {op: applyPreset, node: "", preset: fast}
+    label: Apply preset Fast app
+    dropped: []
+    added: []
+    result: |
+      fast {
+        port 1
+      }
+
+  - name: a preset of another root drops what that root does not declare
+    config: |
+      app {
+        port 1
+        res { cpu 2 }
+      }
+    op: {op: applyPreset, node: "", preset: lib8}
+    label: Apply preset lib8
+    dropped: [res]
+    added: []
+    result: |
+      lib8 {
+        port 1
+      }
+
+  - name: a root preset is swapped for another
+    config: |
+      fast {}
+    op: {op: applyPreset, node: "", preset: full}
+    dropped: []
+    added: []
+    result: |
+      full {}
+
+  - name: a record-headed preset cannot head the document
+    config: |
+      app {}
+    op: {op: applyPreset, node: "", preset: big}
+    refused: preset 'big' targets record Res, not the document's root
+
+  - name: the root already applies the preset
+    config: |
+      fast {}
+    op: {op: applyPreset, node: "", preset: fast}
+    refused: the document's root already applies preset 'fast'
+  # endregion
+
+  # region applyPreset at a value
+
+  - name: an unwritten property gets the invocation
+    config: |
+      app {
+        port 1
+      }
+    op: {op: applyPreset, node: res, preset: big}
+    label: Apply preset Big to res
+    dropped: []
+    added: []
+    result: |
+      app {
+        port 1
+        res big {}
+      }
+
+  - name: a written block of the preset's record keeps its overrides
+    config: |
+      app {
+        res {
+          // tuned
+          memory 1
+        }
+      }
+    op: {op: applyPreset, node: res, preset: big}
+    dropped: []
+    added: []
+    result: |
+      app {
+        res big {
+          // tuned
+          memory 1
+        }
+      }
+
+  - name: one value preset is swapped for another
+    config: |
+      app {
+        res big { memory 1 }
+      }
+    op: {op: applyPreset, node: res, preset: small}
+    dropped: []
+    added: []
+    result: |
+      app {
+        res small { memory 1 }
+      }
+
+  - name: a block of another union branch is replaced
+    config: |
+      app {
+        store { size 5 }
+      }
+    op: {op: applyPreset, node: store, preset: big}
+    dropped: [size]
+    added: []
+    result: |
+      app {
+        store big {}
+      }
+
+  - name: an unknown preset is refused with the node's presets
+    config: |
+      app {}
+    op: {op: applyPreset, node: res, preset: nope}
+    refused: no preset 'nope' applies to 'res'; its presets are big, small
+
+  - name: a preset of another head kind is refused
+    config: |
+      app {}
+    op: {op: applyPreset, node: res, preset: quick}
+    refused: preset 'quick' targets extension hot, not 'res'
+
+  - name: a property that takes no preset
+    config: |
+      app {}
+    op: {op: applyPreset, node: port, preset: big}
+    refused: preset 'big' targets record Res, not 'port'
+  # endregion
+
+  # region applyPreset at an activation
+
+  - name: an available extension is activated by the preset
+    config: |
+      app {
+        port 1
+      }
+    op: {op: applyPreset, node: hot, preset: quick}
+    label: Apply preset quick to hot
+    dropped: []
+    added: []
+    result: |
+      app {
+        port 1
+        quick {}
+      }
+
+  - name: a plain activation is renamed to the preset and keeps its body
+    config: |
+      app {
+        hot { interval 3 }
+      }
+    op: {op: applyPreset, node: hot, preset: quick}
+    dropped: []
+    added: []
+    result: |
+      app {
+        quick { interval 3 }
+      }
+
+  - name: an extension a default activates takes the preset as this document's own activation
+    config: |
+      app {}
+    op: {op: applyPreset, node: trace, preset: quiet}
+    dropped: []
+    added: []
+    result: |
+      app {
+        quiet {}
+      }
+
+  - name: an activation preset of another extension is refused
+    config: |
+      app {}
+    op: {op: applyPreset, node: hot, preset: quiet}
+    refused: preset 'quiet' targets extension trace, not 'hot'
+
+  - name: the preset's activation is deactivated like a plain one
+    config: |
+      app {
+        quick {}
+      }
+    op: {op: deactivate, node: hot}
+    result: |
+      app {
+      }
+
+  - name: clearPreset on the root writes an activation its bundle makes through a nested preset, container ops included
+    config: |
+      stack {}
+    op: {op: clearPreset, node: ""}
+    result: |
+      app {
+        hot {
+          interval 2
+          names { append ["n"] }
+        }
+      }
+
+  - name: an activation the root preset makes through a nested preset cannot be deactivated here
+    config: |
+      stack {}
+    op: {op: deactivate, node: hot}
+    refused: "'hot' is activated by preset 'deps' through root preset 'stack', which this document applies; to deactivate it here, detach 'stack' at the top first, or change preset 'deps' in settings.xdl"
+
+  - name: an activation the root preset makes through a nested preset, written over here, is deactivated to the preset's own
+    config: |
+      stack {
+        deps {
+          interval 3
+        }
+      }
+    op: {op: deactivate, node: hot}
+    result: |
+      stack {
+      }
+
+  - name: a property of the preset's activation is set through the invocation
+    config: |
+      app {
+        quick {}
+      }
+    op: {op: set, node: hot.interval, literal: "3"}
+    result: |
+      app {
+        quick {
+          interval 3
+        }
+      }
+  # endregion
+
+  # region clearPreset
+
+  - name: a root preset's values are written into the plain root
+    config: |
+      fast {
+        res { cpu 2 }
+      }
+    op: {op: clearPreset, node: ""}
+    label: Clear preset fast
+    result: |
+      app {
+        port 7070
+        res { cpu 2 }
+      }
+
+  - name: nested values and an activation are written whole
+    config: |
+      full {
+        res {
+          memory 3
+        }
+      }
+    op: {op: clearPreset, node: ""}
+    result: |
+      app {
+        port 7171
+        res {
+          cpu 4
+          memory 3
+        }
+        hot { interval 9 }
+      }
+
+  - name: a value preset's leaves join the overrides
+    config: |
+      app {
+        res big { memory 1 }
+      }
+    op: {op: clearPreset, node: res}
+    label: Clear preset big from res
+    result: |
+      app {
+        res { cpu 8, memory 1 }
+      }
+
+  - name: a union value keeps the branch head the key set needs
+    config: |
+      app {
+        store bigDisk {}
+      }
+    op: {op: clearPreset, node: store}
+    result: |
+      app {
+        store {
+          size 100
+        }
+      }
+
+  - name: a leaf set inside a union value's preset invocation keeps the preset's head
+    # `bigDisk` is a preset, and not a branch of the union (`docs/specs/visual-editor-edits.md` §9.1).
+    config: |
+      app {
+        store bigDisk {}
+      }
+    op: {op: set, node: store.size, literal: "5"}
+    result: |
+      app {
+        store bigDisk {
+          size 5
+        }
+      }
+
+  - name: a leaf overridden inside a union value's preset invocation keeps the preset's head
+    config: |
+      app {
+        store bigDisk {}
+      }
+    op: {op: override, node: store.size}
+    result: |
+      app {
+        store bigDisk {
+          size 100
+        }
+      }
+
+  - name: an activation preset becomes the plain activation
+    config: |
+      app {
+        quick {
+        }
+      }
+    op: {op: clearPreset, node: hot}
+    result: |
+      app {
+        hot {
+          interval 1
+        }
+      }
+
+  - name: a node with no preset
+    config: |
+      app {}
+    op: {op: clearPreset, node: res}
+    refused: "'res' applies no preset"
+
+  - name: clearPreset writes a preset's container contribution as the document's own ops
+    config: |
+      tagged {}
+    op: {op: clearPreset, node: ""}
+    result: |
+      app {
+        tags ["x"]
+      }
+
+  - name: clearPreset writes a preset's container ops into an unwritten container
+    config: |
+      opped {}
+    op: {op: clearPreset, node: ""}
+    result: |
+      app {
+        tags { append ["o"], remove ["x"] }
+      }
+
+  - name: clearPreset refuses a container the document writes over a preset's contribution
+    config: |
+      tagged {
+        tags { append ["mine"] }
+      }
+    op: {op: clearPreset, node: ""}
+    refused: "'tags' composes elements of preset 'tagged'; clearing it would take container ops"
+
+  - name: switchRoot to the preset's own root drops the preset and keeps the body
+    config: |
+      fast {
+        port 1
+      }
+    op: {op: switchRoot, node: "", root: app}
+    dropped: []
+    added: []
+    select: ""
+    result: |
+      app {
+        port 1
+      }
+  # endregion

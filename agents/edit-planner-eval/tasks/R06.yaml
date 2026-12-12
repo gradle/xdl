@@ -1,0 +1,62 @@
+id: R06
+class: rules-presets
+title: 'a preset built on quick'
+workspace: p-presets
+source: 'presets.yaml: addPreset may name another preset as its head'
+prompt: |
+  Add a preset quicker to settings: the same as quick, but on port 6. If quick changes, quicker should follow.
+outcome: edit
+expected:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "studio"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "acme.app" }]
+      include ["app"]
+
+      presets [
+        /// # Quick
+        /// A short-lived app on port 7.
+        quick: app { port 7 }
+        big: Res { cpu 2 }
+        base: app {}
+        team: base {}
+        squad: team {}
+        quicker: quick {
+          port 6
+        }
+      ]
+    }
+wrong:
+  - why: 'copies quick instead of building on it'
+    files:
+      settings.gradle.xdl: |
+        settings {
+          rootProject {
+            name "studio"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [{ id "acme.app" }]
+          include ["app"]
+
+          presets [
+            /// # Quick
+            /// A short-lived app on port 7.
+            quick: app { port 7 }
+            quicker: app { port 6 }
+            big: Res { cpu 2 }
+            base: app {}
+            team: base {}
+            squad: team {}
+          ]
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'quick: app { port 7 }'
+      to: 'quick: app { port 7, res { cpu 2 } }'

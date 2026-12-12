@@ -1,0 +1,295 @@
+# Two compound values at one key of a map, from two incomparable contributors, that differ and do not conflict. The
+# composition merges them; see the `Deliberate:` of the map `sameFullDescriptor` in `DescriptorEquality.kt`.
+#
+# Every contributor is at the plugin layer with no `dependsOn`, so two contributors are incomparable. In the scenario
+# of the two removes, the two removers depend on the `base` that seeds the value.
+
+valid:
+  - name: "B9.1 [K:Record] disjoint leaves at one key MERGE (incomparable)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { ref "1.0" }] } }
+            ]
+          }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: "g" (plugin-a, plugin), ref: "1.0" (plugin-b, plugin)}
+
+  - name: "B9.1 [K:Record] disjoint leaves MERGE — reversed order (order-independent)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { ref "1.0" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {ref: "1.0" (plugin-a, plugin), module: "g" (plugin-b, plugin)}
+
+  - name: "B9.1 [K:Record] subset leaves MERGE — keep the extra leaf (incomparable)"
+    # `plugin-b` writes the leaf of `plugin-a`, with the same value, and one more leaf. See `mapValueEquals` in
+    # `DescriptorEquality.kt`, which compares two record values by their leaves.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  ref "1.0" }] } }
+            ]
+          }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: "g" (plugin-b, plugin), ref: "1.0" (plugin-b, plugin)}
+
+  - name: "B9.1 [K:[T]] cross-plane prepend+append at one key COMPOSE (incomparable)"
+    # See `docs/specs/composable-defaults-spec.md` §5.4, on a `prepend` and an `append` of two contributors.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { deps: [String: [String]]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { prepend ["p"] }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { append ["a"] }] } }
+            ]
+          }
+    resolution: |
+      root T
+        deps: (composed)
+          "core": ["p", "a"]
+
+  - name: "B9.1 [K:[T]] disjoint removes at one key both apply (comparable seed below two removers)"
+    # The two removers depend on `base`, so that each `remove` reaches the seed of `base`
+    # (`docs/specs/composable-defaults-spec.md` §5.1).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { deps: [String: [String]]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: base
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: ["x", "y", "z"]] } }
+            ]
+          }
+      - documentName: plugin-a
+        layer: plugin
+        dependsOn: [base]
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { remove ["x"] }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [base]
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { remove ["y"] }] } }
+            ]
+          }
+    resolution: |
+      root T
+        deps: (composed)
+          "core": ["z"]
+
+  - name: "B9.1 [K:[K2:V]] disjoint sub-key puts ACCUMULATE at one key (incomparable)"
+    # Deliberate: each inner value is a `put`, not a bare literal. A bare literal would be a `seed`, and two
+    # incomparable seeds with different payloads poison the value of `g` (`docs/specs/composable-defaults-spec.md` §2
+    # and §6.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { m: [String: [String: String]]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [g: { put [x: "1"] }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [g: { put [y: "2"] }] } }
+            ]
+          }
+    resolution: |
+      root T
+        m: (composed)
+          "g": {"x": "1" (plugin-a, plugin), "y": "2" (plugin-b, plugin)}
+
+  - name: "B9.1 [K:Record] with a [K2:V]-leaf, disjoint sub-key puts MERGE (recursion, incomparable)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String: String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { put [x: "1"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { put [y: "2"] } }] } }
+            ]
+          }
+    resolution: |
+      root T
+        boxes: (composed)
+          "b": {tags: {"x": "1" (plugin-a, plugin), "y": "2" (plugin-b, plugin)}}
+
+  # region Equal values and disjoint seeds
+  - name: "B9.1 GUARD XM1 — byte-identical [K:Record] puts still dedup to one (no over-keep)"
+    # See `docs/specs/composable-defaults-spec.md` §6.4, on two equal payloads.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: "g" (plugin-a, plugin)}
+
+  - name: "B9.1 GUARD XM4 — two incomparable disjoint-key seeds still poison the cell"
+    # Unlike two `put`s, two seeds of disjoint keys disagree; see `mapSeedPayloadsAgree` in `ContainerCellComposer.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { versions: [String: String]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions [groovy: "3.0"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions [kotlin: "1.9"] }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'versions' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root T
+        versions: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+  # endregion

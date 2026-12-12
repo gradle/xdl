@@ -1,0 +1,136 @@
+# The `plane`, `removable` and `restorable` of each element and entry (`docs/specs/visual-editor-edits.md` §7.1).
+schemas:
+  - name: app.xdls
+    text: |
+      record Svc {
+        name: String
+        tags: [String]?
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          tags: [String]?
+          dups: [String]?
+          services: [Svc]?
+          env: [String: String]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            tags { prepend ["first"], append ["p", "q", "r"] }
+            dups { append ["x", "x", "y"] }
+            services [{ name "s", tags ["t"] }]
+            env { put ["A": "1", "B": "2"] }
+          }
+        ]
+      }
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app {
+            tags { remove ["r"] }
+          }
+        ]
+      }
+
+cases:
+  - name: inherited elements carry their plane; duplicates and what is under an inherited element are not removable
+    config: |
+      app {}
+    model: |
+      app  root App  ACTIVE
+        tags: [String]?  INHERITED  (composed)
+          [0]: String  INHERITED  = "first"  (plugin default)  {prepend removable}
+          [1]: String  INHERITED  = "p"  (plugin default)  {append removable}
+          [2]: String  INHERITED  = "q"  (plugin default)  {append removable}
+          [removed]: String  REMOVED  = "r"  (plugin default)
+        dups: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "x"  (plugin default)  {append}
+          [1]: String  INHERITED  = "x"  (plugin default)  {append}
+          [2]: String  INHERITED  = "y"  (plugin default)  {append removable}
+        services: [Svc]?  INHERITED  (plugin default)
+          [0]: Svc  INHERITED  (plugin default)  {seed removable}
+            name: String  INHERITED  = "s"  (plugin default)
+            tags: [String]?  INHERITED  (plugin default)
+              [0]: String  INHERITED  = "t"  (plugin default)  {seed}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+          ["B"]: String  INHERITED  = "2"  (plugin default)  {removable}
+      roots: app, host
+
+  - name: own elements of each plane; only what this document removed is restorable
+    config: |
+      app {
+        tags {
+          prepend ["a"]
+          seed ["b"]
+          append ["c"]
+          remove ["p"]
+        }
+        env {
+          remove ["A"]
+        }
+      }
+    model: |
+      app  root App  ACTIVE
+        tags: [String]?  SET_HERE  (composed)
+          [0]: String  SET_HERE  = "a"  (config)  {prepend removable}
+          [1]: String  INHERITED  = "first"  (plugin default)  {prepend removable}
+          [2]: String  SET_HERE  = "b"  (config)  {seed removable}
+          [3]: String  INHERITED  = "q"  (plugin default)  {append removable}
+          [4]: String  SET_HERE  = "c"  (config)  {append removable}
+          [removed]: String  REMOVED  = "r"  (plugin default)
+          [removed]: String  REMOVED  = "p"  (plugin default)  {restorable}
+        dups: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "x"  (plugin default)  {append}
+          [1]: String  INHERITED  = "x"  (plugin default)  {append}
+          [2]: String  INHERITED  = "y"  (plugin default)  {append removable}
+        services: [Svc]?  INHERITED  (plugin default)
+          [0]: Svc  INHERITED  (plugin default)  {seed removable}
+            name: String  INHERITED  = "s"  (plugin default)
+            tags: [String]?  INHERITED  (plugin default)
+              [0]: String  INHERITED  = "t"  (plugin default)  {seed}
+        env: [String: String]?  SET_HERE  (composed)
+          ["B"]: String  INHERITED  = "2"  (plugin default)  {removable}
+          "A": String  REMOVED  (plugin default)  {restorable}
+      roots: app, host
+
+  - name: elements under a written list element are removable
+    config: |
+      app {
+        services [{ name "s", tags ["u"] }]
+      }
+    model: |
+      app  root App  ACTIVE
+        tags: [String]?  INHERITED  (composed)
+          [0]: String  INHERITED  = "first"  (plugin default)  {prepend removable}
+          [1]: String  INHERITED  = "p"  (plugin default)  {append removable}
+          [2]: String  INHERITED  = "q"  (plugin default)  {append removable}
+          [removed]: String  REMOVED  = "r"  (plugin default)
+        dups: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "x"  (plugin default)  {append}
+          [1]: String  INHERITED  = "x"  (plugin default)  {append}
+          [2]: String  INHERITED  = "y"  (plugin default)  {append removable}
+        services: [Svc]?  SET_HERE  (config)
+          [0]: Svc  SET_HERE  (config)  {seed removable}
+            name: String  SET_HERE  = "s"  (config)
+            tags: [String]?  SET_HERE  (config)
+              [0]: String  SET_HERE  = "u"  (config)  {seed removable}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+          ["B"]: String  INHERITED  = "2"  (plugin default)  {removable}
+      roots: app, host

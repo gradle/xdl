@@ -1,0 +1,212 @@
+# Values at a list or map position of a configuration, and the checks of an op record
+# (`docs/specs/composable-defaults-spec.md` §4), with no defaults and no rule. The projection of an op record with no
+# cell is at `evaluateListOpRecord` in `EvaluatorImpl.kt`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Build {
+          build {
+            c: [String]?
+            v: [String: String]?
+            deps: [String: [String]]?
+          }
+        }
+
+valid:
+  - name: bare list/map literals are unaffected (still plain seed projection) — configWarnings channel wired and empty
+    config: |
+      build {
+        c ["a", "b"]
+        v [x: "1"]
+        deps [:]
+      }
+    definition: |
+      build (root Build)
+        c: [String] (config)
+          "a"
+          "b"
+        v: [String: String] (config)
+          "x": "1"
+        deps: [String: [String]] (config)
+          (empty)
+    configWarnings: ""
+
+  - name: a lone list op record with no defaults cell composes as a single-point EffectiveComposition (B4)
+    # An op record of `prepend` and `append`, which is not a lone `seed` (`docs/specs/composable-defaults-spec.md` §8).
+    config: |
+      build {
+        c { prepend ["1", "2"] append ["max"] }
+      }
+    definition: |
+      build (root Build)
+        c: [String] (composed)
+          [0]: "1" (config)
+          [1]: "2" (config)
+          [2]: "max" (config)
+    configWarnings: ""
+
+  - name: a lone map op record with no defaults cell composes as a single-point EffectiveComposition (B4)
+    # An op record of `put`, which is not a lone `seed` either.
+    config: |
+      build {
+        v { put [x: "1"] }
+      }
+    definition: |
+      build (root Build)
+        v: [String: String] (composed)
+          "x": "1" (config)
+    configWarnings: ""
+
+invalid:
+  - name: two seed-setting ops on a list descriptor — seed then reset
+    config: |
+      build {
+        c { seed ["a"] reset ["b"] }
+      }
+    evalErrors: |
+      config:2:18:'seed' / 'reset' / 'restrict' all set the value — choose one; 'seed' already does
+
+  - name: two seed-setting ops on a map descriptor — reset then restrict
+    config: |
+      build {
+        v { reset [:] restrict [:] }
+      }
+    evalErrors: |
+      config:2:17:'seed' / 'reset' / 'restrict' all set the value — choose one; 'reset' already does
+
+  - name: same-descriptor seed+put mentioning one key is a C-error (owner ruling 2026-07-21, §12.9)
+    config: |
+      build {
+        v { seed [k: "1"] put [k: "2"] }
+      }
+    evalErrors: |
+      config:2:26:key "k" is set by both 'seed' and 'put' in one block — a key may appear in only one of them
+
+  - name: same-descriptor reset+put mentioning one key is a C-error too (any seed-setting op, not just 'seed')
+    config: |
+      build {
+        v { reset [k: "1"] put [k: "2"] }
+      }
+    evalErrors: |
+      config:2:27:key "k" is set by both 'reset' and 'put' in one block — a key may appear in only one of them
+
+  - name: unknown op on a list — cross-container hint (put -> append/prepend)
+    config: |
+      build {
+        c { put ["a"] }
+      }
+    evalErrors: |
+      config:2:7:unknown op 'put' for '[String]'; expected one of {seed, prepend, append, remove, reset, restrict}; did you mean one of 'append', 'prepend'?
+
+  - name: unknown op on a map — cross-container hint (append -> put)
+    config: |
+      build {
+        v { append ["a"] }
+      }
+    evalErrors: |
+      config:2:7:unknown op 'append' for '[String: String]'; expected one of {seed, put, sort, remove, reset, restrict}; did you mean 'put'?
+
+  - name: unknown op on a list — ordinary fuzzy typo (perpend -> prepend)
+    config: |
+      build {
+        c { perpend ["a"] }
+      }
+    evalErrors: |
+      config:2:7:unknown op 'perpend' for '[String]'; expected one of {seed, prepend, append, remove, reset, restrict}; did you mean 'prepend'?
+
+  - name: bad payload shape — list op given a map literal
+    config: |
+      build {
+        c { prepend [x: "1"] }
+      }
+    evalErrors: |
+      config:2:15:op 'prepend' expects a [String] list literal, got map
+
+  - name: bad payload shape — map put given a list literal
+    config: |
+      build {
+        v { put ["a", "b"] }
+      }
+    evalErrors: |
+      config:2:11:op 'put' expects a [String: String] map literal, got list
+
+  - name: bad payload shape — map remove given a map literal (remove wants a list of keys)
+    config: |
+      build {
+        v { remove [x: "1"] }
+      }
+    evalErrors: |
+      config:2:14:op 'remove' expects a list of String keys, got map
+
+  - name: empty op record on a list
+    config: |
+      build {
+        c { }
+      }
+    evalErrors: |
+      config:2:5:empty '{ }' is not a valid op record for '[String]'; specify at least one of {seed, prepend, append, remove, reset, restrict}
+
+  - name: empty op record on a map
+    config: |
+      build {
+        v { }
+      }
+    evalErrors: |
+      config:2:5:empty '{ }' is not a valid op record for '[String: String]'; specify at least one of {seed, put, sort, remove, reset, restrict}
+
+  - name: a nested container value inside a put recurses — inner unknown op surfaces at the inner position
+    # See `evaluateMapLiteralEntries` in `EvaluatorImpl.kt`.
+    config: |
+      build {
+        deps { put [groovy: { bogus ["x"] }] }
+      }
+    evalErrors: |
+      config:2:25:unknown op 'bogus' for '[String]'; expected one of {seed, prepend, append, remove, reset, restrict}
+
+  - name: a typed record at a list position is an ordinary type mismatch (unaffected — only AnonymousBlock dispatches)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Foo {
+            n: Int
+          }
+          root Build {
+            build {
+              c: [String]
+            }
+          }
+    config: |
+      build {
+        c Foo { n 1 }
+      }
+    evalErrors: |
+      config:2:5:type mismatch: expected [String], got record
+
+  - name: a typed record at a map position is an ordinary type mismatch (unaffected)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Foo {
+            n: Int
+          }
+          root Build {
+            build {
+              v: [String: String]
+            }
+          }
+    config: |
+      build {
+        v Foo { n 1 }
+      }
+    evalErrors: |
+      config:2:5:type mismatch: expected [String: String], got record
+
+  - name: a primitive at a list position is an ordinary type mismatch (unaffected)
+    config: |
+      build {
+        c 5
+      }
+    evalErrors: |
+      config:2:5:type mismatch: expected [String], got Int

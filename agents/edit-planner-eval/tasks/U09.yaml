@@ -1,0 +1,64 @@
+id: U09
+class: user-request
+title: 'quick reload for the order service'
+workspace: orders
+prompt: |
+  Turn on hot reload for the order service, with the quick reload setup we already have.
+outcome: edit
+expected:
+  service/build.gradle.xdl: |
+    // The order service: takes orders over HTTP and stores them.
+    httpService {
+      mainClassName "com.acme.orders.OrderService"
+      loggingDestinations [:info: LogToStdout {}]
+      environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+      dependencies {
+        implementation [
+          "com.acme:orders-api:1.4.0",
+          :libs.postgres,
+          { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+        ]
+      }
+      quickReload {}
+    }
+wrong:
+  - why: 'writes the preset''s 50 ms delay by hand, which stops following the quickReload preset'
+    files:
+      service/build.gradle.xdl: |
+        // The order service: takes orders over HTTP and stores them.
+        httpService {
+          mainClassName "com.acme.orders.OrderService"
+          loggingDestinations [:info: LogToStdout {}]
+          environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+          dependencies {
+            implementation [
+              "com.acme:orders-api:1.4.0",
+              :libs.postgres,
+              { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+            ]
+          }
+          hotReload {
+            reloadDelayMs 50
+          }
+        }
+  - why: 'turns on hot reload without the quick reload settings (0 ms delay)'
+    files:
+      service/build.gradle.xdl: |
+        // The order service: takes orders over HTTP and stores them.
+        httpService {
+          mainClassName "com.acme.orders.OrderService"
+          loggingDestinations [:info: LogToStdout {}]
+          environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+          dependencies {
+            implementation [
+              "com.acme:orders-api:1.4.0",
+              :libs.postgres,
+              { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+            ]
+          }
+          hotReload {}
+        }
+perturb:
+  build-logic/src/main/xdl/sample.jvm.xdl:
+    - from: 'reloadDelayMs 50'
+      to: 'reloadDelayMs 100'

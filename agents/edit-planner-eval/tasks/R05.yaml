@@ -1,0 +1,56 @@
+id: R05
+class: rules-presets
+title: 'one more default environment variable'
+workspace: p-rules
+source: 'rules.yaml: an entry is added to a map op in a rule'
+prompt: |
+  Apps should also get b=2 in their environment by default, next to the a=1 they already get from settings.
+outcome: edit
+expected:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "fleet"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "acme.app" }]
+      include ["app"]
+
+      defaults [
+        /// Every app listens on 9 unless it says otherwise.
+        app { port 9 }
+        app { tags { append ["p"] } }
+        app { env { put [a: "1", b: "2"] } }
+        app {
+          name "n"
+          fast { level 2 }
+        }
+      ]
+    }
+wrong:
+  - why: 'replaces the environment instead of adding to it, so a project''s own variables are dropped'
+    files:
+      settings.gradle.xdl: |
+        settings {
+          rootProject {
+            name "fleet"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [{ id "acme.app" }]
+          include ["app"]
+
+          defaults [
+            /// Every app listens on 9 unless it says otherwise.
+            app { port 9 }
+            app { tags { append ["p"] } }
+            app { env { reset [a: "1", b: "2"] } }
+            app {
+              name "n"
+              fast { level 2 }
+            }
+          ]
+        }

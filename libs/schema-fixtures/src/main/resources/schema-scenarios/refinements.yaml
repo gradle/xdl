@@ -1,0 +1,270 @@
+# See `README.md`, "Refinement Types". For the bases the parser accepts, see `RefinedType` in `:xdl-schema`.
+
+# region Comparison predicates
+- name: positive Int via comparison
+  schema: |
+    type Positive = Int where it > 0
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Positive" @1:1
+        Refinement @1:17
+          Primitive Int @1:17
+          Comparison it > @1:27
+            IntLiteral 0 @1:32
+
+- name: not-zero Int via inequality
+  schema: |
+    type NonZero = Int where it != 0
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "NonZero" @1:1
+        Refinement @1:16
+          Primitive Int @1:16
+          Comparison it != @1:26
+            IntLiteral 0 @1:32
+
+- name: equality on Symbol
+  schema: |
+    type AlwaysOn = Symbol where it == :on
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "AlwaysOn" @1:1
+        Refinement @1:17
+          Primitive Symbol @1:17
+          Comparison it == @1:30
+            SymbolLiteral :on @1:36
+
+- name: comparison with Float literal
+  schema: |
+    type Probability = Float where it >= 0.0
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Probability" @1:1
+        Refinement @1:20
+          Primitive Float @1:20
+          Comparison it >= @1:32
+            FloatLiteral 0.0 @1:38
+# endregion
+
+# region Range membership
+- name: int range membership
+  schema: |
+    type Port = Int where it in 1..65535
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Port" @1:1
+        Refinement @1:13
+          Primitive Int @1:13
+          RangeMembership it @1:23
+            lo:
+              IntLiteral 1 @1:29
+            hi:
+              IntLiteral 65535 @1:32
+
+- name: range bounds preserved as literals
+  schema: |
+    type X = Int where it in 5..1
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Refinement @1:10
+          Primitive Int @1:10
+          RangeMembership it @1:20
+            lo:
+              IntLiteral 5 @1:26
+            hi:
+              IntLiteral 1 @1:29
+# endregion
+
+# region Set membership
+- name: set membership over symbols
+  schema: |
+    type Mode = Symbol where it in [:on, :off, :auto]
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Mode" @1:1
+        Refinement @1:13
+          Primitive Symbol @1:13
+          SetMembership @1:26
+            SymbolLiteral :on @1:33
+            SymbolLiteral :off @1:38
+            SymbolLiteral :auto @1:44
+
+- name: set membership over strings
+  schema: |
+    type Tier = String where it in ["bronze", "silver", "gold"]
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Tier" @1:1
+        Refinement @1:13
+          Primitive String @1:13
+          SetMembership @1:26
+            StringLiteral "bronze" @1:33
+            StringLiteral "silver" @1:43
+            StringLiteral "gold" @1:53
+
+- name: single-element set
+  schema: |
+    type One = Int where it in [1]
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "One" @1:1
+        Refinement @1:12
+          Primitive Int @1:12
+          SetMembership @1:22
+            IntLiteral 1 @1:29
+
+- name: trailing comma in set membership
+  schema: |
+    type Mode = Symbol where it in [:on, :off,]
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Mode" @1:1
+        Refinement @1:13
+          Primitive Symbol @1:13
+          SetMembership @1:26
+            SymbolLiteral :on @1:33
+            SymbolLiteral :off @1:38
+# endregion
+
+# region Regex matches
+- name: regex via raw string
+  schema: |
+    type PackageName = String where it matches r"[a-z][a-z0-9-]*"
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "PackageName" @1:1
+        Refinement @1:20
+          Primitive String @1:20
+          Matches "[a-z][a-z0-9-]*" @1:33
+
+- name: regex via regular string with escapes
+  schema: |
+    type Digits = String where it matches "\\d+"
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Digits" @1:1
+        Refinement @1:15
+          Primitive String @1:15
+          Matches "\\d+" @1:28
+
+- name: regex with anchors
+  schema: |
+    type Anchored = String where it matches r"^[a-z]+$"
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Anchored" @1:1
+        Refinement @1:17
+          Primitive String @1:17
+          Matches "^[a-z]+$" @1:30
+# endregion
+
+# region Length predicates
+- name: length comparison
+  schema: |
+    type ShortName = String where length <= 32
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "ShortName" @1:1
+        Refinement @1:18
+          Primitive String @1:18
+          Comparison length <= @1:31
+            IntLiteral 32 @1:41
+
+- name: length range membership
+  schema: |
+    type Token = String where length in 1..64
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Token" @1:1
+        Refinement @1:14
+          Primitive String @1:14
+          RangeMembership length @1:27
+            lo:
+              IntLiteral 1 @1:37
+            hi:
+              IntLiteral 64 @1:40
+
+- name: length equality
+  schema: |
+    type Eight = String where length == 8
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Eight" @1:1
+        Refinement @1:14
+          Primitive String @1:14
+          Comparison length == @1:27
+            IntLiteral 8 @1:37
+# endregion
+
+# region Use sites
+- name: refinement type referenced in a property
+  schema: |
+    type Port = Int where it in 1..65535
+
+    root Server {
+      server {
+        port: Port = 8080
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Port" @1:1
+        Refinement @1:13
+          Primitive Int @1:13
+          RangeMembership it @1:23
+            lo:
+              IntLiteral 1 @1:29
+            hi:
+              IntLiteral 65535 @1:32
+      Root "Server" @3:1
+        Body "server" @4:3
+          Property "port" @5:5
+            Ref "Port" @5:11
+            default:
+              IntLiteral 8080 @5:18
+# endregion
+
+# region Errors
+- name: refinement after a union is rejected
+  schema: |
+    type Bad = String | Int where it == 0
+  errors: |
+    schema:1:25:refinement clauses (`where ...`) cannot follow a union type
+
+- name: empty set membership
+  schema: |
+    type Empty = Symbol where it in []
+  errors: |
+    schema:1:33:empty set is not allowed in 'it in [...]' — no values can satisfy the predicate
+
+- name: missing subject after where
+  schema: |
+    type Bad = Int where > 0
+  errors: |
+    schema:1:22:expected 'it' or 'length' after 'where'
+
+- name: missing comparison literal
+  schema: |
+    type Bad = Int where it >
+  errors: |
+    schema:1:26:expected a literal after comparison operator
+
+- name: dotted accessor on `it` is no longer valid (use bare `length` instead)
+  schema: |
+    type Bad = String where it.length <= 5
+  errors: |
+    schema:1:27:expected 'matches', 'in', or a comparison operator after subject
+
+- name: unknown predicate keyword as subject
+  schema: |
+    type Bad = String where size > 5
+  errors: |
+    schema:1:25:expected 'it' or 'length' after 'where'
+
+- name: matches with length subject is rejected
+  schema: |
+    type Bad = String where length matches r"foo"
+  errors: |
+    schema:1:32:'matches' requires 'it' as subject (got 'length')
+# endregion

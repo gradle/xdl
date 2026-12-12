@@ -1,0 +1,481 @@
+cases:
+  - name: simple root with primitive property and default
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              name: String = "hi"
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # root
+      - { line: 0, character: 5,  length: 1, type: class,    modifiers: [declaration] }        # T
+      - { line: 1, character: 2,  length: 1, type: property, modifiers: [declaration] }        # t (blockName)
+      - { line: 2, character: 4,  length: 4, type: property, modifiers: [declaration] }        # name
+      - { line: 2, character: 10, length: 6, type: type }                                       # String (PrimitiveType)
+      - { line: 2, character: 17, length: 1, type: operator }                                   # =
+      - { line: 2, character: 19, length: 4, type: string }                                     # "hi"
+
+  - name: doc comment carries documentation modifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A cake.
+          record Cake {
+            size: Int
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0, length: 11, type: comment,  modifiers: [documentation] }      # /// A cake.
+      - { line: 1, character: 0, length: 6,  type: keyword }                                    # record
+      - { line: 1, character: 7, length: 4,  type: class,    modifiers: [declaration] }        # Cake
+      - { line: 2, character: 2, length: 4,  type: property, modifiers: [declaration] }        # size
+      - { line: 2, character: 8, length: 3,  type: type }                                       # Int
+
+  - name: line comment is comment without documentation modifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          // regular
+          trait HotReloadable
+    expectedSemanticTokens:
+      - { line: 0, character: 0, length: 10, type: comment }                                    # // regular
+      - { line: 1, character: 0, length: 5,  type: keyword }                                    # trait
+      - { line: 1, character: 6, length: 13, type: class, modifiers: [declaration] }            # HotReloadable
+
+  - name: TypeRef in property type renders as type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Cake { size: Int }
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 6, type: keyword }                                    # record
+      - { line: 0, character: 7,  length: 4, type: class,    modifiers: [declaration] }        # Cake
+      - { line: 0, character: 14, length: 4, type: property, modifiers: [declaration] }        # size
+      - { line: 0, character: 20, length: 3, type: type }                                       # Int
+      - { line: 1, character: 0,  length: 4, type: keyword }                                    # root
+      - { line: 1, character: 5,  length: 6, type: class,    modifiers: [declaration] }        # Bakery
+      - { line: 2, character: 2,  length: 6, type: property, modifiers: [declaration] }        # bakery
+      - { line: 3, character: 4,  length: 4, type: property, modifiers: [declaration] }        # cake
+      - { line: 3, character: 10, length: 4, type: type }                                       # Cake (TypeRef)
+
+  - name: with-clause and for-clause TypeRefs render as type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait T1
+          root Root with T1 {
+            tmpl {}
+          }
+          extension E for T1 {
+            e {}
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 5, type: keyword }                                    # trait
+      - { line: 0, character: 6,  length: 2, type: class,    modifiers: [declaration] }        # T1 (decl)
+      - { line: 1, character: 0,  length: 4, type: keyword }                                    # root
+      - { line: 1, character: 5,  length: 4, type: class,    modifiers: [declaration] }        # Root
+      - { line: 1, character: 10, length: 4, type: keyword }                                    # with
+      - { line: 1, character: 15, length: 2, type: type }                                       # T1 (TypeRef in with)
+      - { line: 2, character: 2,  length: 4, type: property, modifiers: [declaration] }        # tmpl
+      - { line: 4, character: 0,  length: 9, type: keyword }                                    # extension
+      - { line: 4, character: 10, length: 1, type: class,    modifiers: [declaration] }        # E
+      - { line: 4, character: 12, length: 3, type: keyword }                                    # for
+      - { line: 4, character: 16, length: 2, type: type }                                       # T1 (TypeRef in for)
+      - { line: 5, character: 2,  length: 1, type: property, modifiers: [declaration] }        # e
+
+  - name: package and import qnames render as namespace
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          package org.x
+
+          import org.y
+
+          root T { t {} }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 7, type: keyword }                                    # package
+      - { line: 0, character: 8,  length: 3, type: namespace }                                  # org
+      - { line: 0, character: 12, length: 1, type: namespace }                                  # x
+      - { line: 2, character: 0,  length: 6, type: keyword }                                    # import
+      - { line: 2, character: 7,  length: 3, type: namespace }                                  # org
+      - { line: 2, character: 11, length: 1, type: namespace }                                  # y
+      - { line: 4, character: 0,  length: 4, type: keyword }                                    # root
+      - { line: 4, character: 5,  length: 1, type: class,    modifiers: [declaration] }        # T
+      - { line: 4, character: 9, length: 1, type: property, modifiers: [declaration] }        # t
+
+  - name: refinement type with comparison predicate highlights where + it
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Positive = Int where it > 0
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # type
+      - { line: 0, character: 5,  length: 8, type: class,    modifiers: [declaration] }        # Positive
+      - { line: 0, character: 14, length: 1, type: operator }                                   # =
+      - { line: 0, character: 16, length: 3, type: type }                                       # Int
+      - { line: 0, character: 20, length: 5, type: keyword }                                    # where
+      - { line: 0, character: 26, length: 2, type: variable, modifiers: [defaultLibrary] }     # it
+      - { line: 0, character: 29, length: 1, type: operator }                                   # >
+      - { line: 0, character: 31, length: 1, type: number }                                     # 0
+
+  - name: refinement type with range membership highlights where + it + in
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # type
+      - { line: 0, character: 5,  length: 4, type: class,    modifiers: [declaration] }        # Port
+      - { line: 0, character: 10, length: 1, type: operator }                                   # =
+      - { line: 0, character: 12, length: 3, type: type }                                       # Int
+      - { line: 0, character: 16, length: 5, type: keyword }                                    # where
+      - { line: 0, character: 22, length: 2, type: variable, modifiers: [defaultLibrary] }     # it
+      - { line: 0, character: 25, length: 2, type: operator }                                   # in
+      - { line: 0, character: 28, length: 1, type: number }                                     # 1
+      - { line: 0, character: 29, length: 2, type: operator }                                   # ..
+      - { line: 0, character: 31, length: 5, type: number }                                     # 65535
+
+  - name: refinement type with set membership highlights where + it + in
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # type
+      - { line: 0, character: 5,  length: 4, type: class,    modifiers: [declaration] }        # Mode
+      - { line: 0, character: 10, length: 1, type: operator }                                   # =
+      - { line: 0, character: 12, length: 6, type: type }                                       # Symbol
+      - { line: 0, character: 19, length: 5, type: keyword }                                    # where
+      - { line: 0, character: 25, length: 2, type: variable, modifiers: [defaultLibrary] }     # it
+      - { line: 0, character: 28, length: 2, type: operator }                                   # in
+      - { line: 0, character: 32, length: 3, type: enumMember }                                 # :on
+      - { line: 0, character: 37, length: 4, type: enumMember }                                 # :off
+
+  - name: refinement type with matches predicate highlights where + it + matches
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type PackageName = String where it matches "[a-z]+"
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # type
+      - { line: 0, character: 5,  length: 11, type: class,   modifiers: [declaration] }        # PackageName
+      - { line: 0, character: 17, length: 1, type: operator }                                   # =
+      - { line: 0, character: 19, length: 6, type: type }                                       # String
+      - { line: 0, character: 26, length: 5, type: keyword }                                    # where
+      - { line: 0, character: 32, length: 2, type: variable, modifiers: [defaultLibrary] }     # it
+      - { line: 0, character: 35, length: 7, type: operator }                                   # matches
+      - { line: 0, character: 43, length: 8, type: string }                                     # "[a-z]+"
+
+  - name: refinement type with length subject highlights where + length + in
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type ShortName = String where length in 1..32
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # type
+      - { line: 0, character: 5,  length: 9, type: class,    modifiers: [declaration] }        # ShortName
+      - { line: 0, character: 15, length: 1, type: operator }                                   # =
+      - { line: 0, character: 17, length: 6, type: type }                                       # String
+      - { line: 0, character: 24, length: 5, type: keyword }                                    # where
+      - { line: 0, character: 30, length: 6, type: variable, modifiers: [defaultLibrary] }     # length
+      - { line: 0, character: 37, length: 2, type: operator }                                   # in
+      - { line: 0, character: 40, length: 1, type: number }                                     # 1
+      - { line: 0, character: 41, length: 2, type: operator }                                   # ..
+      - { line: 0, character: 43, length: 2, type: number }                                     # 32
+
+  - name: type alias with union of TypeRef and primitive
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Foo { x: Int }
+          type Either = Foo | String
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 6, type: keyword }                                    # record
+      - { line: 0, character: 7,  length: 3, type: class,    modifiers: [declaration] }        # Foo
+      - { line: 0, character: 13, length: 1, type: property, modifiers: [declaration] }        # x
+      - { line: 0, character: 16, length: 3, type: type }                                       # Int
+      - { line: 1, character: 0,  length: 4, type: keyword }                                    # type
+      - { line: 1, character: 5,  length: 6, type: class,    modifiers: [declaration] }        # Either
+      - { line: 1, character: 12, length: 1, type: operator }                                   # =
+      - { line: 1, character: 14, length: 3, type: type }                                       # Foo (TypeRef)
+      - { line: 1, character: 18, length: 1, type: operator }                                   # |
+      - { line: 1, character: 20, length: 6, type: type }                                       # String (PrimitiveType)
+
+  - name: contextual keywords in name positions render as names
+    # The refinement pass gives each name its token type, whatever the base pass gave it.
+    # The scenario "keyword-named property in an unparseable document is unpainted not keyword" checks the
+    # reclassification of `lexTokens` in `:xdl-schema`.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root type {
+            type {
+              type: String
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                  # root
+      - { line: 0, character: 5,  length: 4, type: class,    modifiers: [declaration] }       # type (name)
+      - { line: 1, character: 2,  length: 4, type: property, modifiers: [declaration] }       # type (blockName)
+      - { line: 2, character: 4,  length: 4, type: property, modifiers: [declaration] }       # type (property)
+      - { line: 2, character: 10, length: 6, type: type }                                     # String
+
+  - name: contextual keywords in reference positions render as type or namespace
+    # Structural keywords at reference positions (`README.md`, "Names And Keywords"), which the refinement pass
+    # gives a token type as in the scenario above.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          package for.type
+
+          import with.record
+
+          root T with for & with {
+            t {
+              x: with.record.Thing
+              y: [type]
+            }
+          }
+
+          extension E for with {
+            e {
+              z: for.type
+            }
+          }
+
+          type Kind = record | String | type
+    expectedSemanticTokens:
+      - { line: 0,  character: 0,  length: 7, type: keyword }                                   # package
+      - { line: 0,  character: 8,  length: 3, type: namespace }                                 # for
+      - { line: 0,  character: 12, length: 4, type: namespace }                                 # type
+      - { line: 2,  character: 0,  length: 6, type: keyword }                                   # import
+      - { line: 2,  character: 7,  length: 4, type: namespace }                                 # with
+      - { line: 2,  character: 12, length: 6, type: namespace }                                 # record
+      - { line: 4,  character: 0,  length: 4, type: keyword }                                   # root
+      - { line: 4,  character: 5,  length: 1, type: class,    modifiers: [declaration] }       # T
+      - { line: 4,  character: 7, length: 4, type: keyword }                                   # with (clause)
+      - { line: 4,  character: 12, length: 3, type: type }                                      # for (trait ref)
+      - { line: 4,  character: 16, length: 1, type: operator }                                  # &
+      - { line: 4,  character: 18, length: 4, type: type }                                      # with (trait ref)
+      - { line: 5,  character: 2,  length: 1, type: property, modifiers: [declaration] }       # t
+      - { line: 6,  character: 4,  length: 1, type: property, modifiers: [declaration] }       # x
+      - { line: 6,  character: 7,  length: 4, type: namespace }                                 # with
+      - { line: 6,  character: 12, length: 6, type: namespace }                                 # record
+      - { line: 6,  character: 19, length: 5, type: type }                                      # Thing
+      - { line: 7,  character: 4,  length: 1, type: property, modifiers: [declaration] }       # y
+      - { line: 7,  character: 8,  length: 4, type: type }                                      # type (element type)
+      - { line: 11, character: 0,  length: 9, type: keyword }                                   # extension
+      - { line: 11, character: 10, length: 1, type: class,    modifiers: [declaration] }       # E
+      - { line: 11, character: 12, length: 3, type: keyword }                                   # for (clause)
+      - { line: 11, character: 16, length: 4, type: type }                                      # with (target)
+      - { line: 12, character: 2,  length: 1, type: property, modifiers: [declaration] }       # e
+      - { line: 13, character: 4,  length: 1, type: property, modifiers: [declaration] }       # z
+      - { line: 13, character: 7,  length: 3, type: namespace }                                 # for
+      - { line: 13, character: 11, length: 4, type: type }                                      # type
+      - { line: 17, character: 0,  length: 4, type: keyword }                                   # type (decl)
+      - { line: 17, character: 5,  length: 4, type: class,    modifiers: [declaration] }       # Kind
+      - { line: 17, character: 10, length: 1, type: operator }                                  # =
+      - { line: 17, character: 12, length: 6, type: type }                                      # record (branch)
+      - { line: 17, character: 19, length: 1, type: operator }                                  # |
+      - { line: 17, character: 21, length: 6, type: type }                                      # String
+      - { line: 17, character: 28, length: 1, type: operator }                                  # |
+      - { line: 17, character: 30, length: 4, type: type }                                      # type (branch)
+
+  - name: keyword-named property in an unparseable document is unpainted not keyword
+    # Only the base pass gives tokens, since the document does not parse. It gives an identifier no token, and
+    # `lexTokens` gives the keyword-named property as an identifier.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              type: String
+              y:
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 4, type: keyword }                                    # root
+      - { line: 2, character: 10, length: 6, type: type }                                       # String
+
+  - name: a resolved doc reference splits the comment token and highlights as a class
+    # See `docs/specs/xdls-doc-references.md` §5, for this scenario and the next four.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [Bakery].
+          record Cake {
+            size: Int
+          }
+
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 14, type: comment,  modifiers: [documentation] }     # /// Baked by [
+      - { line: 0, character: 14, length: 6,  type: class,    modifiers: [documentation] }     # Bakery
+      - { line: 0, character: 20, length: 2,  type: comment,  modifiers: [documentation] }     # ].
+      - { line: 1, character: 0,  length: 6,  type: keyword }                                   # record
+      - { line: 1, character: 7,  length: 4,  type: class,    modifiers: [declaration] }       # Cake
+      - { line: 2, character: 2,  length: 4,  type: property, modifiers: [declaration] }       # size
+      - { line: 2, character: 8,  length: 3,  type: type }                                      # Int
+      - { line: 5, character: 0,  length: 4,  type: keyword }                                   # root
+      - { line: 5, character: 5,  length: 6,  type: class,    modifiers: [declaration] }       # Bakery
+      - { line: 6, character: 2,  length: 6,  type: property, modifiers: [declaration] }       # bakery
+      - { line: 7, character: 4,  length: 4,  type: property, modifiers: [declaration] }       # cake
+      - { line: 7, character: 10, length: 4,  type: type }                                      # Cake
+
+  - name: a doc reference to a property highlights as a property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Big when [size] is.
+          record Cake {
+            size: Int
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 14, type: comment,  modifiers: [documentation] }     # /// Big when [
+      - { line: 0, character: 14, length: 4,  type: property, modifiers: [documentation] }     # size
+      - { line: 0, character: 18, length: 5,  type: comment,  modifiers: [documentation] }     # ] is.
+      - { line: 1, character: 0,  length: 6,  type: keyword }                                   # record
+      - { line: 1, character: 7,  length: 4,  type: class,    modifiers: [declaration] }       # Cake
+      - { line: 2, character: 2,  length: 4,  type: property, modifiers: [declaration] }       # size
+      - { line: 2, character: 8,  length: 3,  type: type }                                      # Int
+
+  - name: an unresolved doc reference stays comment text
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [Nope].
+          record Cake {
+            size: Int
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0, length: 20, type: comment,  modifiers: [documentation] }      # /// Baked by [Nope].
+      - { line: 1, character: 0, length: 6,  type: keyword }                                    # record
+      - { line: 1, character: 7, length: 4,  type: class,    modifiers: [declaration] }        # Cake
+      - { line: 2, character: 2, length: 4,  type: property, modifiers: [declaration] }        # size
+      - { line: 2, character: 8, length: 3,  type: type }                                       # Int
+
+  - name: a structural branch reference highlights its owner and not its shape
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Many are [Size.[]].
+          record Cake {
+            size: Size
+          }
+
+          type Size = [Int] | Label
+
+          record Label { text: String }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 14, type: comment,  modifiers: [documentation] }     # /// Many are [
+      - { line: 0, character: 14, length: 4,  type: type,     modifiers: [documentation] }     # Size
+      - { line: 0, character: 18, length: 5,  type: comment,  modifiers: [documentation] }     # .[]].
+      - { line: 1, character: 0,  length: 6,  type: keyword }                                   # record
+      - { line: 1, character: 7,  length: 4,  type: class,    modifiers: [declaration] }       # Cake
+      - { line: 2, character: 2,  length: 4,  type: property, modifiers: [declaration] }       # size
+      - { line: 2, character: 8,  length: 4,  type: type }                                      # Size
+      - { line: 5, character: 0,  length: 4,  type: keyword }                                   # type
+      - { line: 5, character: 5,  length: 4,  type: class,    modifiers: [declaration] }       # Size
+      - { line: 5, character: 10, length: 1,  type: operator }                                  # =
+      - { line: 5, character: 13, length: 3,  type: type }                                      # Int
+      - { line: 5, character: 18, length: 1,  type: operator }                                  # |
+      - { line: 5, character: 20, length: 5,  type: type }                                      # Label
+      - { line: 7, character: 0,  length: 6,  type: keyword }                                   # record
+      - { line: 7, character: 7,  length: 5,  type: class,    modifiers: [declaration] }       # Label
+      - { line: 7, character: 15, length: 4,  type: property, modifiers: [declaration] }       # text
+      - { line: 7, character: 21, length: 6,  type: type }                                      # String
+
+  - name: a kind-prefixed doc reference highlights only its path
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Toggle with [root:bakery].
+          record Cake {
+            size: Int
+          }
+
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 22, type: comment,  modifiers: [documentation] }     # /// Toggle with [root:
+      - { line: 0, character: 22, length: 6,  type: class,    modifiers: [documentation] }     # bakery
+      - { line: 0, character: 28, length: 2,  type: comment,  modifiers: [documentation] }     # ].
+      - { line: 1, character: 0,  length: 6,  type: keyword }                                   # record
+      - { line: 1, character: 7,  length: 4,  type: class,    modifiers: [declaration] }       # Cake
+      - { line: 2, character: 2,  length: 4,  type: property, modifiers: [declaration] }       # size
+      - { line: 2, character: 8,  length: 3,  type: type }                                      # Int
+      - { line: 5, character: 0,  length: 4,  type: keyword }                                   # root
+      - { line: 5, character: 5,  length: 6,  type: class,    modifiers: [declaration] }       # Bakery
+      - { line: 6, character: 2,  length: 6,  type: property, modifiers: [declaration] }       # bakery
+      - { line: 7, character: 4,  length: 4,  type: property, modifiers: [declaration] }       # cake
+      - { line: 7, character: 10, length: 4,  type: type }                                      # Cake
+
+  # region The closed modifier
+  # See `README.md`, "Names And Keywords", and `lexTokens` in `:xdl-schema`.
+
+  - name: the closed modifier renders as a keyword
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root T {
+            t {
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 6, type: keyword }                                    # closed
+      - { line: 0, character: 7,  length: 4, type: keyword }                                    # root
+      - { line: 0, character: 12, length: 1, type: class,    modifiers: [declaration] }        # T
+      - { line: 1, character: 2,  length: 1, type: property, modifiers: [declaration] }        # t (blockName)
+
+  - name: a declaration NAMED closed renders as a class declaration
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root closed {
+            c {
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0, length: 4, type: keyword }                                     # root
+      - { line: 0, character: 5, length: 6, type: class,    modifiers: [declaration] }         # closed (name)
+      - { line: 1, character: 2, length: 1, type: property, modifiers: [declaration] }         # c (blockName)
+
+  - name: the closed modifier on a record, a trait and an extension all render as keywords
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed trait T1
+          closed record R {
+            x: Int
+          }
+          closed extension E for T1 {
+            e {
+            }
+          }
+    expectedSemanticTokens:
+      - { line: 0, character: 0,  length: 6, type: keyword }                                    # closed
+      - { line: 0, character: 7,  length: 5, type: keyword }                                    # trait
+      - { line: 0, character: 13, length: 2, type: class,    modifiers: [declaration] }        # T1
+      - { line: 1, character: 0,  length: 6, type: keyword }                                    # closed
+      - { line: 1, character: 7,  length: 6, type: keyword }                                    # record
+      - { line: 1, character: 14, length: 1, type: class,    modifiers: [declaration] }        # R
+      - { line: 2, character: 2,  length: 1, type: property, modifiers: [declaration] }        # x
+      - { line: 2, character: 5,  length: 3, type: type }                                       # Int
+      - { line: 4, character: 0,  length: 6, type: keyword }                                    # closed
+      - { line: 4, character: 7,  length: 9, type: keyword }                                    # extension
+      - { line: 4, character: 17, length: 1, type: class,    modifiers: [declaration] }        # E
+      - { line: 4, character: 19, length: 3, type: keyword }                                    # for
+      - { line: 4, character: 23, length: 2, type: type }                                       # T1
+      - { line: 5, character: 2,  length: 1, type: property, modifiers: [declaration] }        # e
+  # endregion

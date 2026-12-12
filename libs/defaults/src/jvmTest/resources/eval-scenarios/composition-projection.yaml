@@ -1,0 +1,899 @@
+# The projection of a composed list or map into the instance of a configuration, and its dump
+# (`docs/specs/composable-defaults-spec.md` §8). The descriptor of the configuration is one more contribution point,
+# the highest (§2).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Tags { tags: [String]? }
+        root Lib with Tags {
+          lib {
+            name: String
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  # region The configuration's descriptor
+  - name: "a bare config value seeds over defaults — a sticky rule contribution still composes alongside it"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["from-plugin"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "x"
+        tags ["from-config"]
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "x" (config)
+        tags: [String] (composed)
+          [0]: "from-config" (config)
+          [1]: "from-plugin" (plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "a config reset dissolves a poisoned cell below it — the poison is never even inspected"
+    # See `projectListProperty` in `EvaluatorImpl.kt`, on a poisoned cell (`docs/specs/composable-defaults-spec.md` §2)
+    # under a `reset` of the configuration.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["y"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "x2"
+        tags { reset ["ok"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    definition: |
+      lib (root Lib)
+        name: String = "x2" (config)
+        tags: [String] (composed)
+          [0]: "ok" (config)
+
+  - name: "the empty-seed W: a bare config [] wins the seed but a sticky rule contribution survives it (non-empty environment)"
+    # See `docs/specs/composable-defaults-spec.md` §4, on the warning of an empty seed.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["sticky"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "x5"
+        tags []
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "x5" (config)
+        tags: [String] (composed)
+          [0]: "sticky" (plugin-a, plugin)
+    configWarnings: |
+      config:3:8:'[]' sets an empty seed but 1 contributed element(s) remain — write '{ reset [] }' to empty the value (W-COMPOSE-NONEMPTY-EMPTY-SEED)
+
+  - name: "the empty-seed W does NOT fire in an empty environment (named test — no defaults touch this property)"
+    config: |
+      lib {
+        name "x6"
+        tags []
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "x6" (config)
+        tags: [String] (config)
+          (empty)
+    configWarnings: ""
+  # endregion
+
+  # region Node choice
+  # See `docs/specs/composable-defaults-spec.md` §8, on the choice between a plain node and a composed one.
+
+  - name: "one lone bare rule with no config — node choice collapses to a plain node (M1-faithful provenance)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["a", "b"] }
+            ]
+          }
+    config: |
+      lib {
+        name "x7"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "x7" (config)
+        tags: [String] (plugin default for trait Tags)
+          "a"
+          "b"
+    configWarnings: ""
+
+  - name: "one lone bare MAP rule with no config — node choice collapses to a plain map (M1-faithful provenance)"
+    # The next scenario adds the contributor `plugin-b` to this one, so that their dumps differ by the kind of node.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              name: String
+              versions: [String: String]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              cfg { versions [groovy: "3.0", kotlin: "2.3"] }
+            ]
+          }
+    config: |
+      cfg {
+        name "m1"
+      }
+    definition: |
+      cfg (root Cfg)
+        name: String = "m1" (config)
+        versions: [String: String] (plugin default for root cfg)
+          "groovy": "3.0"
+          "kotlin": "2.3"
+    configWarnings: ""
+
+  - name: "the composed CONTRAST to the lone bare MAP rule — a second point flips the same cell to a composed node"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              name: String
+              versions: [String: String]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              cfg { versions [groovy: "3.0", kotlin: "2.3"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              cfg { versions { put [junit: "5.10"] } }
+            ]
+          }
+    config: |
+      cfg {
+        name "m2"
+      }
+    definition: |
+      cfg (root Cfg)
+        name: String = "m2" (config)
+        versions: [String: String] (composed)
+          "groovy": "3.0" (plugin-a, plugin)
+          "kotlin": "2.3" (plugin-a, plugin)
+          "junit": "5.10" (plugin-b, plugin)
+    configWarnings: ""
+
+  - name: "a lone bare MAP rule's nested values — bare list / bare map / record entries all stay plain"
+    # With the scalar values of the scenarios above and the union value below, these values cover each case of
+    # `plainContributionValue` in `ContainerProjection.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep {
+            module: String?
+            ref: String?
+          }
+          root Cfg {
+            cfg {
+              name: String
+              deps: [String: [String]]?
+              matrix: [String: [String: Int]]?
+              libs: [String: Dep]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              cfg {
+                deps [groovy: ["core", "json"]]
+                matrix [jvm: [main: 17, test: 21]]
+                libs [guava: { module "com.google.guava:guava" ref "33.0" }]
+              }
+            ]
+          }
+    config: |
+      cfg {
+        name "m3"
+      }
+    definition: |
+      cfg (root Cfg)
+        name: String = "m3" (config)
+        deps: [String: [String]] (plugin default for root cfg)
+          "groovy": [String]
+            "core"
+            "json"
+        matrix: [String: [String: Int]] (plugin default for root cfg)
+          "jvm": [String: Int]
+            "main": 17
+            "test": 21
+        libs: [String: Dep] (plugin default for root cfg)
+          "guava": Dep
+            module: String = "com.google.guava:guava" (plugin default for root cfg)
+            ref: String = "33.0" (plugin default for root cfg)
+    configWarnings: ""
+
+  - name: "a lone bare MAP rule whose ENTRY is an op record — the outer map stays PLAIN while the inner list composes"
+    # The `deps` of the scenario above, with an op record in place of the bare inner list. See `plainMapEntries` in
+    # `ContainerProjection.kt`, on the node of a nested value.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              name: String
+              deps: [String: [String]]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              cfg { deps [groovy: { append ["core"] }] }
+            ]
+          }
+    config: |
+      cfg {
+        name "m4"
+      }
+    definition: |
+      cfg (root Cfg)
+        name: String = "m4" (config)
+        deps: [String: [String]] (plugin default for root cfg)
+          "groovy": [String]
+            [0]: "core" (plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "a lone bare MAP rule over a union-typed value — the whole branch value lands in the plain map"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          type Version = Int | String
+          root Cfg {
+            cfg {
+              name: String
+              pins: [String: Version]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              cfg { pins [groovy: 3, kotlin: "2.3"] }
+            ]
+          }
+    config: |
+      cfg {
+        name "m5"
+      }
+    definition: |
+      cfg (root Cfg)
+        name: String = "m5" (config)
+        pins: [String: Version] (plugin default for root cfg)
+          "groovy": Int = 3
+          "kotlin": String = "2.3"
+    configWarnings: ""
+  # endregion
+
+  # region A remove of a value with several matches
+  # See `docs/specs/composable-defaults-spec.md` §5.1, on the elements that a `remove` drops.
+
+  - name: "remove drops every V-EQ match from one descriptor's own duplicated payload"
+    contributors:
+      - documentName: plugin-seed
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["a", "a", "b"] }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["a"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "dup-in-one"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "dup-in-one" (config)
+        tags: [String] (composed)
+          [0]: "b" (plugin-seed, plugin)
+          removed: "a" (removed by settings.gradle.xdl, settings; added by plugin-seed, plugin)
+                   "a" (removed by settings.gradle.xdl, settings; added by plugin-seed, plugin)
+    configWarnings: ""
+
+  - name: "remove drops the same value contributed by two different lower descriptors"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["b"] remove ["a"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "dup-across-two"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "dup-across-two" (config)
+        tags: [String] (composed)
+          [0]: "b" (settings.gradle.xdl, settings)
+          removed: "a" (removed by settings.gradle.xdl, settings; added by plugin-a, plugin)
+                   "a" (removed by settings.gradle.xdl, settings; added by plugin-b, plugin)
+    configWarnings: ""
+  # endregion
+
+  # region The identity of a list element
+  # See `docs/specs/composable-defaults-spec.md` §5.2, on written V-EQ, by which two list elements compare.
+
+  - name: "list element identity ignores a schema default (default = 8080) — incomparable appends poison"
+    # This scenario and the next differ only by the schema default of `port`, which `plugin-b` does not write, and
+    # assert the same poison.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { els: [Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x"  port 8080 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x" }] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'els' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    resolution: |
+      root T
+        els: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+
+  - name: "list element identity ignores a schema default (default = 9090) — same outcome as the 8080 twin"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 9090 }
+          root T { t { els: [Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x"  port 8080 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x" }] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'els' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    resolution: |
+      root T
+        els: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+
+  - name: "a remove naming a leaf the contributor never wrote does not match (defaults are not identity)"
+    # In the `remove` of the configuration, `port` is written with its schema default, which `plugin-a` does not write.
+    # It matches nothing and gives no warning; see `ListDescriptor.isConfigDescriptor` in `ContainerFold.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          type Port = Int where it in 1..65535
+          record Dep {
+            name: String
+            port: Port = 8080
+          }
+          root Lib {
+            lib {
+              name: String
+              deps: [Dep]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              lib { deps { append [{ name "a" }] } }
+            ]
+          }
+    config: |
+      lib {
+        name "remove-refinement"
+        deps { remove [{ name "a" port 8080 }] }
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "remove-refinement" (config)
+        deps: [Dep] (composed)
+          [0]: Dep (plugin-a, plugin)
+            name: String = "a" (config)
+            port: Port = 8080 (default)
+    configWarnings: ""
+
+  - name: "two contributors writing identical leaves still dedup (agreement survives written-leaves identity)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { name: String  els: [Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x" }] } }
+            ]
+          }
+    config: |
+      t { name "dedup" }
+    definition: |
+      t (root T)
+        name: String = "dedup" (config)
+        els: [Dep] (composed)
+          [0]: Dep (plugin-a, plugin)
+            name: String = "x" (config)
+            port: Int = 8080 (default)
+    configWarnings: ""
+
+  - name: "a remove naming exactly the written leaves still matches"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { name: String  els: [Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "a"  port 9090 }] } }
+            ]
+          }
+    config: |
+      t {
+        name "exact-remove"
+        els { remove [{ name "a"  port 9090 }] }
+      }
+    definition: |
+      t (root T)
+        name: String = "exact-remove" (config)
+        els: [Dep] (composed)
+          removed: {...} (removed by config; added by plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "written-leaves identity recurses into a nested sub-record (depth ≥ 2)"
+    # `plugin-b` writes the schema default of `port`, so that the two elements differ only by a written leaf of their
+    # nested record (`writtenValueEquals` in `ValueEquality.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { host: String  port: Int = 8080 }
+          record Dep { name: String  inner: Inner? }
+          root T { t { els: [Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x"  inner { host "h" } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ name "x"  inner { host "h"  port 8080 } }] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'els' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    resolution: |
+      root T
+        els: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+
+  # endregion
+
+  - name: "a composed union-typed list shows each element's resolved branch"
+    # See `docs/specs/composable-defaults-spec.md` §8, on the children of a container whose element type is a union.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String? }
+          type U = Int | String | R
+          trait Els { els: [U]? }
+          root T with Els { t { } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Els { els { append [1, "two", R { p "x" }] } }
+            ]
+          }
+    config: |
+      t {
+        els { append [9] }
+      }
+    definition: |
+      t (root T)
+        els: [U] (composed)
+          [0]: Int = 1 (plugin-a, plugin)
+          [1]: String = "two" (plugin-a, plugin)
+          [2]: R (plugin-a, plugin)
+            p: String = "x" (config)
+          [3]: Int = 9 (config)
+
+invalid:
+  - name: "the spec §8 dump block, locked VERBATIM"
+    # The dump block of `docs/specs/composable-defaults-spec.md` §8, contributor for contributor. `c` is the worked
+    # example of §5.3 with other contributors, and `deps` the example of §6.5. In `versions`, `groovy` is an override
+    # across layers, `junit` an agreement of two comparable contributors, and `checkstyle` a poison.
+    #
+    # The instance reaches the poison of `checkstyle`, which is an error (§6.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Build {
+            build {
+              c: [String]?
+              versions: [String: String]?
+              deps: [String: [String]]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: com.example.base
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              build {
+                c { prepend ["1", "2"] append ["max"] }
+                versions { put [groovy: "3.0", kotlin: "2.3"] }
+              }
+            ]
+          }
+      - documentName: com.example.conventions
+        layer: plugin
+        dependsOn: [com.example.base]
+        source: |
+          host {
+            defaults [
+              build {
+                c { remove ["max", "one"] }
+              }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              build {
+                c { prepend ["one"] append ["3"] }
+                versions { put [groovy: "4.0"] }
+              }
+            ]
+          }
+      - documentName: com.acme.tools
+        layer: plugin
+        dependsOn: [com.corp.stack]
+        source: |
+          host {
+            defaults [
+              build {
+                versions { put [junit: "5.10"] }
+              }
+            ]
+          }
+      - documentName: com.corp.stack
+        layer: plugin
+        dependsOn: [com.example.base]
+        source: |
+          host {
+            defaults [
+              build {
+                versions { put [junit: "5.10"] }
+              }
+            ]
+          }
+      - documentName: com.acme.oss
+        layer: plugin
+        dependsOn: [com.corp.stack]
+        source: |
+          host {
+            defaults [
+              build {
+                versions { put [checkstyle: "10"] }
+              }
+            ]
+          }
+      - documentName: com.corp.internal
+        layer: plugin
+        dependsOn: [com.corp.stack]
+        source: |
+          host {
+            defaults [
+              build {
+                versions { put [checkstyle: "11"] }
+              }
+            ]
+          }
+      - documentName: com.acme.core
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              build {
+                deps { put [groovy: ["core"]] }
+              }
+            ]
+          }
+      - documentName: com.example.conv
+        layer: plugin
+        dependsOn: [com.acme.core]
+        source: |
+          host {
+            defaults [
+              build {
+                deps { put [groovy: { append ["conv"] }, kotlin: ["k"]] }
+              }
+            ]
+          }
+    config: |
+      build {
+        c { remove ["1"] prepend ["zero"] append ["four"] }
+        deps { put [groovy: { append ["cfg"] }] }
+      }
+    defaultsWarnings: |
+      com.example.conventions:4:7:'remove' "one" in property 'c' on root 'Build' (com.example.conventions, plugin) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+      com.corp.internal:4:7:conflicting defaults for property 'versions' key "checkstyle" on root 'Build': com.acme.oss = "10" and com.corp.internal = "11" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'versions' key "checkstyle" on 'build': com.acme.oss = "10" and com.corp.internal = "11" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      build (root Build)
+        c: [String] (composed)
+          [0]: "zero" (config)
+          [1]: "one" (settings.gradle.xdl, settings)
+          [2]: "2" (com.example.base, plugin)
+          [3]: "3" (settings.gradle.xdl, settings)
+          [4]: "four" (config)
+          removed: "max" (removed by com.example.conventions, plugin; added by com.example.base, plugin)
+                   "1" (removed by config; added by com.example.base, plugin)
+          unmatched remove: "one" (com.example.conventions, plugin)
+        versions: [String: String] (composed)
+          "groovy": "4.0" (settings.gradle.xdl, settings; overrides com.example.base, plugin)
+          "kotlin": "2.3" (com.example.base, plugin)
+          "junit": "5.10" (com.acme.tools, plugin; also com.corp.stack, plugin)
+          "checkstyle": (poisoned: com.acme.oss = "10" vs com.corp.internal = "11")
+        deps: [String: [String]] (composed)
+          "groovy": [String] (composed)
+            [0]: "core" (com.acme.core, plugin)
+            [1]: "conv" (com.example.conv, plugin)
+            [2]: "cfg" (config)
+          "kotlin": ["k"] (com.example.conv, plugin)
+    configWarnings: ""
+
+  # region The configuration's descriptor
+  # See `projectListProperty` in `EvaluatorImpl.kt`, on a poisoned cell that the instance reaches.
+
+  - name: "any OTHER config descriptor over a still-poisoned cell is a per-instance located error (the poison is not dissolved)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["y"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "x3"
+        tags ["z"]
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'tags' on 'lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append)); set it explicitly to resolve the conflict
+
+  - name: "an ABSENT config property still materializes a poisoned cell — spec §2's available-but-poisoned arm, regardless of optionality"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["y"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "x4"
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'tags' on 'lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append)); set it explicitly to resolve the conflict
+  # endregion

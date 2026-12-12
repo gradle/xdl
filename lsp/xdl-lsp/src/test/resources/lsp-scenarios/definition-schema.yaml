@@ -1,0 +1,208 @@
+cases:
+  - name: goto from a TypeRef navigates to the referenced records identifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pizza { name: String }
+          root Menu {
+            menu {
+              special: Pizza
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 14 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 7, 0, 12]
+
+  - name: goto from a TypeRef in a with clause navigates to the trait identifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait HotReloadable
+
+          root T with HotReloadable {
+            t {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 20 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 6, 0, 19]
+
+  - name: goto from a TypeRef in a for clause navigates to the trait identifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Trait1
+
+          extension Foo for Trait1 {
+            foo {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 20 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 6, 0, 12]
+
+  - name: goto from a TypeRef in an alias RHS navigates to the referenced records identifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+          type Fruit = Apple | Apple
+    cursor: { uri: "file:///s.xdls", line: 1, character: 14 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 7, 0, 12]
+
+  - name: goto on a declaration name returns null since you are already at the decl
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pizza { name: String }
+    cursor: { uri: "file:///s.xdls", line: 0, character: 8 }
+    expectedDefinition: null
+
+  - name: goto from a multi-part qname navigates absolutely across schema files
+    docs:
+      - uri: file:///s1.xdls
+        text: |
+          package org.x
+
+          record Foo { x: Int }
+      - uri: file:///s2.xdls
+        text: |
+          package org.y
+
+          record Bar { foo: org.x.Foo }
+    cursor: { uri: "file:///s2.xdls", line: 2, character: 25 }
+    expectedDefinition:
+      uri: "file:///s1.xdls"
+      range: [2, 7, 2, 10]
+
+  - name: goto from a TypeRef in a record's with clause navigates to the trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 25 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 6, 0, 18]
+
+  - name: goto from a TypeRef in an extension's with clause navigates to the trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait HasComponent
+          trait HasArtifacts
+
+          extension Dependencies with HasArtifacts for HasComponent {
+            dependencies {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 30 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [1, 6, 1, 18]
+
+  - name: goto from a documented union branch still navigates to the referenced record
+    # See `SchemaNamedElement.UnionBranch` in `:xdl-lsp-core`.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+          type Fruit =
+            /// The red one.
+            Apple |
+            String
+    cursor: { uri: "file:///s.xdls", line: 3, character: 4 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 7, 0, 12]
+
+  - name: goto on a primitive union branch returns null since it names no declaration
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+          type Fruit =
+            Apple |
+            /// Just a name.
+            String
+    cursor: { uri: "file:///s.xdls", line: 4, character: 4 }
+    expectedDefinition: null
+
+  - name: goto from the inner name of a list-typed union branch navigates to the record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+          type Fruit =
+            /// A basket.
+            [Apple] |
+            String
+    cursor: { uri: "file:///s.xdls", line: 3, character: 5 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 7, 0, 12]
+
+  - name: goto from a for clause naming an extension navigates to that extension's identifier
+    # A `for` target that names a body, in this scenario and the next two (`docs/specs/extension-targets.md` §2.1).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Trait1
+
+          extension Base for Trait1 {
+            base {
+            }
+          }
+
+          extension Extra for Base {
+            extra {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 7, character: 21 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [2, 10, 2, 14]
+
+  - name: goto from a for clause naming a record navigates to that record's identifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Sensor {
+            reading: Int
+          }
+
+          extension Probe for Sensor {
+            probe {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 4, character: 21 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 7, 0, 13]
+
+  - name: goto from a for clause naming a root navigates to that root's identifier
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Host {
+            host {
+            }
+          }
+
+          extension Extra for Host {
+            extra {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 5, character: 21 }
+    expectedDefinition:
+      uri: "file:///s.xdls"
+      range: [0, 5, 0, 9]

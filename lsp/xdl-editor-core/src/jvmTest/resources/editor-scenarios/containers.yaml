@@ -1,0 +1,158 @@
+# See `docs/specs/visual-editor-model.md` §3 and §4. `labels`, `env`, `flags`, `deps` and `services` get no
+# contributions, and `tags` and `pools` get a contribution from the plugin.
+schemas:
+  - name: app.xdls
+    text: |
+      type Notation = String | Symbol
+
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      record Svc {
+        name: String
+        port: Int = 80
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          labels: [String]?
+          deps: [Notation]?
+          env: [String: String]?
+          flags: [Symbol: Bool]?
+          services: [Svc]?
+          tags: [String]?
+          pools: [String: Res]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            tags { append ["p", "q"] }
+            pools { put ["main": { memory 1024 }] }
+          }
+        ]
+      }
+
+cases:
+  - name: a written list and map of scalars list their elements and entries
+    config: |
+      app {
+        labels ["a", "b"]
+        deps ["x", :y]
+        env ["APP_MODE": "dev", "LEVEL": "2"]
+        flags [:fast: true]
+      }
+    model: |
+      app  root App  ACTIVE
+        labels: [String]?  SET_HERE  (config)
+          [0]: String  SET_HERE  = "a"  (config)  {seed removable}
+          [1]: String  SET_HERE  = "b"  (config)  {seed removable}
+        deps: [Notation]?  SET_HERE  (config)  [list of union String | Symbol]
+          [0]: Notation  SET_HERE  = String "x"  (config)  [union String | Symbol]  {seed removable}
+          [1]: Notation  SET_HERE  = Symbol :y  (config)  [union String | Symbol]  {seed removable}
+        env: [String: String]?  SET_HERE  (config)
+          ["APP_MODE"]: String  SET_HERE  = "dev"  (config)  {removable}
+          ["LEVEL"]: String  SET_HERE  = "2"  (config)  {removable}
+        flags: [Symbol: Bool]?  SET_HERE  (config)
+          [:fast]: Bool  SET_HERE  = true  (config)  {removable}
+        services: [Svc]?  NOT_SET
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {append removable}
+          [1]: String  INHERITED  = "q"  (plugin default)  {append removable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: a composed list mixes config and inherited elements and keeps the removed one
+    config: |
+      app {
+        tags {
+          append ["c"]
+          remove ["p"]
+        }
+      }
+    model: |
+      app  root App  ACTIVE
+        labels: [String]?  NOT_SET
+        deps: [Notation]?  NOT_SET  [list of union String | Symbol]
+        env: [String: String]?  NOT_SET
+        flags: [Symbol: Bool]?  NOT_SET
+        services: [Svc]?  NOT_SET
+        tags: [String]?  SET_HERE  (composed)
+          [0]: String  INHERITED  = "q"  (plugin default)  {append removable}
+          [1]: String  SET_HERE  = "c"  (config)  {append removable}
+          [removed]: String  REMOVED  = "p"  (plugin default)  {restorable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: record elements recurse into their record scope
+    config: |
+      app {
+        services [
+          { name "a" },
+          { name "b" port 81 }
+        ]
+      }
+    model: |
+      app  root App  ACTIVE
+        labels: [String]?  NOT_SET
+        deps: [Notation]?  NOT_SET  [list of union String | Symbol]
+        env: [String: String]?  NOT_SET
+        flags: [Symbol: Bool]?  NOT_SET
+        services: [Svc]?  SET_HERE  (config)
+          [0]: Svc  SET_HERE  (config)  {seed removable}
+            name: String  SET_HERE  = "a"  (config)
+            port: Int  INHERITED  = 80  (schema default)
+          [1]: Svc  SET_HERE  (config)  {seed removable}
+            name: String  SET_HERE  = "b"  (config)
+            port: Int  SET_HERE  = 81  (config)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {append removable}
+          [1]: String  INHERITED  = "q"  (plugin default)  {append removable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: a map's record value deep-merges config over the defaults
+    config: |
+      app {
+        pools ["main": { cpu 4 }, "spare": { cpu 2 }]
+      }
+    model: |
+      app  root App  ACTIVE
+        labels: [String]?  NOT_SET
+        deps: [Notation]?  NOT_SET  [list of union String | Symbol]
+        env: [String: String]?  NOT_SET
+        flags: [Symbol: Bool]?  NOT_SET
+        services: [Svc]?  NOT_SET
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {append removable}
+          [1]: String  INHERITED  = "q"  (plugin default)  {append removable}
+        pools: [String: Res]?  SET_HERE  (composed)
+          ["main"]: Res  SET_HERE  (config)  {removable}
+            cpu: Int  SET_HERE  = 4  (config)
+            memory: Int  INHERITED  = 1024  (plugin default)
+          ["spare"]: Res  SET_HERE  (config)  {removable}
+            cpu: Int  SET_HERE  = 2  (config)
+            memory: Int  INHERITED  = 512  (schema default)
+      roots: app, host

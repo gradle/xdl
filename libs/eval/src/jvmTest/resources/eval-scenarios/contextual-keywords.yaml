@@ -1,0 +1,91 @@
+# See `README.md`, "Names And Keywords".
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root type with with {
+          type {
+            package: String
+            for: record
+          }
+        }
+
+        trait with {
+          import: Int
+        }
+
+        record record {
+          root: Bool = false
+        }
+
+        extension extension for with {
+          extension {
+            type: Symbol
+          }
+        }
+
+        root closed {
+          closed {
+            closed: Int
+          }
+        }
+
+        closed root Shut {
+          shut {
+            closed: Bool = true
+          }
+        }
+
+valid:
+  - name: keyword-named schema declarations evaluate against a bare-name config
+    config: |
+      type {
+        package "org.x"
+        import 17
+        for {
+          root true
+        }
+        extension {
+          type :sym
+        }
+      }
+    definition: |
+      type (root type)
+        package: String = "org.x" (config)
+        for: record (config)
+          root: Bool = true (config)
+        import: Int = 17 (config)
+        extension (extension extension)
+          type: Symbol = :sym (config)
+
+  - name: keyword-named record property falls back to its schema default
+    config: |
+      type {
+        package "org.x"
+        import 17
+        for {
+        }
+      }
+    definition: |
+      type (root type)
+        package: String = "org.x" (config)
+        for: record (config)
+          root: Bool = false (default)
+        import: Int = 17 (config)
+
+  - name: a declaration named closed evaluates from a bare-name config
+    config: |
+      closed {
+        closed 1
+      }
+    definition: |
+      closed (root closed)
+        closed: Int = 1 (config)
+
+  - name: a closed-modified declaration sits beside one named closed
+    config: |
+      shut {
+      }
+    definition: |
+      shut (root Shut)
+        closed: Bool = true (default)

@@ -1,0 +1,60 @@
+==================
+empty source
+==================
+
+
+
+---
+
+(source_file)
+
+==================
+empty body
+==================
+
+javaLib {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))))
+
+==================
+body with property
+==================
+
+javaLib {
+  version 8
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+multiple top-level bodies
+==================
+
+a {
+}
+b {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier)))
+  (named_block
+    name: (scope_expr
+      (identifier))))

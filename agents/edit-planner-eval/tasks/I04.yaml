@@ -1,0 +1,26 @@
+id: I04
+class: inherited-value
+title: 'web without the plugin''s first tag'
+workspace: p-lists
+source: 'lists.yaml: remove an inherited element from under a written literal'
+prompt: |
+  The web project shouldn't get the tag first from the plugin.
+outcome: edit
+expected:
+  web/build.gradle.xdl: |
+    // The public web site.
+    app {
+      tags { seed ["c"], remove ["first"] }
+    }
+wrong:
+  - why: 'writes the current tags out, so web stops following the plugin''s appends'
+    files:
+      web/build.gradle.xdl: |
+        // The public web site.
+        app {
+          tags { reset ["c", "p", "q"] }
+        }
+perturb:
+  build-logic/src/main/xdl/acme.app.xdl:
+    - from: 'append ["p", "q"]'
+      to: 'append ["p", "q", "r"]'

@@ -1,0 +1,1033 @@
+cases:
+  - name: hover on a record decl name shows qualified name kind and doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          package org.x
+
+          /// A pizza is a tasty disk of dough.
+          record Pizza {
+            name: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 7 }
+    expectedHover:
+      contents: |-
+        **org.x.Pizza** (record)
+
+        A pizza is a tasty disk of dough.
+      range: [3, 7, 3, 12]
+
+  - name: hover on a root decl name with no package shows the simple name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Java libraries with traits.
+          root JavaLibrary {
+            javaLib {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 13 }
+    expectedHover:
+      contents: |-
+        **JavaLibrary** (root)
+
+        Java libraries with traits.
+      range: [1, 5, 1, 16]
+
+  - name: hover on a trait decl name without doc comments shows just the title
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait HotReloadable
+    cursor: { uri: "file:///s.xdls", line: 0, character: 10 }
+    expectedHover:
+      contents: "**HotReloadable** (trait)"
+      range: [0, 6, 0, 19]
+
+  - name: hover on an extension decl name shows kind
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Trait1
+
+          extension HotReloadExtension for Trait1 {
+            hotReload {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 15 }
+    expectedHover:
+      contents: "**HotReloadExtension** (extension)\n\n- for `Trait1`\n- applies to: nothing"
+      range: [2, 10, 2, 28]
+
+  - name: hover on a type alias decl name shows kind and docs
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A string or a symbol.
+          type StringOrSymbol = String | Symbol
+    cursor: { uri: "file:///s.xdls", line: 1, character: 7 }
+    expectedHover:
+      contents: |-
+        **StringOrSymbol** (type alias)
+
+        A string or a symbol.
+      range: [1, 5, 1, 19]
+
+  - name: hover on a body blockName shows the owning root qname
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 4 }
+    expectedHover:
+      contents: "**javaLib** (blockName of root JavaLibrary)"
+      range: [1, 2, 1, 9]
+
+  - name: hover on a property decl name shows name type and doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              /// The Java version this library targets.
+              version: Int
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 5 }
+    expectedHover:
+      contents: |-
+        **T.version**: `Int`
+
+        The Java version this library targets.
+      range: [3, 4, 3, 11]
+
+  - name: hover on a TypeRef in a property type resolves to the referenced record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Author {
+            name: String
+          }
+
+          root Book {
+            book {
+              author: Author
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 6, character: 14 }
+    expectedHover:
+      contents: "**Author** (record)"
+      range: [6, 12, 6, 18]
+
+  - name: hover on a TypeRef in a with clause resolves to the trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait HotReloadable
+
+          root T with HotReloadable {
+            t {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 20 }
+    expectedHover:
+      contents: "**HotReloadable** (trait)"
+      range: [2, 12, 2, 25]
+
+  - name: hover on a TypeRef branch of an alias shows the branch then the record
+    # See `SchemaNamedElement.UnionBranch` and `SchemaDecls.formatBranchHover` in `:xdl-lsp-core`.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+          record Banana { y: Int }
+          type Fruit = Apple | Banana
+    cursor: { uri: "file:///s.xdls", line: 2, character: 14 }
+    expectedHover:
+      contents: |-
+        **Apple** (branch of Fruit)
+
+        ---
+        **Apple** (record)
+      range: [2, 13, 2, 18]
+
+  - name: hover on a TypeRef nested inside a list type resolves through the list
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+          root Basket {
+            basket {
+              apples: [Apple]
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 14 }
+    expectedHover:
+      contents: "**Apple** (record)"
+      range: [3, 13, 3, 18]
+
+  - name: hover on a TypeRef in a record's with clause resolves to the trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 25 }
+    expectedHover:
+      contents: "**LibraryEntry** (trait)"
+      range: [2, 20, 2, 32]
+
+  - name: hover on a TypeRef in an extension's with clause resolves to the trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait HasComponent
+          trait HasArtifacts
+
+          extension Dependencies with HasArtifacts for HasComponent {
+            dependencies {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 30 }
+    expectedHover:
+      contents: "**HasArtifacts** (trait)"
+      range: [3, 28, 3, 40]
+
+  - name: hover on a type alias decl name shows refinement type form
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A TCP/UDP port number.
+          type Port = Int where it in 1..65535
+    cursor: { uri: "file:///s.xdls", line: 1, character: 6 }
+    expectedHover:
+      contents: |-
+        **Port** (type alias)
+
+        A TCP/UDP port number.
+      range: [1, 5, 1, 9]
+
+  - name: hover on a refinement-typed property's TypeRef shows the alias kind
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root Server {
+            server {
+              port: Port
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 11 }
+    expectedHover:
+      contents: "**Port** (type alias)"
+      range: [3, 10, 3, 14]
+
+  - name: hover on a record decl keyword shows the record
+    # The span from a declaration's keyword to its name, and a property line's indentation, in this scenario and the
+    # next four (`SchemaNamedElementFinder`). A client that reads only the line of a link puts the caret at the start of
+    # such a line (`docs/specs/xdls-doc-references.md` §5).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          package org.x
+
+          /// A pizza is a tasty disk of dough.
+          record Pizza {
+            name: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 0 }
+    expectedHover:
+      contents: |-
+        **org.x.Pizza** (record)
+
+        A pizza is a tasty disk of dough.
+      range: [3, 7, 3, 12]
+
+  - name: hover in the whitespace between keyword and name shows the declaration
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait HotReloadable
+    cursor: { uri: "file:///s.xdls", line: 0, character: 5 }
+    expectedHover:
+      contents: "**HotReloadable** (trait)"
+      range: [0, 6, 0, 19]
+
+  - name: hover on a root decl keyword shows the root
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Java libraries with traits.
+          root JavaLibrary {
+            javaLib {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 0 }
+    expectedHover:
+      contents: |-
+        **JavaLibrary** (root)
+
+        Java libraries with traits.
+      range: [1, 5, 1, 16]
+
+  - name: hover in a property line's indentation shows the property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              /// The Java version this library targets.
+              version: Int
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 0 }
+    expectedHover:
+      contents: |-
+        **T.version**: `Int`
+
+        The Java version this library targets.
+      range: [3, 4, 3, 11]
+
+  - name: hover in a record property line's indentation shows the property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Cake {
+            size: Int
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 1 }
+    expectedHover:
+      contents: "**Cake.size**: `Int`"
+      range: [1, 2, 1, 6]
+
+  - name: hover before a property on the declaration line shows nothing
+    # The line starts with `record`, and not with the property.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Apple { x: Int }
+    cursor: { uri: "file:///s.xdls", line: 0, character: 14 }
+    expectedHover:
+
+  - name: hover on doc prose above a declaration shows nothing
+    # The `///` run is outside the declaration.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A pizza is a tasty disk of dough.
+          record Pizza {
+            name: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 0, character: 6 }
+    expectedHover:
+
+  - name: hover on doc prose beside a reference shows nothing
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Tin { depth: Int }
+
+          /// Baked in a [Tin].
+          record Cake {
+            size: Int
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 6 }
+    expectedHover:
+
+  - name: hover in the indentation of a shared line shows the first property
+    # Several properties on one line, in this scenario and the next five (`isOnIndentationOf` in
+    # `SchemaNamedElementFinder.kt`).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pair {
+            a: Int, b: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 0 }
+    expectedHover:
+      contents: "**Pair.a**: `Int`"
+      range: [1, 2, 1, 3]
+
+  - name: hover in the gap between two properties on one line shows nothing
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pair {
+            a: Int, b: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 9 }
+    expectedHover:
+
+  - name: hover on the second property of a shared line shows that property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pair {
+            a: Int, b: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 10 }
+    expectedHover:
+      contents: "**Pair.b**: `String`"
+      range: [1, 10, 1, 11]
+
+  - name: hover in the indentation of a space-separated shared line shows the first property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pair {
+            a: Int b: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 0 }
+    expectedHover:
+      contents: "**Pair.a**: `Int`"
+      range: [1, 2, 1, 3]
+
+  - name: hover in the gap between two space-separated properties shows nothing
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pair {
+            a: Int b: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 8 }
+    expectedHover:
+
+  - name: hover on the second property of a space-separated line shows that property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pair {
+            a: Int b: String
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 9 }
+    expectedHover:
+      contents: "**Pair.b**: `String`"
+      range: [1, 9, 1, 10]
+
+  - name: hover on a record union branch shows the branch docs then the record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            Int |
+            /// A named size.
+            Label
+
+          /// Sizes that carry a name.
+          record Label { text: String }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 4 }
+    expectedHover:
+      contents: |-
+        **Label** (branch of Size)
+
+        A named size.
+
+        ---
+        **Label** (record)
+
+        Sizes that carry a name.
+      range: [3, 2, 3, 7]
+
+  - name: hover on a primitive union branch shows the branch docs
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            /// A plain number of centimetres.
+            Int |
+            Label
+
+          record Label { text: String }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 3 }
+    expectedHover:
+      contents: |-
+        **Int** (branch of Size)
+
+        A plain number of centimetres.
+      range: [2, 2, 2, 5]
+
+  - name: hover on a refinement-alias union branch shows the branch then the alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A TCP/UDP port number.
+          type Port = Int where it in 1..65535
+
+          type Endpoint =
+            /// A bare port on localhost.
+            Port |
+            String
+    cursor: { uri: "file:///s.xdls", line: 5, character: 4 }
+    expectedHover:
+      contents: |-
+        **Port** (branch of Endpoint)
+
+        A bare port on localhost.
+
+        ---
+        **Port** (type alias)
+
+        A TCP/UDP port number.
+      range: [5, 2, 5, 6]
+
+  - name: hover on a doc-less union branch shows just the title line
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            /// A named size.
+            Label |
+            Int
+
+          record Label { text: String }
+    cursor: { uri: "file:///s.xdls", line: 3, character: 3 }
+    expectedHover:
+      contents: "**Int** (branch of Size)"
+      range: [3, 2, 3, 5]
+
+  - name: a doc reference inside a branch's docs renders as a link
+    # The `///` of the branch resolves in the scope of the alias. `[Text]` names a record that is not a branch.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Free-form text.
+          record Text { value: String }
+
+          record Label { text: String }
+
+          type Size =
+            /// A named size; see [Text].
+            Label |
+            Int
+    cursor: { uri: "file:///s.xdls", line: 7, character: 4 }
+    expectedHover:
+      contents: |-
+        **Label** (branch of Size)
+
+        A named size; see [Text](file:///s.xdls#L2:7).
+
+        ---
+        **Label** (record)
+      range: [7, 2, 7, 7]
+
+  - name: hover on the inner name of a list-typed union branch resolves the record
+    # A name inside a list branch, which stays a type reference (`SchemaNamedElement.UnionBranch` in
+    # `:xdl-lsp-core`).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A single apple.
+          record Apple { x: Int }
+
+          type Fruit =
+            /// A basket of apples.
+            [Apple] |
+            String
+    cursor: { uri: "file:///s.xdls", line: 5, character: 5 }
+    expectedHover:
+      contents: |-
+        **Apple** (record)
+
+        A single apple.
+      range: [5, 3, 5, 8]
+
+  - name: hover on a list-typed union branch's bracket shows the branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A single apple.
+          record Apple { x: Int }
+
+          type Fruit =
+            /// A basket of apples.
+            [Apple] |
+            String
+    cursor: { uri: "file:///s.xdls", line: 5, character: 2 }
+    expectedHover:
+      contents: |-
+        **[Apple]** (branch of Fruit)
+
+        A basket of apples.
+      range: [5, 2, 5, 9]
+
+  - name: hover on the prose of a branch's doc comment shows nothing
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            /// A named size.
+            Label |
+            Int
+
+          record Label { text: String }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 10 }
+    expectedHover: null
+
+  # region The closed modifier
+  # See `SchemaDecls.kindDisplay` in `:xdl-lsp-core`.
+
+  - name: hover on a closed root's name shows it as a closed root
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root Shut {
+            shut {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 0, character: 13 }
+    expectedHover:
+      contents: "**Shut** (closed root)"
+      range: [0, 12, 0, 16]
+
+  - name: hover on the `closed` modifier itself shows the declaration it opens
+    # The range of a declaration starts at its `closed` modifier (`SchemaNamedElementFinder`).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root Shut {
+            shut {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 0, character: 2 }
+    expectedHover:
+      contents: "**Shut** (closed root)"
+      range: [0, 12, 0, 16]
+
+  - name: hover on a closed record's name shows it as a closed record with its docs
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A sealed box.
+          closed record Box {
+            x: Int
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 15 }
+    expectedHover:
+      contents: |-
+        **Box** (closed record)
+
+        A sealed box.
+      range: [1, 14, 1, 17]
+
+  - name: hover on a closed trait's name shows it as a closed trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed trait Sealed
+    cursor: { uri: "file:///s.xdls", line: 0, character: 15 }
+    expectedHover:
+      contents: "**Sealed** (closed trait)"
+      range: [0, 13, 0, 19]
+
+  - name: hover on a closed extension's name shows it as a closed extension
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Trait1
+
+          closed extension Ext for Trait1 {
+            ext {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 18 }
+    expectedHover:
+      contents: "**Ext** (closed extension)\n\n- for `Trait1`\n- applies to: nothing"
+      range: [2, 17, 2, 20]
+
+  - name: hover on a closed root's blockName names it as a closed root
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root Shut {
+            shut {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 1, character: 4 }
+    expectedHover:
+      contents: "**shut** (blockName of closed root Shut)"
+      range: [1, 2, 1, 6]
+
+  - name: hover on a TypeRef naming a closed record shows it as a closed record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed record Author {
+            name: String
+          }
+
+          root Book {
+            book {
+              author: Author
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 6, character: 14 }
+    expectedHover:
+      contents: "**Author** (closed record)"
+      range: [6, 12, 6, 18]
+  # endregion
+
+  - name: hover on a for target that names an extension shows it as an extension
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Trait1
+
+          extension Base for Trait1 {
+            base {
+            }
+          }
+
+          extension Extra for Base {
+            extra {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 7, character: 21 }
+    expectedHover:
+      contents: "**Base** (extension)\n\n- for `Trait1`\n- applies to: nothing"
+      range: [7, 20, 7, 24]
+
+  # region Extension hover
+  # See `docs/specs/extension-targets.md` §6 and `SchemaDecls.formatExtensionHover` in `:xdl-lsp-core`.
+
+  - name: hover on an extension for a trait lists every non-closed carrier by the name a config writes
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Hooked
+
+          root Web with Hooked {
+            webApp {
+            }
+          }
+
+          root Lib with Hooked {
+            javaLib {
+            }
+          }
+
+          record Dep with Hooked {
+            name: String
+          }
+
+          /// Audits a body.
+          extension Audit for Hooked {
+            audit {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 17, character: 12 }
+    expectedHover:
+      contents: |-
+        **Audit** (extension)
+
+        - for `Hooked`
+        - applies to: `Dep`, `javaLib`, `webApp`
+
+        Audits a body.
+      range: [17, 10, 17, 15]
+
+  - name: hover on an extension for a root applies to that root alone
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Hooked
+
+          root Web with Hooked {
+            webApp {
+            }
+          }
+
+          root Lib with Hooked {
+            javaLib {
+            }
+          }
+
+          extension Deploy for Web {
+            deploy {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 12, character: 12 }
+    expectedHover:
+      contents: |-
+        **Deploy** (extension)
+
+        - for `Web`
+        - applies to: `webApp`
+      range: [12, 10, 12, 16]
+
+  - name: hover on an extension for an extension applies to that extension's body
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root App {
+            app {
+            }
+          }
+
+          extension Dependencies for App {
+            dependencies {
+            }
+          }
+
+          extension Snapshots for Dependencies {
+            snapshots {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 10, character: 14 }
+    expectedHover:
+      contents: |-
+        **Snapshots** (extension)
+
+        - for `Dependencies`
+        - applies to: `dependencies`
+      range: [10, 10, 10, 19]
+
+  - name: hover on a self-targeting extension applies to its own body
+    # See `docs/specs/extension-targets.md` §2.4.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          extension E for E {
+            e {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 0, character: 10 }
+    expectedHover:
+      contents: |-
+        **E** (extension)
+
+        - for `E`
+        - applies to: `e`
+      range: [0, 10, 0, 11]
+
+  - name: hover on an extension for a record spells the clause as written and the record by simple name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          package org.x
+
+          record Dep {
+            name: String
+          }
+
+          extension Pin for org.x.Dep {
+            pin {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 6, character: 11 }
+    expectedHover:
+      contents: |-
+        **org.x.Pin** (extension)
+
+        - for `org.x.Dep`
+        - applies to: `Dep`
+      range: [6, 10, 6, 13]
+
+  - name: hover on an extension for a root and a trait applies to the root while it carries the trait
+    # See `docs/specs/extension-targets.md` §2.3, for this scenario and the next.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Hooked
+
+          root Web with Hooked {
+            webApp {
+            }
+          }
+
+          root Lib with Hooked {
+            javaLib {
+            }
+          }
+
+          extension Audit for Web & Hooked {
+            audit {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 12, character: 12 }
+    expectedHover:
+      contents: |-
+        **Audit** (extension)
+
+        - for `Web` & `Hooked`
+        - applies to: `webApp`
+      range: [12, 10, 12, 15]
+
+  - name: hover on an extension for a root and a trait the root does not carry applies to nothing
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Hooked
+
+          root Web {
+            webApp {
+            }
+          }
+
+          root Lib with Hooked {
+            javaLib {
+            }
+          }
+
+          extension Audit for Web & Hooked {
+            audit {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 12, character: 12 }
+    expectedHover:
+      contents: |-
+        **Audit** (extension)
+
+        - for `Web` & `Hooked`
+        - applies to: nothing
+      range: [12, 10, 12, 15]
+
+  - name: hover on an extension for a trait omits a closed carrier from applies to
+    # See `docs/specs/extension-targets.md` §4.1.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Hooked
+
+          closed root Shut with Hooked {
+            shut {
+            }
+          }
+
+          root Open with Hooked {
+            open {
+            }
+          }
+
+          extension Audit for Hooked {
+            audit {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 12, character: 12 }
+    expectedHover:
+      contents: |-
+        **Audit** (extension)
+
+        - for `Hooked`
+        - applies to: `open`
+      range: [12, 10, 12, 15]
+
+  - name: hover on an extension for a trait qualifies two same-named records by package
+    # Two scopes written in a configuration by one name, in this scenario and the next (`appliesToLabels` in
+    # `SchemaDecls.kt` of `:xdl-lsp-core`).
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+
+          trait Hooked
+
+          record Dep with Hooked {
+            name: String
+          }
+
+          extension Audit for Hooked {
+            audit {
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+
+          import a
+
+          record Dep with Hooked {
+            name: String
+          }
+    cursor: { uri: "file:///a.xdls", line: 8, character: 12 }
+    expectedHover:
+      contents: |-
+        **a.Audit** (extension)
+
+        - for `Hooked`
+        - applies to: `Dep` (record a.Dep), `Dep` (record b.Dep)
+      range: [8, 10, 8, 15]
+
+  - name: hover on an extension for a trait qualifies a block name colliding with a record name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Hooked
+
+          root Host with Hooked {
+            dep {
+            }
+          }
+
+          record dep with Hooked {
+            x: Int
+          }
+
+          extension Audit for Hooked {
+            audit {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 11, character: 12 }
+    expectedHover:
+      contents: |-
+        **Audit** (extension)
+
+        - for `Hooked`
+        - applies to: `dep` (record dep), `dep` (root Host)
+      range: [11, 10, 11, 15]
+  # endregion
+
+  - name: hover on a for target that names a trait shows it as a trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Trait1
+
+          extension Foo for Trait1 {
+            foo {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 2, character: 20 }
+    expectedHover:
+      contents: "**Trait1** (trait)"
+      range: [2, 18, 2, 24]
+
+  - name: hover on a for target that names a root shows it as a root
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Host {
+            host {
+            }
+          }
+
+          extension Extra for Host {
+            extra {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 5, character: 21 }
+    expectedHover:
+      contents: "**Host** (root)"
+      range: [5, 20, 5, 24]
+
+  - name: hover on a for target that names a record shows it as a record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Sensor {
+            reading: Int
+          }
+
+          extension Probe for Sensor {
+            probe {
+            }
+          }
+    cursor: { uri: "file:///s.xdls", line: 4, character: 21 }
+    expectedHover:
+      contents: "**Sensor** (record)"
+      range: [4, 20, 4, 26]

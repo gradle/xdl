@@ -1,0 +1,7 @@
+build/
+.gradle/
+.kotlin/
+golden/out-*
+golden/jvm-err-*
+golden/gradle-err.txt
+golden/manifest.tsv

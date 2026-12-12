@@ -1,0 +1,648 @@
+# The conflicts of a list or map cell (`docs/specs/composable-defaults-spec.md` §5.4 and §6.4), projected into a
+# configuration that reaches the cell or leaves its property out. `composition-taxonomy.yaml` asserts the cells of the
+# environment, with no configuration.
+#
+# `composition-projection.yaml` projects two incomparable `append`s, under a configuration that leaves out, writes or
+# resets the property. Its scenario of the dump of §8 projects the poison of one key of a map (§2). This file does not
+# repeat them. Of the other poisons of a list cell between two incomparable contributors, it projects only that of two
+# seeds. Two `prepend`s get the detail of two `append`s, and two `reset`s or `restrict`s the detail of two seeds
+# (`detailFor` in `ContainerCellComposer.kt`). The projection writes the detail of every poison of a cell the same way
+# (`containerPoisonError` in `EvaluatorImpl.kt`).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Tags { tags: [String]? }
+        root Lib with Tags {
+          lib {
+            name: String
+          }
+        }
+        trait Versions { versions: [String: String]? }
+        root Catalog with Versions {
+          catalog {
+            name: String
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  # region Clean list cells
+  - name: "XC0 identity projected: an empty append never shows up, absent from config it still materializes cleanly"
+    contributors:
+      - documentName: plugin-empty
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append [] } }
+            ]
+          }
+      - documentName: plugin-real
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc0"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "xc0" (config)
+        tags: [String] (composed)
+          [0]: "x" (plugin-real, plugin)
+    configWarnings: ""
+
+  - name: "XC1 agreement projected: two incomparable, byte-identical appends — one instance stands, reached by an absent config"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc1"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "xc1" (config)
+        tags: [String] (composed)
+          [0]: "x" (plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "XC2 prepend vs append commute projected: opposite ends never contend, incomparable plugins both survive"
+    contributors:
+      - documentName: plugin-prepend
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { prepend ["p"] } }
+            ]
+          }
+      - documentName: plugin-append
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc2"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "xc2" (config)
+        tags: [String] (composed)
+          [0]: "p" (plugin-prepend, plugin)
+          [1]: "a" (plugin-append, plugin)
+    configWarnings: ""
+
+  - name: "XC3 remove commutes projected: two incomparable plugins each remove a DIFFERENT element below them"
+    contributors:
+      - documentName: plugin-base
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["x", "y"] }
+            ]
+          }
+      - documentName: plugin-a
+        layer: plugin
+        dependsOn: [plugin-base]
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-base]
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["y"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc3"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "xc3" (config)
+        tags: [String] (composed)
+          removed: "x" (removed by plugin-a, plugin; added by plugin-base, plugin)
+                   "y" (removed by plugin-b, plugin; added by plugin-base, plugin)
+    configWarnings: ""
+
+  - name: "XC4 escape (layer) projected: two RULE-side bare seeds at different layers compose cleanly, the higher layer's seed wins"
+    # The layers order the two seeds (`docs/specs/composable-defaults-spec.md` §2). The configuration leaves `tags`
+    # out, so that the seeds meet in the composition (`findSeedConflictBy` in `ContainerCellComposer.kt`), and not in
+    # the projection.
+    contributors:
+      - documentName: plugin-tags
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["low"] }
+            ]
+          }
+      - documentName: settings-tags
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags ["high"] }
+            ]
+          }
+    config: |
+      lib {
+        name "xc4-escape"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "xc4-escape" (config)
+        tags: [String] (composed)
+          [0]: "high" (settings-tags, settings)
+    configWarnings: ""
+
+  - name: "clean seal projected: a rule's restrict still silently locks out an ordinary config value"
+    # The control for the restrict collisions of a rule and the configuration in `invalid:`. The value of the
+    # configuration here is not a `restrict` (`docs/specs/composable-defaults-spec.md` §5.1 and §5.4).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "restrict-pin"
+        tags ["ignored"]
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "restrict-pin" (config)
+        tags: [String] (composed)
+          [0]: "x" (plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "clean seal projected: config's restrict AGREEING with the rule's composes silently"
+    # The control of agreement for the same restrict collisions.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "restrict-agree"
+        tags { restrict ["x"] }
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "restrict-agree" (config)
+        tags: [String] (composed)
+          [0]: "x" (plugin-a, plugin)
+    configWarnings: ""
+  # endregion
+
+  # region Clean map cells
+  - name: "XM0 identity projected: an empty put never shows up, absent from config it still materializes cleanly"
+    contributors:
+      - documentName: plugin-empty
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [:] } }
+            ]
+          }
+      - documentName: plugin-real
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm0"
+      }
+    definition: |
+      catalog (root Catalog)
+        name: String = "xm0" (config)
+        versions: [String: String] (composed)
+          "groovy": "4.0" (plugin-real, plugin)
+    configWarnings: ""
+
+  - name: "XM1 agreement projected: two incomparable, byte-identical puts — one instance stands (contrast: §8's dump shows the COMPARABLE agreement's '; also')"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm1"
+      }
+    definition: |
+      catalog (root Catalog)
+        name: String = "xm1" (config)
+        versions: [String: String] (composed)
+          "groovy": "4.0" (plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "XM2 disjoint keys commute projected: unrelated incomparable plugins accumulate safely"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [kotlin: "1.9"] } }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm2"
+      }
+    definition: |
+      catalog (root Catalog)
+        name: String = "xm2" (config)
+        versions: [String: String] (composed)
+          "groovy": "4.0" (plugin-a, plugin)
+          "kotlin": "1.9" (plugin-b, plugin)
+    configWarnings: ""
+  # endregion
+
+  # region Escapes from a poison of a map
+  # The configuration's descriptor is the top point of the fold (`docs/specs/composable-defaults-spec.md` §2), above
+  # every rule. The escapes from the poison of a map are in §6.4.
+
+  - name: "XM3 escape (previously untested anywhere): config put-ing exactly the poisoned key dissolves it"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0", junit: "5.10"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "5.0"] } }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm3-escape"
+        versions { put [groovy: "6.0"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' key "groovy" on root 'Catalog': plugin-a = "4.0" and plugin-b = "5.0" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    definition: |
+      catalog (root Catalog)
+        name: String = "xm3-escape" (config)
+        versions: [String: String] (composed)
+          "groovy": "6.0" (config; overrides plugin-a, plugin, plugin-b, plugin)
+          "junit": "5.10" (plugin-a, plugin)
+    configWarnings: ""
+
+  - name: "XM5 escape: a config reset dissolves a whole-MAP-cell poison — the map-side twin of the list-side escape"
+    # The cell poison is a conflict of two seeds.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "3.0"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "4.0"] }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm5-escape"
+        versions { reset [kotlin: "9.9"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' on root 'Catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    definition: |
+      catalog (root Catalog)
+        name: String = "xm5-escape" (config)
+        versions: [String: String] (composed)
+          "kotlin": "9.9" (config)
+    configWarnings: ""
+  # endregion
+
+invalid:
+  # region A restrict collision at a nested value
+  - name: "nested-leaf restrict-collision survives config touching the key with a non-resolving op"
+    # Two `restrict`s that an authority edge orders collide at the list value of the key `groovy`. An `append`,
+    # which resolves nothing, is written there in the configuration. Today that entry dissolves the poison that the
+    # composition computed (the `TODO` of `survivingLeafPoisons` in `EvaluatorImpl.kt`). The fold of the value with the
+    # configuration finds the collision again (`buildCleanMapEntry` in `ContainerProjection.kt`). The projection reports
+    # it as it reports a poison of a cell (`docs/specs/composable-defaults-spec.md` §6.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: [String]]? }
+          root Project with Deps {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { restrict ["a"] }] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { restrict ["b"] }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        deps { put [groovy: { append ["c"] }] }
+      }
+    defaultsWarnings: |
+      plugin-lower:3:12:conflicting defaults for property 'deps' key "groovy" on root 'Project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    # The error names the contributors in their canonical order (`compareContributorOrigin` in
+    # `ContainerProjection.kt`).
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' key "groovy" on 'project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value in this key's own value — drop one of the two restricts, or make their values agree)
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+        deps: [String: [String]] (composed)
+          "groovy": (poisoned: plugin-higher vs plugin-lower)
+    configWarnings: ""
+  # endregion
+
+  # region Poisons that only the projection finds
+  # The composition finds no poison in each cell, since the cell has one rule. The fold of the projection adds the
+  # configuration's descriptor above the rule (`docs/specs/composable-defaults-spec.md` §2), which makes the conflict.
+
+  - name: "XC9 NEW window inversion: a clean single-rule restrict + config's OWN reset poison ONLY at projection — :xdl-defaults never sees it"
+    # `containerWindowInversionError` in `EvaluatorImpl.kt` reports the `reset` of the configuration above the
+    # `restrict` of the rule (`docs/specs/composable-defaults-spec.md` §5.1).
+    #
+    # TODO: End the expected error with the structural resolutions when `containerWindowInversionError` writes them.
+    # Today it ends with the advice to set the value, although no value of the configuration resolves the inversion.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc9-new"
+        tags { reset ["z"] }
+      }
+    defaultsWarnings: ""
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'tags' on 'lib': a reset sits above a restrict — the floor discards the lock, the lock forbids the floor; set it explicitly to resolve the conflict
+
+  - name: "XC8 comparable at the CONFIG plane: config's own restrict differs from the rule's — poison at projection"
+    # The `restrict` of the configuration is above the `restrict` of the rule, with a different payload
+    # (`docs/specs/composable-defaults-spec.md` §5.4).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc8-config"
+        tags { restrict ["z"] }
+      }
+    defaultsWarnings: ""
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'tags' on 'lib': a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; drop one of the two restricts, or make their values agree
+
+  - name: "XM5 comparable at the CONFIG plane: config's own restrict differs from the rule's — poison at projection"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { restrict [groovy: "3.0"] } }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm5-config"
+        versions { restrict [groovy: "9.9"] }
+      }
+    defaultsWarnings: ""
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'versions' on 'catalog': a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; drop one of the two restricts, or make their values agree
+  # endregion
+
+  # region Poisons of a cell among the rules
+  # At each poisoned cell, a value that is not a `reset` is written in the configuration, or its property is left out.
+
+  - name: "XC4 seed vs seed projected: different payload poisons the cell, reached by an explicit non-reset config value"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["a"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["b"] }
+            ]
+          }
+    config: |
+      lib {
+        name "xc4"
+        tags ["z"]
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'tags' on 'lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+
+  - name: "XC9 reset above a restrict projected: a genuine ordering (not incomparability), reached by an explicit non-reset config value"
+    # TODO: Change the advice of the expected error when `containerPoisonError` in `EvaluatorImpl.kt` drops its advice
+    # for a comparable reset above a restrict. Today the error advises setting the value, although the configuration of
+    # this scenario sets it.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["y"] } }
+            ]
+          }
+    config: |
+      lib {
+        name "xc9"
+        tags ["z"]
+      }
+    defaultsWarnings: |
+      plugin-lower:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-higher and plugin-lower (a reset sits above a restrict — the floor discards the lock, the lock forbids the floor; this is a genuine ordering, not an incomparability — drop one of the two ops, or change which one ends up on top (reverse the dependency, or move one to a different layer))
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'tags' on 'lib': plugin-higher and plugin-lower (a reset sits above a restrict — the floor discards the lock, the lock forbids the floor; this is a genuine ordering, not an incomparability — drop one of the two ops, or change which one ends up on top (reverse the dependency, or move one to a different layer)); set it explicitly to resolve the conflict
+
+  - name: "XM4 seed vs seed projected: different payload map poisons the cell, reached by an explicit non-reset config value"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "3.0"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "4.0"] }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm4"
+        versions [groovy: "9.0"]
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' on root 'Catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'versions' on 'catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+
+  - name: "XM5 seal conflict projected: two incomparable resets, different E, poisons the cell — an ABSENT config property still materializes it"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { reset [groovy: "3.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { reset [groovy: "4.0"] } }
+            ]
+          }
+    config: |
+      catalog {
+        name "xm5"
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' on root 'Catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'versions' on 'catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+  # endregion

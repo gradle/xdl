@@ -1,0 +1,47 @@
+package acme.app
+
+record Limits {
+  /// # Maximum
+  max: Int?
+  /// # Minimum
+  min: Int?
+}
+
+record Res {
+  /// # CPUs
+  cpu: Int?
+  /// # Memory (MB)
+  memory: Int = 512
+  /// # Limits
+  limits: Limits?
+}
+
+record Box {
+  id: String
+  size: Int?
+}
+
+trait Big
+
+/// # Application
+root App with Big {
+  app {
+    /// # Replicas
+    a: Int?
+    /// # Resources
+    res: Res?
+    /// # Boxes
+    boxes: [Box]?
+  }
+}
+
+/// # Fast start
+extension Fast for Big {
+  fast {
+    /// # Start delay
+    delay: Int = 0
+    /// # Resources while starting
+    res: Res?
+    box: Box?
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "formatVersion": 9,
+  "kind": "build-scripts",
+  "build": {
+    "path": ":",
+    "rootDir": "__ROOT__"
+  },
+  "project": null,
+  "selectors": [
+    {
+      "kind": "config-scripts",
+      "root": "__ROOT__",
+      "glob": [
+        "**/*.gradle.xdl"
+      ],
+      "role": "config",
+      "paths": [
+        "__ROOT__/settings.gradle.xdl",
+        "__ROOT__/sub/build.gradle.xdl"
+      ]
+    },
+    {
+      "kind": "config-scripts",
+      "root": "__ROOT__",
+      "glob": [
+        "build.gradle.xdl"
+      ],
+      "role": "defaults",
+      "layer": "project"
+    },
+    {
+      "kind": "config-scripts",
+      "root": "__ROOT__",
+      "glob": [
+        "settings.gradle.xdl"
+      ],
+      "role": "defaults",
+      "layer": "settings"
+    }
+  ],
+  "members": [
+    {
+      "documentName": "settings-bootstrap.xdls",
+      "path": "__ROOT__/.gradle/xdl/bootstrap/settings-bootstrap.xdls",
+      "role": "library",
+      "readOnly": true,
+      "owner": "gradle-bootstrap"
+    }
+  ],
+  "pluginDefaults": [
+    {
+      "pluginId": "com.example.base",
+      "defaults": "defaults {\n  fixtureProject { name \"from-base\" }\n}",
+      "dependsOn": [
+        "com.example.core"
+      ]
+    }
+  ]
+}

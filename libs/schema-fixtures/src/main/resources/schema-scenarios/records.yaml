@@ -1,0 +1,147 @@
+# See `README.md`, "Record Types".
+
+- name: empty record
+  schema: |
+    record Empty {
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Empty" @1:1
+
+- name: record with single trait via with
+  schema: |
+    record Library with LibraryEntry {
+      group: String
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Library" @1:1
+        traits:
+          Ref "LibraryEntry" @1:21
+        Property "group" @2:3
+          Primitive String @2:10
+
+- name: record with intersection traits via with
+  schema: |
+    record M with A & B {
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "M" @1:1
+        traits:
+          Ref "A" @1:15
+          Ref "B" @1:19
+
+- name: record with qualified trait name
+  schema: |
+    record Library with foo.bar.LibraryEntry {
+      group: String
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Library" @1:1
+        traits:
+          Ref "foo.bar.LibraryEntry" @1:21
+        Property "group" @2:3
+          Primitive String @2:10
+
+- name: record with required and optional
+  schema: |
+    record Pizza {
+      name: String
+      tags: [Symbol]?
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Pizza" @1:1
+        Property "name" @2:3
+          Primitive String @2:9
+        Property "tags" optional @3:3
+          List @3:9
+            Primitive Symbol @3:10
+
+- name: record referenced from root
+  schema: |
+    record Pizza {
+      name: String
+    }
+    root Menu {
+      menu {
+        daily: Pizza
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Pizza" @1:1
+        Property "name" @2:3
+          Primitive String @2:9
+      Root "Menu" @4:1
+        Body "menu" @5:3
+          Property "daily" @6:5
+            Ref "Pizza" @6:12
+
+- name: list of record references
+  schema: |
+    record Pizza {
+      name: String
+    }
+    root Menu {
+      menu {
+        regulars: [Pizza]
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Pizza" @1:1
+        Property "name" @2:3
+          Primitive String @2:9
+      Root "Menu" @4:1
+        Body "menu" @5:3
+          Property "regulars" @6:5
+            List @6:15
+              Ref "Pizza" @6:16
+
+# region Commas
+# See `README.md`, "Properties".
+
+- name: record with inline comma-separated properties
+  schema: |
+    record Point { x: Int, y: Int }
+  ast: |
+    SchemaFile @1:1
+      Record "Point" @1:1
+        Property "x" @1:16
+          Primitive Int @1:19
+        Property "y" @1:24
+          Primitive Int @1:27
+
+- name: record with trailing comma
+  schema: |
+    record Pizza {
+      name: String,
+      size: Int,
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Pizza" @1:1
+        Property "name" @2:3
+          Primitive String @2:9
+        Property "size" @3:3
+          Primitive Int @3:9
+
+- name: record with leading comma and comma runs
+  schema: |
+    record R {
+      ,
+      a: Int,,
+      b: String
+      ,
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "R" @1:1
+        Property "a" @3:3
+          Primitive Int @3:6
+        Property "b" @4:3
+          Primitive String @4:6
+# endregion

@@ -1,0 +1,238 @@
+# The `closed` modifier on each kind of declaration that takes it, and `closed` as a name. Where the modifier stands is
+# in `README.md`, "Nested Extensibility". A closed declaration's `@line:column` is that of `closed`; see `TopLevelDecl`
+# in `:xdl-schema`. The scenarios of the modifier's syntax errors are in `errors-syntax.yaml`, and those of the other
+# structural keywords (`README.md`, "Names And Keywords") as names in `contextual-keywords.yaml`.
+
+- name: closed root
+  schema: |
+    closed root T {
+      t {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      closed Root "T" @1:1
+        Body "t" @2:3
+
+- name: closed record with a with-clause
+  schema: |
+    trait Hot
+
+    closed record R with Hot {
+      x: Int
+    }
+  ast: |
+    SchemaFile @1:1
+      Trait "Hot" @1:1
+      closed Record "R" @3:1
+        traits:
+          Ref "Hot" @3:22
+        Property "x" @4:3
+          Primitive Int @4:6
+
+- name: closed trait without a body
+  schema: |
+    closed trait Sealed
+  ast: |
+    SchemaFile @1:1
+      closed Trait "Sealed" @1:1
+
+- name: closed trait with a body
+  schema: |
+    closed trait Sealed {
+      x: Int
+    }
+  ast: |
+    SchemaFile @1:1
+      closed Trait "Sealed" @1:1
+        Property "x" @2:3
+          Primitive Int @2:6
+
+- name: closed extension with a with-clause and a for-clause
+  schema: |
+    trait Hot
+
+    trait Target
+
+    closed extension E with Hot for Target {
+      e {
+        x: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Trait "Hot" @1:1
+      Trait "Target" @3:1
+      closed Extension "E" @5:1
+        traits:
+          Ref "Hot" @5:25
+        targetTraits:
+          Ref "Target" @5:33
+        Body "e" @6:3
+          Property "x" @7:5
+            Primitive Int @7:8
+
+- name: doc comments precede the closed modifier
+  schema: |
+    /// A closed root.
+    /// Not extensible.
+    closed root T {
+      t {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      closed Root "T" @3:1
+        docs:
+          Doc @1:1
+            | A closed root.
+            | Not extensible.
+        Body "t" @4:3
+
+- name: closed and open declarations in one file
+  schema: |
+    trait Hot
+
+    closed trait Cold
+
+    root Open {
+      o {
+      }
+    }
+
+    closed root Shut {
+      s {
+      }
+    }
+
+    record OpenRec {
+      x: Int
+    }
+
+    closed record ShutRec {
+      x: Int
+    }
+
+    type Alias = Int
+  ast: |
+    SchemaFile @1:1
+      Trait "Hot" @1:1
+      closed Trait "Cold" @3:1
+      Root "Open" @5:1
+        Body "o" @6:3
+      closed Root "Shut" @10:1
+        Body "s" @11:3
+      Record "OpenRec" @15:1
+        Property "x" @16:3
+          Primitive Int @16:6
+      closed Record "ShutRec" @19:1
+        Property "x" @20:3
+          Primitive Int @20:6
+      TypeAlias "Alias" @23:1
+        Primitive Int @23:14
+
+# region Name positions
+- name: closed names a root, its body and its property
+  schema: |
+    root closed {
+      closed {
+        closed: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "closed" @1:1
+        Body "closed" @2:3
+          Property "closed" @3:5
+            Primitive Int @3:13
+
+- name: closed names a trait, and a with-clause references it
+  schema: |
+    trait closed
+
+    record R with closed {
+    }
+  ast: |
+    SchemaFile @1:1
+      Trait "closed" @1:1
+      Record "R" @3:1
+        traits:
+          Ref "closed" @3:15
+
+- name: closed names an extension target
+  schema: |
+    trait closed
+
+    extension E for closed {
+      e {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Trait "closed" @1:1
+      Extension "E" @3:1
+        targetTraits:
+          Ref "closed" @3:17
+        Body "e" @4:3
+
+- name: closed is a qualified-name segment
+  schema: |
+    import pkg.closed
+
+    record R {
+      x: pkg.closed
+    }
+  ast: |
+    SchemaFile @1:1
+      Import "pkg.closed" @1:1
+      Record "R" @3:1
+        Property "x" @4:3
+          Ref "pkg.closed" @4:6
+
+- name: closed names a union branch
+  # `closed` as the first branch, so that no `|` stands before it. After a `|`, the parser reads `closed` as it reads
+  # every structural keyword there; see `canStartBranchAfterDocs` in `:xdl-schema`.
+  schema: |
+    record closed {
+    }
+
+    type U = closed | Int
+  ast: |
+    SchemaFile @1:1
+      Record "closed" @1:1
+      TypeAlias "U" @4:1
+        Union @4:10
+          Branch @4:10
+            Ref "closed" @4:10
+          Branch @4:19
+            Primitive Int @4:19
+
+- name: closed declaration after a union with a trailing pipe
+  # See `canStartBranchAfterDocs` in `:xdl-schema`.
+  schema: |
+    type U = Int |
+    closed root T {
+      t {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "U" @1:1
+        Union @1:10
+          Branch @1:10
+            Primitive Int @1:10
+      closed Root "T" @2:1
+        Body "t" @3:3
+
+- name: closed trait after a union with a trailing pipe
+  schema: |
+    type U = Int |
+    closed trait Y
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "U" @1:1
+        Union @1:10
+          Branch @1:10
+            Primitive Int @1:10
+      closed Trait "Y" @2:1
+# endregion

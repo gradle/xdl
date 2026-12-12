@@ -1,0 +1,78 @@
+# See `docs/specs/visual-editor-model.md` §13. `Res` contains a `Res`, for the depth guard.
+schemas:
+  - name: app.xdls
+    text: |
+      /// # Resources
+      record Res {
+        /// # CPU
+        cpu: Int = 1
+        name: String
+        note: String?
+        next: Res?
+      }
+
+      extension Tune for Res {
+        tune {
+          level: Int = 3
+        }
+      }
+
+      root App {
+        app {
+          res: Res?
+          req: Res
+        }
+      }
+
+cases:
+  - name: an unset and a missing record show their properties, one level deep
+    config: |
+      app {}
+    model: |
+      app  root App  ACTIVE
+        res: Res?  NOT_SET
+          cpu "CPU": Int  INHERITED  = 1  (schema default)
+          name: String  MISSING
+          note: String?  NOT_SET
+          next: Res?  NOT_SET
+          +tune  extension Tune  AVAILABLE
+        req: Res  MISSING
+          ! missing required property 'req' on 'app'
+          cpu "CPU": Int  INHERITED  = 1  (schema default)
+          name: String  MISSING
+          note: String?  NOT_SET
+          next: Res?  NOT_SET
+          +tune  extension Tune  AVAILABLE
+
+  - name: once written the ids are the same, and the nested unset record shows one level
+    config: |
+      app {
+        res { name "n" }
+        req { name "r" }
+      }
+    model: |
+      app  root App  ACTIVE
+        res: Res?  SET_HERE  (config)
+          cpu "CPU": Int  INHERITED  = 1  (schema default)
+          name: String  SET_HERE  = "n"  (config)
+          note: String?  NOT_SET
+          next: Res?  NOT_SET
+            cpu "CPU": Int  INHERITED  = 1  (schema default)
+            name: String  MISSING
+            note: String?  NOT_SET
+            next: Res?  NOT_SET
+            +tune  extension Tune  AVAILABLE
+          +tune  extension Tune  AVAILABLE
+            level: Int  INHERITED  = 3  (schema default)
+        req: Res  SET_HERE  (config)
+          cpu "CPU": Int  INHERITED  = 1  (schema default)
+          name: String  SET_HERE  = "r"  (config)
+          note: String?  NOT_SET
+          next: Res?  NOT_SET
+            cpu "CPU": Int  INHERITED  = 1  (schema default)
+            name: String  MISSING
+            note: String?  NOT_SET
+            next: Res?  NOT_SET
+            +tune  extension Tune  AVAILABLE
+          +tune  extension Tune  AVAILABLE
+            level: Int  INHERITED  = 3  (schema default)

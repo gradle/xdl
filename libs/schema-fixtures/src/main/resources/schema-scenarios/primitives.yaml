@@ -1,0 +1,71 @@
+# See `README.md`, "Primitive Types".
+
+- name: bool property
+  schema: |
+    root T {
+      t {
+        x: Bool
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Bool @3:8
+
+- name: int property
+  schema: |
+    root T {
+      t {
+        x: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Int @3:8
+
+- name: float property
+  schema: |
+    root T {
+      t {
+        x: Float
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Float @3:8
+
+- name: string property
+  schema: |
+    root T {
+      t {
+        x: String
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive String @3:8
+
+- name: symbol property
+  schema: |
+    root T {
+      t {
+        x: Symbol
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Symbol @3:8

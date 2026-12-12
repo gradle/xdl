@@ -1,0 +1,11 @@
+// The build's convention plugin: resources every application starts from.
+plugin {
+  displayName "App conventions"
+  defaults [
+    app {
+      res { memory 1024, limits { min 1 } }
+      fast { res { memory 64 } }
+      boxes [{ id "d" }]
+    }
+  ]
+}

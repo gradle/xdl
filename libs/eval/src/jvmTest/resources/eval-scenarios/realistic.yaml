@@ -1,0 +1,202 @@
+# The examples of `README.md`, "Java Library With Dependencies" and "Gradle Version Catalogs", one in each scenario.
+
+valid:
+  - name: README example — Java Library with mixed dependency notations
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root JavaLibrary {
+            javaLib {
+              javaVersion: Int
+              dependencies: Dependencies
+            }
+          }
+
+          record Dependencies {
+            api: [DependencyNotation]?
+            implementation: [DependencyNotation]?
+          }
+
+          type DependencyNotation =
+            DependencyReference |
+            /// A rich dependency declaration.
+            Dependency |
+
+          type DependencyReference =
+            /// A version catalog reference such as :libs.gradle.tooling.api or a project reference such as :projects.core.
+            Symbol |
+            /// A GAV coordinate such as "org.gradle:tooling-api:9.5.0".
+            String |
+
+          record Dependency {
+            on: DependencyReference
+            transitive: Bool = true
+            because: String?
+            excludes: [String]?
+          }
+    config: |
+      javaLib {
+
+        javaVersion 8
+
+        dependencies {
+          implementation [
+            :libs.gradle.tooling.api,
+            :libs.gradle.declarative.dsl.tooling.models,
+            {
+              on :projects.core
+              transitive false
+              because "reasons"
+              excludes ["g:", "g:n", ":n"]
+            },
+          ]
+        }
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 8 (config)
+        dependencies: Dependencies (config)
+          implementation: [DependencyNotation] (config)
+            [0]: Symbol = :libs.gradle.tooling.api
+            [1]: Symbol = :libs.gradle.declarative.dsl.tooling.models
+            [2]: Dependency
+              on: DependencyReference = Symbol :projects.core (config)
+              transitive: Bool = false (config)
+              because: String = "reasons" (config)
+              excludes: [String] (config)
+                "g:"
+                "g:n"
+                ":n"
+
+  - name: README example — Gradle Version Catalogs
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root VersionCatalog {
+            versionCatalog {
+              versions: [String: VersionNotation]?
+              libraries: [String: LibraryNotation]?
+              bundles: [String: [String]]?
+              plugins: [String: PluginNotation]?
+            }
+          }
+
+          type PluginNotation =
+            /// "id:version"
+            String |
+            Plugin
+
+          record Plugin {
+            id: String
+            version: VersionNotation?
+          }
+
+          type LibraryNotation =
+            /// "group:name:version"
+            String |
+            Library
+
+          record Library {
+            group: String
+            name: String
+            version: VersionNotation
+          }
+
+          type VersionNotation =
+            /// A version number.
+            String |
+            /// A reference to a version declared in the file.
+            VersionRef |
+            /// Rich version contraints.
+            VersionConstraints
+
+          record VersionRef {
+            ref: String
+          }
+
+          record VersionConstraints {
+            strictly: String
+            prefer: String
+          }
+    config: |
+      versionCatalog {
+        versions [
+          groovy: "3.0.9",
+        ]
+
+        libraries [
+          acme1: "com.acme:lib:1.0",
+          groovy-core: {
+            group "org.codehaus.groovy"
+            name "groovy"
+            version { ref "groovy" }
+          },
+          groovy-json: {
+            group "org.codehaus.groovy"
+            name "groovy-json"
+            version { ref "groovy" }
+          },
+          groovy-nio: {
+            group "org.codehaus.groovy"
+            name "groovy-nio"
+            version { ref "groovy" }
+          },
+          commons-lang3: {
+            group "org.apache.commons"
+            name "commons-lang3"
+            version {
+              strictly "[3.8, 4.0["
+              prefer "3.9"
+            }
+          },
+        ]
+
+        plugins [
+          simple: "org.example:1.0",
+          acme: { id "org.acme.plugin" },
+          versioned: { id "org.versioned" version "1.0" }
+        ]
+
+        bundles [
+          groovy: ["groovy-core", "groovy-json", "groovy-nio"]
+        ]
+      }
+    definition: |
+      versionCatalog (root VersionCatalog)
+        versions: [String: VersionNotation] (config)
+          "groovy": String = "3.0.9"
+        libraries: [String: LibraryNotation] (config)
+          "acme1": String = "com.acme:lib:1.0"
+          "groovy-core": Library
+            group: String = "org.codehaus.groovy" (config)
+            name: String = "groovy" (config)
+            version: VersionNotation = VersionRef (config)
+              ref: String = "groovy" (config)
+          "groovy-json": Library
+            group: String = "org.codehaus.groovy" (config)
+            name: String = "groovy-json" (config)
+            version: VersionNotation = VersionRef (config)
+              ref: String = "groovy" (config)
+          "groovy-nio": Library
+            group: String = "org.codehaus.groovy" (config)
+            name: String = "groovy-nio" (config)
+            version: VersionNotation = VersionRef (config)
+              ref: String = "groovy" (config)
+          "commons-lang3": Library
+            group: String = "org.apache.commons" (config)
+            name: String = "commons-lang3" (config)
+            version: VersionNotation = VersionConstraints (config)
+              strictly: String = "[3.8, 4.0[" (config)
+              prefer: String = "3.9" (config)
+        bundles: [String: [String]] (config)
+          "groovy": [String]
+            "groovy-core"
+            "groovy-json"
+            "groovy-nio"
+        plugins: [String: PluginNotation] (config)
+          "simple": String = "org.example:1.0"
+          "acme": Plugin
+            id: String = "org.acme.plugin" (config)
+          "versioned": Plugin
+            id: String = "org.versioned" (config)
+            version: VersionNotation = String "1.0" (config)

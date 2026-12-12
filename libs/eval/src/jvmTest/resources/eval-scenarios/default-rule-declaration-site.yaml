@@ -1,0 +1,356 @@
+# See `docs/specs/defaults-as-typed-data.md` §3.3, `docs/specs/presets-spec.md` §2, and `README.md`,
+# "The `[default]` Property And Defaults Rules". The checks are `resolvePropertyList`, `checkNoDefaultRuleBranch` and
+# `checkNoDefaultRuleCarrier` in `RegistryBuilder.kt`.
+#
+# Each invalid scenario has a `config`, which the scenario format requires, although the build fails before
+# `EvalScenarioRunner` reads the configuration.
+
+invalid:
+  - name: bare default (not a list) is rejected
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              defaults: default
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:3:15:'default' may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'); found 'default'
+
+  - name: a nested list of default ([[default]]) is rejected
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              defaults: [[default]]
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:3:15:'default' may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'); found '[[default]]'
+
+  # region Union branches
+  # See `checkNoDefaultRuleBranch` in `RegistryBuilder.kt`.
+
+  - name: a bare default union branch is rejected, even in an alias no property uses
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = default | Int
+          root Lib {
+            lib {
+            }
+          }
+    config: "lib {}"
+    buildErrors: |
+      schema.xdls:1:10:union branch 'default' is not allowed: 'default' is a quotation type with no value for a branch to be selected by; it may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'), typing a property of a root (directly or via a trait it carries)
+
+  - name: "a [default] union branch is rejected"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = [default] | Int
+          root Lib {
+            lib {
+            }
+          }
+    config: "lib {}"
+    buildErrors: |
+      schema.xdls:1:10:union branch '[default]' is not allowed: 'default' is a quotation type with no value for a branch to be selected by; it may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'), typing a property of a root (directly or via a trait it carries)
+
+  - name: "a [String: default] union branch is rejected — even the sanctioned shape is not a branch"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = [String: default] | Int
+          root Lib {
+            lib {
+            }
+          }
+    config: "lib {}"
+    buildErrors: |
+      schema.xdls:1:10:union branch '[String: default]' is not allowed: 'default' is a quotation type with no value for a branch to be selected by; it may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'), typing a property of a root (directly or via a trait it carries)
+
+  - name: default twice is rejected at the FIRST branch, not as a branch collision
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = default | default
+          root Lib {
+            lib {
+            }
+          }
+    config: "lib {}"
+    buildErrors: |
+      schema.xdls:1:10:union branch 'default' is not allowed: 'default' is a quotation type with no value for a branch to be selected by; it may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'), typing a property of a root (directly or via a trait it carries)
+
+  - name: default inside a nested union alias is rejected at the inner alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = Inner | Bool
+          type Inner = default | Int
+          root Lib {
+            lib {
+            }
+          }
+    config: "lib {}"
+    buildErrors: |
+      schema.xdls:2:14:union branch 'default' is not allowed: 'default' is a quotation type with no value for a branch to be selected by; it may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'), typing a property of a root (directly or via a trait it carries)
+
+  - name: a property typed by a default-carrying union alias reports the union message
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type X = default | String
+          root Host {
+            host {
+              defaults: X
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:1:10:union branch 'default' is not allowed: 'default' is a quotation type with no value for a branch to be selected by; it may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'), typing a property of a root (directly or via a trait it carries)
+  # endregion
+
+  - name: "default as the value of a non-String-keyed map ([Int: default]) is rejected"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              presets: [Int: default]
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:3:14:'default' may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'); found '[Int: default]'
+
+  - name: "default at map key position ([default: String]) is rejected"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              presets: [default: String]
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:3:14:'default' may only be used as the element type of a list ('[default]') or the value type of a String-keyed map ('[String: default]'); found '[default: String]'
+
+  - name: "[default] declared directly on a record is rejected"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R {
+            defaults: [default]?
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:1:1:'[default]'-typed property 'defaults' is not allowed on record 'R'; a defaults slot may only be declared on a root (directly or via a trait it carries)
+
+  - name: "[default] declared directly on an extension is rejected"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait T
+          extension Ext for T {
+            ext {
+              defaults: [default]?
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:2:1:'[default]'-typed property 'defaults' is not allowed on extension 'Ext'; a defaults slot may only be declared on a root (directly or via a trait it carries)
+
+  - name: "[default] inherited via trait merge onto a record is rejected (the trap)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Defaults {
+            defaults: [default]?
+          }
+          record R with Defaults {
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:4:1:'[default]'-typed property 'defaults' is not allowed on record 'R'; a defaults slot may only be declared on a root (directly or via a trait it carries)
+
+  - name: "[default] inherited via trait merge onto an extension is rejected"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Defaults {
+            defaults: [default]?
+          }
+          trait T
+          extension Ext with Defaults for T {
+            ext {
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:5:1:'[default]'-typed property 'defaults' is not allowed on extension 'Ext'; a defaults slot may only be declared on a root (directly or via a trait it carries)
+
+  - name: "[String: default] declared directly on a record is rejected (the presets carrier form)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R {
+            presets: [String: default]?
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:1:1:'[String: default]'-typed property 'presets' is not allowed on record 'R'; a presets slot may only be declared on a root (directly or via a trait it carries)
+
+  - name: "[String: default] declared directly on an extension is rejected (the presets carrier form)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait T
+          extension Ext for T {
+            ext {
+              presets: [String: default]?
+            }
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:2:1:'[String: default]'-typed property 'presets' is not allowed on extension 'Ext'; a presets slot may only be declared on a root (directly or via a trait it carries)
+
+  - name: "[String: default] inherited via trait merge onto a record is rejected (the trap, presets form)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Presets {
+            presets: [String: default]?
+          }
+          record R with Presets {
+          }
+    config: "host {}"
+    buildErrors: |
+      schema.xdls:4:1:'[String: default]'-typed property 'presets' is not allowed on record 'R'; a presets slot may only be declared on a root (directly or via a trait it carries)
+
+valid:
+  - name: "[default] declared directly on a root is legal"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+      }
+    definition: |
+      host (root Host)
+
+  - name: "[default] declared on a trait and carried by a root via with is legal (the bootstrap shape)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Defaults {
+            defaults: [default]?
+          }
+          root Settings with Defaults {
+            settings {
+            }
+          }
+    config: |
+      settings {
+      }
+    definition: |
+      settings (root Settings)
+
+  - name: "[String: default] declared directly on a root is legal (the presets shape)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    config: |
+      host {
+      }
+    definition: |
+      host (root Host)
+
+  - name: "[String: default] declared on a trait and carried by a root via with is legal (the bootstrap shape)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Presets {
+            presets: [String: default]?
+          }
+          root Settings with Presets {
+            settings {
+            }
+          }
+    config: |
+      settings {
+      }
+    definition: |
+      settings (root Settings)
+
+  - name: "[String: default] assigned an empty map dumps the property header with no rules"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    config: |
+      host {
+        presets [:]
+      }
+    definition: |
+      host (root Host)
+        presets: [String: default] (config)
+
+  # region Transparent aliases
+  # See the shape check in `resolvePropertyList` in `RegistryBuilder.kt`.
+
+  - name: "a transparent alias to [default] is a legal root property type"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Rules = [default]
+          type NamedRules = [String: default]
+          root Host {
+            host {
+              defaults: Rules?
+              presets: NamedRules?
+            }
+          }
+    config: |
+      host {
+      }
+    definition: |
+      host (root Host)
+
+  - name: "a transparent alias to bare default is legal wherever bare default would be"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type D = default
+          root Host {
+            host {
+              defaults: [D]?
+              presets: [String: D]?
+            }
+          }
+    config: |
+      host {
+      }
+    definition: |
+      host (root Host)
+  # endregion

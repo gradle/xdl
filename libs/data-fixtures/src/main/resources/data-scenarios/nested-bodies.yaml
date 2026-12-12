@@ -1,0 +1,53 @@
+- name: dependencies inside javaLib
+  source: |
+    javaLib {
+      javaVersion 8
+      dependencies {
+        api ["a", "b"]
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "javaLib" @1:1
+        Property "javaVersion" @2:3
+          IntValue 8 @2:15
+        Property "dependencies" @3:3
+          Record @3:16
+            Property "api" @4:5
+              List @4:9
+                StringValue "a" @4:10
+                StringValue "b" @4:15
+
+- name: deeply nested records
+  source: |
+    a {
+      b {
+        c {
+          d 1
+        }
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a" @1:1
+        Property "b" @2:3
+          Record @2:5
+            Property "c" @3:5
+              Record @3:7
+                Property "d" @4:7
+                  IntValue 1 @4:9
+
+- name: webApp with hotReload
+  source: |
+    webApp {
+      hotReload {
+        reloadDelayMs 200
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "webApp" @1:1
+        Property "hotReload" @2:3
+          Record @2:13
+            Property "reloadDelayMs" @3:5
+              IntValue 200 @3:19

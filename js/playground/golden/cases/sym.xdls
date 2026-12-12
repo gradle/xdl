@@ -1,0 +1,15 @@
+type Mode = Symbol where it in [:fast, :safe]
+type Channel = Symbol where it in [:release.stable, :release.beta]
+record Pin {
+  rev: String
+}
+/// A symbol set beside a record branch: completing inside a symbol literal gives every item
+/// the literal's own replace range, the record scaffold included.
+type Track = Pin | Channel
+root M {
+  m {
+    mode: Mode
+    level: Int = 1
+    track: Track?
+  }
+}

@@ -1,0 +1,203 @@
+# Qualified heads, such as `a.Dep { … }`, at the two positions that `:xdl-eval` reads (`docs/specs/root-block-names.md`
+# §2.1 for the top level, `docs/specs/defaults-as-typed-data.md` §3.1 for a typed record). `qualified-heads.yaml` in
+# `:data-fixtures` tests their parse. See also `qualifiedTopLevelRoot` in `EvaluatorImpl.kt`, and `README.md`,
+# "Typed Record Definition".
+#
+# The dump writes a branch by its label (`renderTypeName`), `R` and not `a.R`.
+
+environment:
+  schemas:
+    - documentName: a.xdls
+      schema: |
+        package a
+        record R { av: Int? }
+        root JavaLibrary {
+          javaLib {
+            name: String?
+          }
+        }
+    - documentName: b.xdls
+      schema: |
+        package b
+        record S { bv: Int? }
+    - documentName: main.xdls
+      schema: |
+        package main
+        import a
+        import b
+        type U = a.R | b.S
+        record Dep { version: String }
+        root T {
+          t {
+            u: U?
+            us: [U]?
+            um: [String: U]?
+            dep: Dep?
+          }
+        }
+
+valid:
+  - name: a qualified block name names its root at top level
+    config: |
+      a.javaLib {
+        name "lib"
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        name: String = "lib" (config)
+
+  - name: a qualified block name at top level reaches the root's whole body
+    config: |
+      main.t {
+        u a.R { av 1 }
+      }
+    definition: |
+      t (root T)
+        u: U = R (config)
+          av: Int = 1 (config)
+
+  - name: a qualified typed-record head selects its union branch by qname
+    config: |
+      t {
+        u a.R { av 1 }
+      }
+    definition: |
+      t (root T)
+        u: U = R (config)
+          av: Int = 1 (config)
+
+  - name: a bare typed-record head still selects by simple name
+    config: |
+      t {
+        u R { av 2 }
+      }
+    definition: |
+      t (root T)
+        u: U = R (config)
+          av: Int = 2 (config)
+
+  - name: a qualified head in a list element selects its branch
+    # This scenario and the next select both branches by their qualified names, so that neither passes by taking the
+    # first branch of the union.
+    config: |
+      t {
+        us [
+          a.R { av 3 },
+          b.S { bv 4 },
+        ]
+      }
+    definition: |
+      t (root T)
+        us: [U] (config)
+          [0]: R
+            av: Int = 3 (config)
+          [1]: S
+            bv: Int = 4 (config)
+
+  - name: a qualified head at a map value selects its branch
+    config: |
+      t {
+        um [
+          "one": a.R { av 5 },
+          "two": b.S { bv 6 },
+        ]
+      }
+    definition: |
+      t (root T)
+        um: [String: U] (config)
+          "one": R
+            av: Int = 5 (config)
+          "two": S
+            bv: Int = 6 (config)
+
+invalid:
+  - name: a root's type qname at top level names the block name that would resolve
+    config: |
+      a.JavaLibrary {
+        name "lib"
+      }
+    evalErrors: |
+      config:1:1:'a.JavaLibrary' is not a valid root; a top-level body names a root by its block name; did you mean 'a.javaLib'?
+
+  - name: a qualified top-level head naming a record is no root
+    config: |
+      a.R {
+        av 1
+      }
+    evalErrors: |
+      config:1:1:'a.R' is not a valid root
+
+  - name: a misspelled qualified block name suggests that package's qualified block names
+    # See `qualifiedTopLevelRoot` in `EvaluatorImpl.kt`.
+    config: |
+      a.javaLbi {
+        name "lib"
+      }
+    evalErrors: |
+      config:1:1:'a.javaLbi' is not a valid root; did you mean 'a.javaLib'?
+
+  - name: a block name qualified with the wrong package names no root
+    config: |
+      b.javaLib {
+        name "lib"
+      }
+    evalErrors: |
+      config:1:1:'b.javaLib' is not a valid root
+
+  - name: a compound top-level head is no root, qualified components or not
+    config: |
+      a.R & b.S {
+        av 1
+      }
+    evalErrors: |
+      config:1:1:'a.R & b.S' is not a valid root
+
+  - name: a type qname whose block name its package declares twice suggests nothing
+    # A block name that the package `d` declares twice, which has no qualified spelling
+    # (`SchemaRegistry.qualifiedBlockNameOf`). The rule is in `docs/specs/root-block-names.md` §1.3, §4.2 and §5.2,
+    # and `root-block-names.yaml` has its other scenarios.
+    schemas: &samePackageBlockNames
+      - documentName: d.xdls
+        schema: |
+          package d
+          root One {
+            app {
+              one: Int?
+            }
+          }
+          root Two {
+            app {
+              two: Int?
+            }
+          }
+    config: |
+      d.One { }
+    evalErrors: |
+      config:1:1:'d.One' is not a valid root; a top-level body names a root by its block name
+    warnings: &samePackageWarnings |
+      d.xdls:3:3:roots 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare block name 'app'; they cannot be qualified apart, so one of them must be renamed before a top-level body can use it
+      d.xdls:8:3:roots 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare block name 'app'; they cannot be qualified apart, so one of them must be renamed before a top-level body can use it
+
+  - name: a qualified block name its package declares twice picks neither root
+    schemas: *samePackageBlockNames
+    config: |
+      d.app { }
+    evalErrors: |
+      config:1:1:ambiguous block name 'd.app': 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare this block name; they cannot be qualified apart, so one of them must be renamed
+    warnings: *samePackageWarnings
+
+  - name: a qualified head naming a record in the wrong package matches no branch
+    config: |
+      t {
+        u b.R { av 1 }
+      }
+    evalErrors: |
+      config:2:5:'b.R' is not a valid branch of union [R, S]
+
+  - name: a qualified head at a record-typed property is still not union disambiguation
+    config: |
+      t {
+        dep main.Dep { version "1" }
+      }
+    evalErrors: |
+      config:2:7:expected Dep; got 'main.Dep {...}'

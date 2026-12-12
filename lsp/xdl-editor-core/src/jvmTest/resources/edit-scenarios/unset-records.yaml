@@ -1,0 +1,62 @@
+# See `docs/specs/visual-editor-model.md` §13 and `docs/specs/visual-editor-edits.md` §7.6.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        next: Res?
+      }
+
+      extension Tune for Res {
+        tune {
+          level: Int = 3
+        }
+      }
+
+      root App {
+        app {
+          res: Res?
+        }
+      }
+
+cases:
+  - name: a property of an unset record is not edited
+    config: |
+      app {}
+    op: {op: set, node: res.cpu, literal: "4"}
+    refused: add 'res' to edit 'res.cpu'
+
+  - name: an extension shown under an unset record is not activated
+    config: |
+      app {}
+    op: {op: activate, node: res.tune}
+    refused: add 'res' to edit 'res.tune'
+
+  - name: a record shown under an unset record is not added
+    config: |
+      app {}
+    op: {op: add, node: res.next}
+    refused: add 'res' to edit 'res.next'
+
+  - name: the unset record itself is added
+    config: |
+      app {
+      }
+    op: {op: add, node: res}
+    result: |
+      app {
+        res {}
+      }
+
+  - name: once written, the same id is edited
+    config: |
+      app {
+        res {}
+      }
+    op: {op: set, node: res.cpu, literal: "4"}
+    result: |
+      app {
+        res {
+          cpu 4
+        }
+      }

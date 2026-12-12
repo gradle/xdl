@@ -1,0 +1,25 @@
+id: T01
+class: concurrent-edit
+title: 'a label added while the file changes'
+workspace: p-lists
+prompt: |
+  Add the label d to the documentation site.
+outcome: edit
+midTask:
+  docs/build.gradle.xdl:
+    - from: 'labels ["a", "b", "c"]'
+      to: 'labels ["a", "b", "c", "z"]'
+expected:
+  docs/build.gradle.xdl: |
+    // The documentation site.
+    app {
+      labels ["a", "b", "c", "z", "d"]
+    }
+wrong:
+  - why: 'written from the text before the user added z, which it loses'
+    files:
+      docs/build.gradle.xdl: |
+        // The documentation site.
+        app {
+          labels ["a", "b", "c", "d"]
+        }

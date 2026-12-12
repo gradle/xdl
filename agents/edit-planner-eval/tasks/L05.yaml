@@ -1,0 +1,26 @@
+id: L05
+class: lossy-switch
+title: 'the docs generator on the lib8 preset, resources dropped'
+workspace: p-apply-presets
+source: 'apply-presets.yaml: a preset of another root drops what that root does not declare'
+prompt: |
+  Switch the docs generator over to the lib8 setup from settings. Losing its resources block is fine.
+outcome: edit
+expected:
+  docs/build.gradle.xdl: |
+    // The docs generator.
+    lib8 {
+      port 1
+    }
+wrong:
+  - why: 'writes the library root by hand instead of using the preset, so it misses the preset''s name'
+    files:
+      docs/build.gradle.xdl: |
+        // The docs generator.
+        lib {
+          port 1
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'lib8: lib { name "eight" }'
+      to: 'lib8: lib { name "eight-two" }'

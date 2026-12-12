@@ -1,0 +1,5 @@
+// The order service.
+app {
+  port 1
+  owner "me"
+}

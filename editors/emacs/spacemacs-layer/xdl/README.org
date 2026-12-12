@@ -1,0 +1,57 @@
+#+TITLE: xdl layer
+
+* Description
+
+This layer gives Spacemacs two tree-sitter major modes for the XDL
+languages, and starts the language server =xdl-lsp= in both with
+eglot:
+
+- =xdls-ts-mode= for the schema language (=.xdls= files);
+- =xdl-ts-mode= for the configuration language (=.xdl= files).
+
+The modes use the tree-sitter grammars under =tree-sitter/= of the
+repository, which you build once with
+=./gradlew :tree-sitter:rebuildGrammars=. They require Emacs 29 or
+later, built with tree-sitter (=treesit.el=). The server, its options,
+formatting and troubleshooting are in =editors/emacs/README.md= of the
+repository.
+
+The layer starts the server of the build's Gradle, which
+=./gradlew --quiet --print-tools-path= names, and else =xdl-lsp= on
+=PATH=. It asks once for each wrapper before it runs it, and keeps the
+answer. =xdl-lsp-program= names another server, and =xdl-lsp-gradlew=
+sets the question. Both are in "How the layer finds the server" of
+=editors/emacs/README.md=.
+
+* Install
+
+1. Build the grammars, from the root of the repository:
+   #+BEGIN_SRC sh
+   ./gradlew :tree-sitter:rebuildGrammars
+   #+END_SRC
+2. Add the parent directory of this layer to the layer path, in your
+   =dotspacemacs/layers=, with the path of your checkout of the
+   repository:
+   #+BEGIN_SRC emacs-lisp
+   (setq-default
+     dotspacemacs-configuration-layer-path
+       '("/path/to/xdl/editors/emacs/spacemacs-layer/"))
+   #+END_SRC
+3. Add =xdl= to =dotspacemacs-configuration-layers=.
+4. Press =SPC f e R= to reload the configuration, then open a =.xdls=
+   or =.xdl= file.
+
+When a mode first loads, it links the compiled grammar
+(=tree-sitter/tree-sitter-<lang>/<lang>.so=) into the =tree-sitter/=
+directory of =user-emacs-directory=, such as =~/.emacs.d/tree-sitter/=.
+The link has the name Emacs looks for, =libtree-sitter-<lang>.so=. A
+later =rebuildGrammars= replaces the file the link points at, so it
+needs no new link.
+
+* Folding
+
+The third-party =treesit-fold= package folds nothing in these modes
+today. It folds only the modes of its =treesit-fold-range-alist=, which
+has no entry for =xdls-ts-mode= or =xdl-ts-mode=. It does not read the
+=folds.scm= queries of the grammars. =M-x treesit-fold-mode= then does
+nothing in their buffers, until you add an entry for each mode.

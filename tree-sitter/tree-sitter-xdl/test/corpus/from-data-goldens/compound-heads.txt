@@ -1,0 +1,181 @@
+==================
+compound head at top level
+==================
+
+Component & Testable {
+  runTests true
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier)
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (bool_literal))))
+
+==================
+compound head on a subsequent top-level body
+==================
+
+foo {
+}
+A & B {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier)))
+  (named_block
+    name: (scope_expr
+      (identifier)
+      (identifier))))
+
+==================
+compound head at value position
+==================
+
+foo {
+  p A & B {
+    x 1
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (named_block
+        name: (scope_expr
+          (identifier)
+          (identifier))
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))))))
+
+==================
+compound head as the first list element
+==================
+
+settings {
+  defaults [
+    Component & Testable { runTests true }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier)
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (bool_literal)))))))
+
+==================
+compound head as a later list element
+==================
+
+settings {
+  defaults [
+    javaLib { debug true }
+    Component & Testable { runTests true }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (bool_literal)))
+        (named_block
+          name: (scope_expr
+            (identifier)
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (bool_literal)))))))
+
+==================
+three-name compound head
+==================
+
+settings {
+  defaults [
+    A & B & C { x 1 }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier)
+            (identifier)
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))))))
+
+==================
+newline after the ampersand
+==================
+
+settings {
+  defaults [
+    A &
+      B { x 1 }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier)
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (int_literal)))))))

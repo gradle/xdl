@@ -1,0 +1,10 @@
+main
+
+@StableContract public fun interface xdl.lsp.planner.ClassRefSlotsProvider
+  public abstract fun over(registry: xdl.eval.SchemaRegistry, index: xdl.lsp.SchemaIndex): xdl.editor.ClassRefSlots
+
+object xdl.lsp.planner.PlannerCommands
+  @StableContract public final const val EDITOR_MODEL: kotlin.String = "xdl.editorModel"
+
+class xdl.lsp.planner.PlannerServerExtension
+  @StableContract public constructor(classRefs: xdl.lsp.planner.ClassRefSlotsProvider? = ...)

@@ -1,0 +1,188 @@
+# The poison of one leaf of a map value (`docs/specs/composable-defaults-spec.md` §2 and §6.4), projected into a
+# configuration. Every contributor is at the plugin layer with no `dependsOn`, so two contributors are incomparable.
+
+invalid:
+  - name: "B9.2 [K:Record] leaf conflict projects — module poisons, ref sibling survives"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  ref "1.0" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "h"  ref "1.0" }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'libs' key "groovy" leaf 'module' on root 'T': plugin-a = "g" and plugin-b = "h" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'libs' key "groovy" leaf 'module' on 't': plugin-a = "g" and plugin-b = "h" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        libs: [String: Lib] (composed)
+          "groovy": Lib (plugin-b, plugin)
+            module: String (poisoned: plugin-a = "g" vs plugin-b = "h")
+            ref: String = "1.0" (plugin default for root t)
+
+  - name: "B9.2 [K:Record] with a [T]-leaf — same-plane append conflict poisons only the tags leaf"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]?  name: String? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { append ["x"] }  name "n" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { append ["y"] }  name "n" }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'tags' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' on 't': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append)); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            tags: [String] (poisoned: plugin-a vs plugin-b)
+            name: String = "n" (plugin default for root t)
+
+  - name: "B9.2 [K:Record] with a [K2:V]-leaf — same-sub-key conflict poisons only that sub-key"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String: String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { put [x: "1", y: "9"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { put [x: "2"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'tags' key "x" on root 'T': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' key "x" on 't': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            tags: [String: String] (composed)
+              "x": (poisoned: plugin-a = "1" vs plugin-b = "2")
+              "y": "9" (plugin-a, plugin)
+
+  - name: "B9.2 depth-2 nested record — inner.a poisons, inner.b survives"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { a: String?  b: String? }
+          record Outer { inner: Inner? }
+          root T { t { m: [String: Outer]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { inner { a "1"  b "x" } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { inner { a "2"  b "x" } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'm' key "k" leaf 'inner' leaf 'a' on root 'T': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'm' key "k" leaf 'inner' leaf 'a' on 't': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+
+valid:
+  - name: "B9.2 config putting the poisoned leaf dissolves it; the sibling stays a default"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  ref "1.0" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "h"  ref "1.0" }] } }
+            ]
+          }
+    config: |
+      t { libs { put [groovy: { module "x" }] } }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'libs' key "groovy" leaf 'module' on root 'T': plugin-a = "g" and plugin-b = "h" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    definition: |
+      t (root T)
+        libs: [String: Lib] (composed)
+          "groovy": Lib (config)
+            module: String = "x" (config)
+            ref: String = "1.0" (plugin default for root t)

@@ -1,0 +1,4 @@
+// The web front end.
+app {
+  services [{ name "a" }, { name "b" }]
+}

@@ -1,0 +1,49 @@
+main
+
+class xdl.editor.model.ClassRef
+  @StableContract public constructor(supertype: kotlin.String? = ..., nestedAllowed: kotlin.Boolean = ...)
+
+@StableContract public sealed interface xdl.editor.model.Control
+  sealed subclasses: xdl.editor.model.Control.Bool, xdl.editor.model.Control.Choice, xdl.editor.model.Control.Extension, xdl.editor.model.Control.ListOf, xdl.editor.model.Control.MapOf, xdl.editor.model.Control.Number, xdl.editor.model.Control.Record, xdl.editor.model.Control.Text, xdl.editor.model.Control.Union
+
+@StableContract public final data class xdl.editor.model.Control.ListOf : xdl.editor.model.Control
+  public constructor(element: xdl.editor.model.Control)
+  public final val element: xdl.editor.model.Control
+  public final operator fun component1(): xdl.editor.model.Control
+  public final fun copy(element: xdl.editor.model.Control = ...): xdl.editor.model.Control.ListOf
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.editor.model.Control.Text : xdl.editor.model.Control
+  public constructor(symbol: kotlin.Boolean, pattern: kotlin.String? = ..., minLength: kotlin.Int? = ..., maxLength: kotlin.Int? = ..., classRef: xdl.editor.model.ClassRef? = ...)
+  public final val classRef: xdl.editor.model.ClassRef?
+  public final val maxLength: kotlin.Int?
+  public final val minLength: kotlin.Int?
+  public final val pattern: kotlin.String?
+  public final val symbol: kotlin.Boolean
+  public final operator fun component1(): kotlin.Boolean
+  public final operator fun component2(): kotlin.String?
+  public final operator fun component3(): kotlin.Int?
+  public final operator fun component4(): kotlin.Int?
+  public final operator fun component5(): xdl.editor.model.ClassRef?
+  public final fun copy(symbol: kotlin.Boolean = ..., pattern: kotlin.String? = ..., minLength: kotlin.Int? = ..., maxLength: kotlin.Int? = ..., classRef: xdl.editor.model.ClassRef? = ...): xdl.editor.model.Control.Text
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.editor.model.EditorModel
+  @StableContract public final val root: xdl.editor.model.Node?
+
+@StableContract public object xdl.editor.model.EditorModelJson
+  public final fun decode(json: xdl.json.Json): xdl.editor.model.EditorModel
+  public final fun encode(model: xdl.editor.model.EditorModel): xdl.json.Json.Obj
+
+class xdl.editor.model.Node
+  @StableContract public final val children: kotlin.collections.List<xdl.editor.model.Node>
+  @StableContract public final val id: kotlin.String
+  @StableContract public final val name: kotlin.String
+  @StableContract public final val type: xdl.editor.model.TypeInfo
+
+class xdl.editor.model.TypeInfo
+  @StableContract public final val control: xdl.editor.model.Control

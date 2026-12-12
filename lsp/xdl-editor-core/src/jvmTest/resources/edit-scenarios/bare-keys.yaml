@@ -1,0 +1,191 @@
+# See `docs/specs/visual-editor-edits.md` §7.3, "A new key's text". `env` gets entries from the plugin.
+schemas:
+  - name: app.xdls
+    text: |
+      type Name = String where it matches r"^[a-z-]+$"
+
+      root Host {
+        host {
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+      root App {
+        app {
+          env: [String: String]?
+          extra: [String: Int]?
+          named: [Name: Int]?
+          flags: [Symbol: Bool]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            env { put ["A": "1"] }
+          }
+        ]
+      }
+
+cases:
+  # region addEntry
+
+  - name: an identifier key is written bare
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '"k"', literal: "1"}
+    select: 'extra["k"]'
+    result: |
+      app {
+        extra [k: 1]
+      }
+
+  - name: a hyphenated identifier key is written bare
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '"groovy-core"', literal: "1"}
+    select: 'extra["groovy-core"]'
+    result: |
+      app {
+        extra [groovy-core: 1]
+      }
+
+  - name: a key with a space stays quoted
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '"has space"', literal: "1"}
+    select: 'extra["has space"]'
+    result: |
+      app {
+        extra ["has space": 1]
+      }
+
+  - name: a key starting with a digit stays quoted
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '"1abc"', literal: "1"}
+    select: 'extra["1abc"]'
+    result: |
+      app {
+        extra ["1abc": 1]
+      }
+
+  - name: a reserved word key stays quoted
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '"true"', literal: "1"}
+    select: 'extra["true"]'
+    result: |
+      app {
+        extra ["true": 1]
+      }
+
+  - name: the empty key stays quoted
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '""', literal: "1"}
+    select: 'extra[""]'
+    result: |
+      app {
+        extra ["": 1]
+      }
+
+  - name: the keys the document writes stay as written
+    config: |
+      app {
+        extra ["a": 1]
+      }
+    op: {op: addEntry, node: extra, key: '"b"', literal: "2"}
+    select: 'extra["b"]'
+    result: |
+      app {
+        extra ["a": 1, b: 2]
+      }
+
+  - name: a put is written with a bare key
+    config: |
+      app {}
+    op: {op: addEntry, node: env, key: '"B"', literal: '"2"'}
+    select: 'env["B"]'
+    result: |
+      app {
+        env { put [B: "2"] }
+      }
+
+  - name: a key of a refinement over String is written bare
+    config: |
+      app {}
+    op: {op: addEntry, node: named, key: '"web-app"', literal: "1"}
+    select: 'named["web-app"]'
+    result: |
+      app {
+        named [web-app: 1]
+      }
+
+  - name: a Symbol key is written as sent
+    config: |
+      app {}
+    op: {op: addEntry, node: flags, key: ':on', literal: "true"}
+    select: 'flags[:on]'
+    result: |
+      app {
+        flags [:on: true]
+      }
+  # endregion
+
+  # region renameKey
+
+  - name: renameKey to an identifier writes it bare and leaves the other keys
+    config: |
+      app {
+        extra ["k": 1, "m": 2]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: '"n"'}
+    select: 'extra["n"]'
+    result: |
+      app {
+        extra [n: 1, "m": 2]
+      }
+
+  - name: renameKey to a key that needs quotes keeps them
+    config: |
+      app {
+        extra [k: 1]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: '"has space"'}
+    select: 'extra["has space"]'
+    result: |
+      app {
+        extra ["has space": 1]
+      }
+  # endregion
+
+  # region presets
+
+  - name: addPreset writes a quoted name bare
+    config: |
+      host {}
+    op: {op: addPreset, node: presets, key: '"quick"', head: app}
+    select: presets["quick"]
+    result: |
+      host {
+        presets [quick: app {}]
+      }
+
+  - name: renameKey on a preset writes a quoted name bare
+    config: |
+      host {
+        presets ["quick": app {}]
+      }
+    op: {op: renameKey, node: 'presets["quick"]', key: '"slow"'}
+    select: presets["slow"]
+    result: |
+      host {
+        presets [slow: app {}]
+      }
+  # endregion

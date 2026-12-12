@@ -1,0 +1,104 @@
+==================
+trait without block
+==================
+
+trait HotReloadable
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)))
+
+==================
+trait with empty block
+==================
+
+trait HotReloadable {
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)))
+
+==================
+trait with property
+==================
+
+trait JavaComponent {
+  javaVersion: Int
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+root with single trait
+==================
+
+root JavaLibrary with JavaComponent {
+  javaLib {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+root with trait intersection
+==================
+
+root WebApp with JavaComponent & HotReloadable {
+  webApp {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+trait with inline comma-separated properties
+==================
+
+trait JavaComponent { javaVersion: Int, vendor: String }
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))

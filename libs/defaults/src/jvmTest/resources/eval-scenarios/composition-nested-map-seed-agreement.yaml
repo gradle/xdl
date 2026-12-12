@@ -1,0 +1,229 @@
+# The agreement of two map seeds (`mapSeedPayloadsAgree` in `ContainerCellComposer.kt`). The seeds are at a map cell,
+# or at a map that is a leaf of the value of a key (`docs/specs/composable-defaults-spec.md` §6.4). Each `invalid:`
+# scenario holds two seeds of such a leaf that do not conflict but are not equal. The `valid:` scenarios hold seeds,
+# and `put`s, that compose.
+
+valid:
+  - name: "map seed agreement — byte-identical nested-map seeds compose (no poison)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { x: String?  y: String? }
+          record Box { items: [String: Inner]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { x "1" }] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { x "1" }] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-a, plugin)
+            items: [String: Inner] (plugin default for root t)
+              "k": Inner
+                x: String = "1" (plugin default for root t)
+
+  - name: "map seed agreement — disjoint PUTs at the same nested-map leaf still merge (XM2)"
+    # Two `put`s, which `mapSeedPayloadsAgree` does not compare, write disjoint keys of the leaf
+    # (`docs/specs/composable-defaults-spec.md` §6.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { items: [String: String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { put [k1: "1"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { put [k2: "2"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            items: [String: String] (composed)
+              "k1": "1" (plugin-a, plugin)
+              "k2": "2" (plugin-b, plugin)
+
+  - name: "map seed agreement — LEAF: a settings seed comparable-above a plugin seed wins cleanly"
+    # Two seeds at two layers, so that one is above the other (`docs/specs/composable-defaults-spec.md` §2).
+    # `findSeedConflictBy` in `ContainerCellComposer.kt` leaves out the lower seed before it compares payloads. This
+    # scenario and the next assert that a map leaf and a map cell resolve the pair the same way.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { x: String?  y: String? }
+          record Box { items: [String: Inner]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { x "1" }] } }] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { y "2" }] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (settings.gradle.xdl, settings)
+            items: [String: Inner] (composed)
+              "k": Inner (settings.gradle.xdl, settings)
+                y: String = "2" (settings default for root t)
+
+  - name: "map seed agreement — CELL twin: the same two seeds at a top-level map property compose cleanly"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { x: String?  y: String? }
+          root T { t { items: [String: Inner]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { items { seed [k: { x "1" }] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { items { seed [k: { y "2" }] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        items: [String: Inner] (composed)
+          "k": Inner (settings.gradle.xdl, settings)
+            y: String = "2" (settings default for root t)
+
+invalid:
+  - name: "map seed agreement — nested-map seeds whose record values have disjoint leaves poison"
+    # The records of the key `k` write disjoint leaves, which do not conflict.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { x: String?  y: String? }
+          record Box { items: [String: Inner]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { x "1" }] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { y "2" }] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'items' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'items' on 't': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            items: [String: Inner] (poisoned: plugin-a vs plugin-b)
+
+  - name: "map seed agreement — nested-map seeds whose list values sit on opposite planes poison"
+    # The lists of the key `k` write on two planes (`docs/specs/composable-defaults-spec.md` §5.1), which do not
+    # conflict.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { items: [String: [String]]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { append ["1"] }] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { items { seed [k: { prepend ["2"] }] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'items' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'items' on 't': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            items: [String: [String]] (poisoned: plugin-a vs plugin-b)

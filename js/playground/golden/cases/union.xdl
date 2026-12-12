@@ -1,0 +1,7 @@
+proj {
+  name "demo"
+  dep { }
+  deps [ ]
+  ref Git { url "https://example.com" }
+  extra [ ]
+}

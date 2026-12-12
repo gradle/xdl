@@ -1,0 +1,10 @@
+settings {
+  rootProject {
+    name "stores"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["app", "web", "cli"]
+}

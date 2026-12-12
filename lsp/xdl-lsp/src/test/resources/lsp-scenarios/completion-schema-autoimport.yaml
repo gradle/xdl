@@ -1,0 +1,166 @@
+# See `Completions.typeNameItem` in `:xdl-lsp-core`.
+cases:
+  - name: Completing a type from a foreign package auto-adds its import
+    docs:
+      - uri: file:///lib.xdls
+        text: |
+          package org.lib
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          package org.app
+          root T {
+            t {
+              dep: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+        noImport: true
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record (org.lib)"
+        insertText: "Library"
+        importEdit: "\nimport org.lib"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: A type from an already-imported package inserts the simple name with no extra import
+    docs:
+      - uri: file:///lib.xdls
+        text: |
+          package org.lib
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          package org.app
+          import org.lib
+          root T {
+            t {
+              dep: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record (org.lib)"
+        insertText: "Library"
+        noImport: true
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: An ambiguous cross-package simple name inserts the absolute qualified name (no import)
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package org.a
+          record Widget {
+            x: String
+          }
+      - uri: file:///b.xdls
+        text: |
+          package org.b
+          record Widget {
+            y: Int
+          }
+      - uri: file:///s.xdls
+        text: |
+          package org.app
+          root T {
+            t {
+              w: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+      - label: Widget
+        kind: Struct
+        detail: "record (org.a)"
+        insertText: "org.a.Widget"
+        noImport: true
+      - label: Widget
+        kind: Struct
+        detail: "record (org.b)"
+        insertText: "org.b.Widget"
+        noImport: true
+
+  - name: A type in the file's own package inserts the simple name with no import
+    docs:
+      - uri: file:///own.xdls
+        text: |
+          package org.app
+          record Helper {
+            h: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          package org.app
+          root T {
+            t {
+              x: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Helper
+        kind: Struct
+        detail: "record (org.app)"
+        insertText: "Helper"
+        noImport: true
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"

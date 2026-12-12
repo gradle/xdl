@@ -1,0 +1,44 @@
+main
+
+interface xdl.lsp.extension.ExtensionContext
+  @StableContract public open fun booleanOption(name: kotlin.String, default: kotlin.Boolean = ...): kotlin.Boolean
+
+@StableContract public interface xdl.lsp.extension.ServerExtension
+  public abstract val commands: kotlin.collections.List<kotlin.String>
+  public open val features: kotlin.collections.Map<kotlin.String, kotlin.Int>
+  public open fun completeValue(position: xdl.lsp.extension.ValueCompletion): kotlin.collections.List<org.eclipse.lsp4j.CompletionItem>
+  public abstract fun execute(command: kotlin.String, arguments: kotlin.collections.List<kotlin.Any?>, server: xdl.lsp.extension.WriterView): kotlin.Any?
+  public open fun initialize(context: xdl.lsp.extension.ExtensionContext): kotlin.Unit
+  public open fun onReevaluated(uri: kotlin.String): kotlin.Unit
+  public companion object Companion
+    public final fun discover(loader: java.lang.ClassLoader = ...): kotlin.collections.List<xdl.lsp.extension.ServerExtension>
+
+@StableContract public final class xdl.lsp.extension.ValueCompletion
+  public constructor(uri: kotlin.String, property: xdl.eval.ResolvedProperty, type: xdl.eval.ResolvedType, registry: xdl.eval.SchemaRegistry, index: xdl.lsp.SchemaIndex, symbolRange: org.eclipse.lsp4j.Range?)
+  public final val index: xdl.lsp.SchemaIndex
+  public final val property: xdl.eval.ResolvedProperty
+  public final val registry: xdl.eval.SchemaRegistry
+  public final val symbolRange: org.eclipse.lsp4j.Range?
+  public final val type: xdl.eval.ResolvedType
+  public final val uri: kotlin.String
+
+@StableContract public interface xdl.lsp.extension.WriterView
+  public abstract fun config(uri: kotlin.String): xdl.lsp.extension.ConfigDocument?
+
+testFixtures
+
+@StableContract public final class xdl.lsp.support.ExtensionFixture : kotlin.AutoCloseable
+  public final val features: kotlin.collections.Map<kotlin.String, kotlin.Int>
+  public final val notifications: java.util.concurrent.CopyOnWriteArrayList<kotlin.Pair<kotlin.String, kotlin.Any?>>
+  public final fun awaitIdle(): kotlin.Unit
+  public final fun change(uri: kotlin.String, text: kotlin.String, version: kotlin.Int): kotlin.Unit
+  public open fun close(): kotlin.Unit
+  public final fun commitBuildManifest(rootDir: java.io.File, schemaFile: java.io.File, withDefaultsHost: kotlin.Boolean = ...): kotlin.Unit
+  public final fun complete(uri: kotlin.String, line: kotlin.Int, character: kotlin.Int): kotlin.collections.List<org.eclipse.lsp4j.CompletionItem>
+  public final fun executeCommand(name: kotlin.String, arguments: kotlin.collections.List<kotlin.Any?>): java.util.concurrent.CompletableFuture<kotlin.Any?>
+  public final fun initialize(options: kotlin.collections.Map<kotlin.String, kotlin.Any?>): kotlin.Unit
+  public final fun open(uri: kotlin.String, text: kotlin.String, version: kotlin.Int = ..., languageId: kotlin.String = ...): kotlin.Unit
+  public final fun openSchema(uri: kotlin.String, text: kotlin.String): kotlin.Unit
+  public companion object Companion
+    public final fun uriOf(file: java.io.File): kotlin.String
+    public final fun withSchema(dir: java.io.File, schema: kotlin.String, extensions: kotlin.collections.List<xdl.lsp.extension.ServerExtension>, bootstrap: kotlin.String? = ..., withDefaultsHost: kotlin.Boolean = ..., onNotification: ((method: kotlin.String, params: kotlin.Any?) -> kotlin.Unit)? = ...): kotlin.Pair<xdl.lsp.support.ExtensionFixture, java.io.File>

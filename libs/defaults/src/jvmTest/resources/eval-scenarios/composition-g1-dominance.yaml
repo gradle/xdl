@@ -1,0 +1,408 @@
+# The escapes from the poison of one leaf of a map value (`docs/specs/composable-defaults-spec.md` §2 and §6.4), which
+# `scanLeaf` in `ContainerCellComposer.kt` finds. Each `valid:` scenario holds an escape. The `invalid:` scenarios are
+# the controls, conflicts with no escape that still poison their leaf and no other.
+
+valid:
+  - name: "G1 escape — a comparable-higher value (settings layer) dissolves an incomparable plugin pair"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { versions: [String: String]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "1"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "2"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "9"] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        versions: [String: String] (composed)
+          "groovy": "9" (settings.gradle.xdl, settings; overrides plugin-a, plugin, plugin-b, plugin)
+
+  - name: "G1 escape — an authority edge (a third plugin dependsOn both) dissolves the pair"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { versions: [String: String]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "1"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "2"] } }
+            ]
+          }
+      - documentName: plugin-c
+        layer: plugin
+        dependsOn: [plugin-a, plugin-b]
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "9"] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        versions: [String: String] (composed)
+          "groovy": "9" (plugin-c, plugin; overrides plugin-a, plugin, plugin-b, plugin)
+
+  - name: "G1 escape — a reset at a nested container leaf floors the incomparable appends below it"
+    # A list leaf escapes through its window (`docs/specs/composable-defaults-spec.md` §5.1 and §6.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { append ["x"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { append ["y"] } }] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { reset ["z"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (settings.gradle.xdl, settings)
+            tags: [String] (composed)
+              [0]: "z" (settings.gradle.xdl, settings)
+
+invalid:
+  - name: "G1 control — no dominator: an incomparable same-key pair still poisons"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { versions: [String: String]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "1"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "2"] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'versions' key "groovy" on root 'T': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'versions' key "groovy" on 't': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        versions: [String: String] (composed)
+          "groovy": (poisoned: plugin-a = "1" vs plugin-b = "2")
+
+  - name: "G1 control — per-KEY reduction: a dominated key resolves, an agreeing sibling composes, an undominated sibling still poisons"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root T { t { versions: [String: String]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "1", kotlin: "same", scala: "a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "2", kotlin: "same", scala: "b"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { versions { put [groovy: "9"] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'versions' key "scala" on root 'T': plugin-a = "a" and plugin-b = "b" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'versions' key "scala" on 't': plugin-a = "a" and plugin-b = "b" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        versions: [String: String] (composed)
+          "groovy": "9" (settings.gradle.xdl, settings; overrides plugin-a, plugin, plugin-b, plugin)
+          "kotlin": "same" (plugin-b, plugin; also plugin-a, plugin)
+          "scala": (poisoned: plugin-a = "a" vs plugin-b = "b")
+
+  - name: "G1 control — two INCOMPARABLE resets at a nested list leaf poison (XC7 through XM3)"
+    # The seals of a list leaf take the test of a list cell (`docs/specs/composable-defaults-spec.md` §5.4 and §6.4);
+    # see `scanLeaf` in `ContainerCellComposer.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { reset ["x"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { reset ["y"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'tags' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' on 't': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            tags: [String] (poisoned: plugin-a vs plugin-b)
+
+  - name: "G1 control — two INCOMPARABLE restricts at a nested list leaf poison (XC8 through XM3)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { restrict ["x"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { restrict ["y"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'tags' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' on 't': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            tags: [String] (poisoned: plugin-a vs plugin-b)
+
+  - name: "G1 control — two COMPARABLE restricts at a nested list leaf poison (XC8's comparable case through XM3)"
+    # Two `restrict`s that an authority edge orders, with different payloads (`docs/specs/composable-defaults-spec.md`
+    # §5.4). `leafSeedConflict` tests them with `findSeedConflictBy`, the test of the seals of a cell, whose restrict
+    # collisions `composition-taxonomy.yaml` asserts.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { restrict ["x"] } }] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { restrict ["y"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-lower:3:9:conflicting defaults for property 'boxes' key "b" leaf 'tags' on root 'T': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' on 't': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-higher, plugin)
+            tags: [String] (poisoned: plugin-higher vs plugin-lower)
+
+  - name: "G1 control — two INCOMPARABLE resets at a nested map leaf poison (XM3 via the NestedMap arm)"
+    # `mapSeedPayloadsAgree` in `ContainerCellComposer.kt` compares the payloads of the two `reset`s.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { versions: [String: String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { versions { reset [groovy: "x"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { versions { reset [groovy: "y"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'boxes' key "b" leaf 'versions' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'versions' on 't': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            versions: [String: String] (poisoned: plugin-a vs plugin-b)
+
+  - name: "G1 control — per-LEAF reduction: a dominated leaf resolves, an undominated sibling leaf under the SAME key still poisons"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  ref "1.0" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "h"  ref "2.0" }] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "z" }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'libs' key "groovy" leaf 'ref' on root 'T': plugin-a = "1.0" and plugin-b = "2.0" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'libs' key "groovy" leaf 'ref' on 't': plugin-a = "1.0" and plugin-b = "2.0" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        libs: [String: Lib] (composed)
+          "groovy": Lib (settings.gradle.xdl, settings)
+            module: String = "z" (settings default for root t)
+            ref: String (poisoned: plugin-a = "1.0" vs plugin-b = "2.0")

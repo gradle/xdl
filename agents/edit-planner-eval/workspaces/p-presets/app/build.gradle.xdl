@@ -1,0 +1,4 @@
+// The studio application.
+squad {
+  port 8000
+}

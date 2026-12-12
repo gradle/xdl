@@ -1,0 +1,268 @@
+# See `docs/specs/visual-editor-model.md` §8. The config hosts rules, as a settings file does.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      /// # Named things
+      trait Named {
+        name: String?
+      }
+
+      trait Versioned {
+        version: String?
+      }
+
+      /// # Application
+      /// An application.
+      root App with Named & Versioned {
+        app {
+          port: Int = 8080
+          res: Res?
+          tags: [String]?
+          env: [String: String]?
+        }
+      }
+
+      /// # Fast mode
+      extension Fast for App {
+        fast {
+          level: Int = 1
+        }
+      }
+
+      root Host {
+        host {
+          title: String?
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+cases:
+  - name: rules, presets and their bodies
+    config: |
+      host {
+        title "x"
+        defaults [
+          /// # Quick builds
+          app {
+            port 9090
+            res { cpu 2 }
+            fast { level 3 }
+          }
+          Res { memory 1024 }
+          Named & Versioned { name "n" }
+          app { tags { append ["p"], remove ["q"] } }
+          app { env ["A": "1"] }
+        ]
+        presets [
+          quick: app { port 7070 }
+          quicker: quick { tags ["z"] }
+        ]
+      }
+    model: |
+      host  root Host  ACTIVE
+        title: String?  SET_HERE  = "x"  (config)
+        defaults: [default]?  SET_HERE  (config)  {slot}
+          [0] "Quick builds"  rule app → root App "Application"  SET_HERE  (config)
+            port: Int  SET_HERE  = 9090  (config)
+            res: Res?  SET_HERE  (config)
+              cpu: Int  SET_HERE  = 2  (config)
+              memory: Int  NOT_SET
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  ACTIVE
+              level: Int  SET_HERE  = 3  (config)
+          [1]  rule Res → record Res  SET_HERE  (config)
+            cpu: Int  NOT_SET
+            memory: Int  SET_HERE  = 1024  (config)
+          [2]  rule Named & Versioned → traits Named & Versioned  SET_HERE  (config)
+            name: String?  SET_HERE  = "n"  (config)
+            version: String?  NOT_SET
+          [3]  rule app → root App "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  NOT_SET
+            tags: [String]?  SET_HERE  (config)  ops: seed, prepend, append, remove, reset, restrict
+              ? 'remove' "q" in property 'tags' on root 'App' (config.xdl, project) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+              append  op  SET_HERE  (config)  {removable}
+                [0]: String  SET_HERE  = "p"  (config)  {removable}
+              remove  op  SET_HERE  (config)  {removable}
+                [0]: String  SET_HERE  = "q"  (config)  {removable}
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+          [4]  rule app → root App "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  NOT_SET
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  SET_HERE  (config)  ops: put, remove
+              seed  op  SET_HERE  (config)  {removable}
+                ["A"]: String  SET_HERE  = "1"  (config)  {removable}
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+        presets: [String: default]?  SET_HERE  (config)  {slot}
+          ["quick"]  preset app → root App "Application"  SET_HERE  (config)
+            port: Int  SET_HERE  = 7070  (config)
+            res: Res?  NOT_SET
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+          ["quicker"]  preset quick → root App via 'quick' "Application"  SET_HERE  (config)
+            port: Int  INHERITED  = 7070  (project preset 'quick')
+            res: Res?  NOT_SET
+            tags: [String]?  SET_HERE  (config)  ops: prepend, append, remove
+              seed  op  SET_HERE  (config)  {removable}
+                [0]: String  SET_HERE  = "z"  (config)  {removable}
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+      heads defaults: app root "Application", host root, fast extension "Fast mode", Res record, Named trait "Named things", Versioned trait
+      heads presets: app root "Application", host root, fast extension "Fast mode", Res record, quick preset, quicker preset
+      roots: app "Application", host
+
+  - name: a preset invoked inside a preset's body, at a value and at an activation
+    config: |
+      host {
+        presets [
+          big: Res { cpu 8 }
+          turbo: fast { level 9 }
+          tagged: app { tags { append ["t"] }, env { put [A: "1"] }, res { cpu 3 } }
+          combo: app {
+            res big { memory 2 }
+            turbo {}
+          }
+          loop: combo {}
+          stacked: tagged {}
+        ]
+      }
+    model: |
+      host  root Host  ACTIVE
+        title: String?  NOT_SET
+        defaults: [default]?  NOT_SET  {slot}
+        presets: [String: default]?  SET_HERE  (config)  {slot}
+          ["big"]  preset Res → record Res  SET_HERE  (config)
+            cpu: Int  SET_HERE  = 8  (config)
+            memory: Int  NOT_SET
+          ["turbo"]  preset fast → extension Fast "Fast mode"  SET_HERE  (config)
+            level: Int  SET_HERE  = 9  (config)
+          ["tagged"]  preset app → root App "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  SET_HERE  (config)
+              presets: big
+              cpu: Int  SET_HERE  = 3  (config)
+              memory: Int  NOT_SET
+            tags: [String]?  SET_HERE  (config)  ops: seed, prepend, append, remove, reset, restrict
+              append  op  SET_HERE  (config)  {removable}
+                [0]: String  SET_HERE  = "t"  (config)  {removable}
+            env: [String: String]?  SET_HERE  (config)  ops: seed, put, remove, reset, restrict
+              put  op  SET_HERE  (config)  {removable}
+                ["A"]: String  SET_HERE  = "1"  (config)  {removable}
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+              presets: turbo
+          ["combo"]  preset app → root App "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  SET_HERE  (config)  applies 'big'
+              presets: big
+              cpu: Int  INHERITED  = 8  (project preset 'big')
+              memory: Int  SET_HERE  = 2  (config)
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  ACTIVE  applies 'turbo'
+              presets: turbo
+              level: Int  INHERITED  = 9  (project preset 'turbo')
+          ["loop"]  preset combo → root App via 'combo' "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  INHERITED  (project preset 'combo')
+              presets: big
+              cpu: Int  INHERITED  = 8  (project preset 'combo')
+              memory: Int  INHERITED  = 2  (project preset 'combo')
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  ACTIVE  (project preset 'combo')
+              presets: turbo
+              level: Int  INHERITED  = 9  (project preset 'combo')
+          ["stacked"]  preset tagged → root App via 'tagged' "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  INHERITED  (project preset 'tagged')
+              presets: big
+              cpu: Int  INHERITED  = 3  (project preset 'tagged')
+              memory: Int  NOT_SET
+            tags: [String]?  INHERITED  (project preset 'tagged')  ops: seed, prepend, append, remove, reset, restrict
+              append  op  INHERITED  (project preset 'tagged')
+                [0]: String  INHERITED  = "t"  (project preset 'tagged')
+            env: [String: String]?  INHERITED  (project preset 'tagged')  ops: seed, put, remove, reset, restrict
+              put  op  INHERITED  (project preset 'tagged')
+                ["A"]: String  INHERITED  = "1"  (project preset 'tagged')
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+              presets: turbo
+      heads defaults: app root "Application", host root, fast extension "Fast mode", Res record, Named trait "Named things", Versioned trait
+      heads presets: app root "Application", host root, fast extension "Fast mode", Res record, big preset, turbo preset, tagged preset, combo preset, loop preset, stacked preset
+      roots: app "Application", host
+
+  - name: a head that does not resolve is a rule with its problem
+    config: |
+      host {
+        defaults [
+          nope { port 1 }
+          app { port "x" }
+        ]
+        presets [
+          bad: Named { name "n" }
+        ]
+      }
+    model: |
+      host  root Host  ACTIVE
+        title: String?  NOT_SET
+        defaults: [default]?  SET_HERE  (config)  {slot}
+          ! unknown target 'nope' in a defaults rule
+          ! type mismatch: expected Int, got String
+          [0]  rule nope → ?  SET_HERE  (config)
+            ! unknown target 'nope' in a defaults rule
+          [1]  rule app → root App "Application"  SET_HERE  (config)
+            ! type mismatch: expected Int, got String
+            port: Int  INVALID  = "x"  (config)
+              ! type mismatch: expected Int, got String
+            res: Res?  NOT_SET
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+        presets: [String: default]?  SET_HERE  (config)  {slot}
+          ! a preset head must name a root, extension, or record; 'Named' is a trait
+          ["bad"]  preset Named → ?  SET_HERE  (config)
+            ! a preset head must name a root, extension, or record; 'Named' is a trait
+      heads defaults: app root "Application", host root, fast extension "Fast mode", Res record, Named trait "Named things", Versioned trait
+      heads presets: app root "Application", host root, fast extension "Fast mode", Res record
+      roots: app "Application", host
+
+  - name: an unwritten slot has no rules and still offers its heads
+    config: |
+      host { title "x" }
+    model: |
+      host  root Host  ACTIVE
+        title: String?  SET_HERE  = "x"  (config)
+        defaults: [default]?  NOT_SET  {slot}
+        presets: [String: default]?  NOT_SET  {slot}
+      heads defaults: app root "Application", host root, fast extension "Fast mode", Res record, Named trait "Named things", Versioned trait
+      heads presets: app root "Application", host root, fast extension "Fast mode", Res record
+      roots: app "Application", host

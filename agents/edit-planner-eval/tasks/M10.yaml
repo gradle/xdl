@@ -1,0 +1,18 @@
+id: M10
+class: multi-step
+title: 'three settings of the web front end'
+workspace: p-overrides
+source: 'overrides.yaml: set a missing value; set a schema default; set through an unwritten block'
+prompt: |
+  In the web front end: the owner is team, turn debug off, and give it 2 CPUs.
+outcome: edit
+expected:
+  web/build.gradle.xdl: |
+    // The web front end.
+    app {
+      debug false
+      res {
+        cpu 2
+      }
+      owner "team"
+    }

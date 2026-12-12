@@ -1,0 +1,83 @@
+id: K04
+class: skill-scenario
+title: let app's greeting follow the build default again
+workspace: greeting
+source: xdl-gradle-authoring eval 9 (redundant override), made an edit
+prompt: |
+  The app project says "Hey" while the rest of the build uses whatever the settings file sets as
+  the greeting. Make app use the build-wide greeting too, so it changes when the settings change.
+outcome: edit
+expected:
+  app/build.gradle.xdl: |
+    // A project script (app/build.gradle.xdl) that configures the demo plugin's GreetingApp
+    // root and activates its `linting` extension. See reference/build-scripts.md.
+    // Note: no `plugins {}` block — plugins are declared once in settings.plugins.
+    greetingApp {
+      recipient "world"
+      // A property whose name is a Java keyword is written verbatim here — the escaping is the
+      // generated facade's business (`for_()`), never the config's.
+      for "the 1.0 release"
+      letterCase {
+        upper true
+      }
+      // A list property COMPOSES across layers: settings seeded `tags ["demo"]`, and `append` adds to
+      // that instead of replacing it. (A bare `tags ["release"]` here would be a new seed — it wins the
+      // base value, but sticky `prepend`/`append` contributions from below would still survive.)
+      // The greet task prints the composed list: "... #demo #release". See reference/defaults.md.
+      tags { append ["release"] }
+      linting {
+        strict true
+      }
+    }
+wrong:
+  - why: copies today's settings value into app, which then stops following the settings file
+    files:
+      app/build.gradle.xdl: |
+        // A project script (app/build.gradle.xdl) that configures the demo plugin's GreetingApp
+        // root and activates its `linting` extension. See reference/build-scripts.md.
+        // Note: no `plugins {}` block — plugins are declared once in settings.plugins.
+        greetingApp {
+          recipient "world"
+          greeting "Hi"
+          // A property whose name is a Java keyword is written verbatim here — the escaping is the
+          // generated facade's business (`for_()`), never the config's.
+          for "the 1.0 release"
+          letterCase {
+            upper true
+          }
+          // A list property COMPOSES across layers: settings seeded `tags ["demo"]`, and `append` adds to
+          // that instead of replacing it. (A bare `tags ["release"]` here would be a new seed — it wins the
+          // base value, but sticky `prepend`/`append` contributions from below would still survive.)
+          // The greet task prints the composed list: "... #demo #release". See reference/defaults.md.
+          tags { append ["release"] }
+          linting {
+            strict true
+          }
+        }
+perturb:
+  settings.gradle.xdl: |
+    // A settings script that applies the demo plugin from an included build and seeds a
+    // settings-layer default. See reference/settings-schema.md and reference/defaults.md.
+    settings {
+      rootProject {
+        name "greeting-demo"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [
+        { id "com.example.greeting" }
+      ]
+      // Settings-layer defaults: seed conventions for the plugin's types build-wide.
+      // `defaults` is a list of scope-headed rules; the head is just a name (no `for`/`extension`
+      // keyword), bare or qualified as `pkg.Name`.
+      defaults [
+        greetingApp {                      // root-block name rule
+          greeting "Hello"                 // a scalar: the highest layer that sets it wins outright
+          tags ["demo"]                    // a list: a SEED that project scripts append to (reference/defaults.md)
+        }
+        Documented { publishDocs true }    // single-trait rule
+      ]
+      // `app` configures greetingApp directly; `greeter` invokes the plugin's `friendlyGreeting` preset.
+      include ["app", "greeter"]
+    }

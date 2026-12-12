@@ -1,0 +1,145 @@
+# Compound heads, the block heads of several components joined by `&`, such as `A & B { … }` (`NamedBlock` in
+# `:xdl-data`). Each of the three paths on which the parser reads a head has scenarios (`parseHead` in `:xdl-data`). The
+# parser reads a first list element as a `Candidate` in `:xdl-data`, and a later one directly as a value.
+#
+# A `defaults` list stands for a `[default]` list, whose elements are the only blocks where the type system accepts a
+# compound head (`docs/specs/defaults-as-typed-data.md` §3.4).
+
+- name: compound head at top level
+  # See `NamedBlock` in `:xdl-data`.
+  source: |
+    Component & Testable {
+      runTests true
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "Component" "Testable" @1:1
+        Property "runTests" @2:3
+          BoolValue true @2:12
+
+- name: compound head on a subsequent top-level body
+  source: |
+    foo {
+    }
+    A & B {
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+      Body "A" "B" @3:1
+
+- name: compound head at value position
+  source: |
+    foo {
+      p A & B {
+        x 1
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "p" @2:3
+          TypedRecord "A" "B" @2:5
+            Property "x" @3:5
+              IntValue 1 @3:7
+
+- name: compound head as the first list element
+  source: |
+    settings {
+      defaults [
+        Component & Testable { runTests true }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "Component" "Testable" @3:5
+              Property "runTests" @3:28
+                BoolValue true @3:37
+
+- name: compound head as a later list element
+  source: |
+    settings {
+      defaults [
+        javaLib { debug true }
+        Component & Testable { runTests true }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "javaLib" @3:5
+              Property "debug" @3:15
+                BoolValue true @3:21
+            TypedRecord "Component" "Testable" @4:5
+              Property "runTests" @4:28
+                BoolValue true @4:37
+
+- name: three-name compound head
+  source: |
+    settings {
+      defaults [
+        A & B & C { x 1 }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "A" "B" "C" @3:5
+              Property "x" @3:17
+                IntValue 1 @3:19
+
+- name: newline after the ampersand
+  source: |
+    settings {
+      defaults [
+        A &
+          B { x 1 }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "A" "B" @3:5
+              Property "x" @4:11
+                IntValue 1 @4:13
+
+- name: compound head missing a name after the ampersand
+  source: |
+    settings {
+      defaults [
+        A & { x 1 }
+      ]
+    }
+  errors: |
+    config:3:9:expected a scope name after '&'
+
+- name: compound head without a body inside a list
+  # See `opensNamedBlock` in `:xdl-data`.
+  source: |
+    foo {
+      m [a & b]
+    }
+  errors: |
+    config:2:11:expected '{' after 'a & b'
+
+- name: compound head without a body at top level
+  # A later top-level body whose compound head has a newline and the end of input after it. The parser reports the
+  # error after the newline, not at the end of the head; see `parseTopLevelBody` and `failExpectedAfter` in `:xdl-data`.
+  # The scenario "top-level body name not followed by brace" in `errors-syntax.yaml` is the same case for a first body.
+  # For a later body whose head is one bare name, see the `TODO` about a newline before `{` in `parseFile` in
+  # `:xdl-data`.
+  source: |
+    foo {
+    }
+    a & b
+  errors: |
+    config:4:1:expected '{' after body name

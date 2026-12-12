@@ -1,0 +1,1228 @@
+cases:
+  - name: Bool property — cursor after name suggests true and false
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              debug: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            debug <CURSOR>
+          }
+    expectedCompletions:
+      - label: "false"
+        kind: Value
+        insertText: "false"
+        insertTextFormat: PlainText
+      - label: "true"
+        kind: Value
+        insertText: "true"
+        insertTextFormat: PlainText
+
+  - name: Symbol set-membership refinement — each member becomes a value item
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off, :auto]
+          root T {
+            t {
+              mode: Mode
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            mode <CURSOR>
+          }
+    expectedCompletions:
+      - label: ":auto"
+        kind: Value
+        insertText: ":auto"
+        insertTextFormat: PlainText
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: String set-membership refinement — each member becomes a quoted value item
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Tier = String where it in ["bronze", "silver", "gold"]
+          root T {
+            t {
+              tier: Tier
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            tier <CURSOR>
+          }
+    expectedCompletions:
+      - label: "\"bronze\""
+        kind: Value
+        insertText: "\"bronze\""
+        insertTextFormat: PlainText
+      - label: "\"gold\""
+        kind: Value
+        insertText: "\"gold\""
+        insertTextFormat: PlainText
+      - label: "\"silver\""
+        kind: Value
+        insertText: "\"silver\""
+        insertTextFormat: PlainText
+
+  - name: Int set-membership refinement — each member becomes a numeric value item
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Tax = Int where it in [0, 5, 10, 20]
+          root T {
+            t {
+              vat: Tax
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            vat <CURSOR>
+          }
+    expectedCompletions:
+      - label: "0"
+        kind: Value
+        insertText: "0"
+        insertTextFormat: PlainText
+      - label: "10"
+        kind: Value
+        insertText: "10"
+        insertTextFormat: PlainText
+      - label: "20"
+        kind: Value
+        insertText: "20"
+        insertTextFormat: PlainText
+      - label: "5"
+        kind: Value
+        insertText: "5"
+        insertTextFormat: PlainText
+
+  - name: Equality-comparison refinement — single literal becomes the only suggestion
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Locked = Symbol where it == :reject-all
+          root T {
+            t {
+              policy: Locked
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            policy <CURSOR>
+          }
+    expectedCompletions:
+      - label: ":reject-all"
+        kind: Value
+        insertText: ":reject-all"
+        insertTextFormat: PlainText
+
+  - name: Union of refinements — branches contribute their members
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          type Tier = String where it in ["a", "b"]
+          type ModeOrTier = Mode | Tier
+          root T {
+            t {
+              setting: ModeOrTier
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            setting <CURSOR>
+          }
+    expectedCompletions:
+      - label: "\"a\""
+        kind: Value
+        insertText: "\"a\""
+        insertTextFormat: PlainText
+      - label: "\"b\""
+        kind: Value
+        insertText: "\"b\""
+        insertTextFormat: PlainText
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: Union including Bool — Bool branch contributes true/false
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:auto]
+          type AutoOrFlag = Mode | Bool
+          root T {
+            t {
+              flag: AutoOrFlag
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            flag <CURSOR>
+          }
+    expectedCompletions:
+      - label: ":auto"
+        kind: Value
+        insertText: ":auto"
+        insertTextFormat: PlainText
+      - label: "false"
+        kind: Value
+        insertText: "false"
+        insertTextFormat: PlainText
+      - label: "true"
+        kind: Value
+        insertText: "true"
+        insertTextFormat: PlainText
+
+  - name: Plain Symbol — emits a Symbol placeholder snippet
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              name: Symbol
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            name <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Symbol"
+        kind: Value
+        insertText: ":${1:name}"
+        insertTextFormat: Snippet
+
+  - name: Range refinement — uses lower bound as snippet placeholder under the alias label
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            port <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Port"
+        kind: Value
+        insertText: "${1:1}"
+        insertTextFormat: Snippet
+
+  - name: Regex refinement — emits a String placeholder under the alias label
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type SemVer = String where it matches r"^\d+\.\d+\.\d+$"
+          root T {
+            t {
+              version: SemVer
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            version <CURSOR>
+          }
+    expectedCompletions:
+      - label: "SemVer"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+
+  - name: Typed-record property — value-position resolves through the record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:safe, :debug]
+          record Pizza {
+            mode: Mode
+          }
+          root T {
+            t {
+              special: Pizza
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            special Pizza {
+              mode <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: ":debug"
+        kind: Value
+        insertText: ":debug"
+        insertTextFormat: PlainText
+      - label: ":safe"
+        kind: Value
+        insertText: ":safe"
+        insertTextFormat: PlainText
+
+  - name: List element — Bool element type suggests true/false at element position
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              flags: [Bool]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            flags [<CURSOR>]
+          }
+    expectedCompletions:
+      - label: "false"
+        kind: Value
+        insertText: "false"
+        insertTextFormat: PlainText
+      - label: "true"
+        kind: Value
+        insertText: "true"
+        insertTextFormat: PlainText
+
+  - name: List element — refined-symbol element type suggests members
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              modes: [Mode]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            modes [<CURSOR>]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: List element — after-comma still gets the same suggestions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              modes: [Mode]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            modes [:on, <CURSOR>]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: List element — unconstrained Symbol element emits a Symbol placeholder
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              names: [Symbol]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            names [<CURSOR>]
+          }
+    expectedCompletions:
+      - label: "Symbol"
+        kind: Value
+        insertText: ":${1:name}"
+        insertTextFormat: Snippet
+
+  - name: Map value — refined-symbol value type suggests members after the colon
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              levels: [String: Mode]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            levels [foo: <CURSOR>]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: Map key — refined-symbol key type suggests members at key position
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              perMode: [Mode: Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            perMode [<CURSOR>]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: Map key — Bool key type suggests true/false at a SECOND entry's key position
+    # A key of any kind parses at every entry position (`README.md`, "Map Types"), in this scenario and the next.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              switches: [Bool: String]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            switches [true: "on", <CURSOR>]
+          }
+    expectedCompletions:
+      - label: "false"
+        kind: Value
+        insertText: "false"
+        insertTextFormat: PlainText
+      - label: "true"
+        kind: Value
+        insertText: "true"
+        insertTextFormat: PlainText
+
+  - name: Map key — Float key type emits its placeholder at a SECOND entry's key position
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              ratios: [Float: String]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            ratios [0.5: "half", <CURSOR>]
+          }
+    expectedCompletions:
+      - label: "Float"
+        kind: Value
+        insertText: "${1:0.0}"
+        insertTextFormat: Snippet
+
+  - name: Map value — after-comma still gets the value-side suggestions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              levels: [String: Mode]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            levels [a: :on, b: <CURSOR>]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: Nested list — list-of-list of Bool drills two levels
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              grid: [[Bool]]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            grid [[<CURSOR>]]
+          }
+    expectedCompletions:
+      - label: "false"
+        kind: Value
+        insertText: "false"
+        insertTextFormat: PlainText
+      - label: "true"
+        kind: Value
+        insertText: "true"
+        insertTextFormat: PlainText
+
+  - name: Nested map-in-list — list-of-map drills element then map-value
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          root T {
+            t {
+              entries: [[String: Mode]]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            entries [[k: <CURSOR>]]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: Single-property record — inline scaffold
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record VersionRef {
+            ref: String
+          }
+          root T {
+            t {
+              v: VersionRef
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            v <CURSOR>
+          }
+    expectedCompletions:
+      - label: "VersionRef"
+        kind: Value
+        insertText: "{ ref \"$1\" }"
+        insertTextFormat: Snippet
+
+  - name: Multi-property record — multi-line scaffold; optional and defaulted props skipped
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pizza {
+            name: String
+            tags: [Symbol]
+            crust: String = "thin"
+            note: String?
+          }
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Pizza"
+        kind: Value
+        insertText: "{\n  name \"$1\"\n  tags [$2]\n}"
+        insertTextFormat: Snippet
+
+  - name: Union of String and records — version-catalog VersionNotation shape
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Rejection = Symbol where it == :rejectAll
+          record VersionRef {
+            ref: String
+          }
+          record VersionConstraints {
+            prefer: String
+          }
+          type VersionNotation = String | VersionRef | VersionConstraints | Rejection
+          root T {
+            t {
+              versions: [String: VersionNotation]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            versions [foo: <CURSOR>]
+          }
+    expectedCompletions:
+      - label: ":rejectAll"
+        kind: Value
+        insertText: ":rejectAll"
+        insertTextFormat: PlainText
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+      - label: "VersionConstraints"
+        kind: Value
+        insertText: "{ prefer \"$1\" }"
+        insertTextFormat: Snippet
+      - label: "VersionRef"
+        kind: Value
+        insertText: "{ ref \"$1\" }"
+        insertTextFormat: Snippet
+
+  - name: Empty-required record — collapses to {}
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Marker {
+            label: String?
+          }
+          root T {
+            t {
+              m: Marker
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            m <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Marker"
+        kind: Value
+        insertText: "{}"
+        insertTextFormat: Snippet
+
+  - name: Anonymous record at map-value position — version-catalog flagship
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            group: String
+            name: String
+            version: String
+          }
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [groovy-core: { group "foo", name "bar", version <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+
+  - name: Anonymous record at map-value position — refinement-typed property surfaces choices
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off]
+          record Library {
+            mode: Mode
+          }
+          root T {
+            t {
+              entries: [String: Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            entries [k: { mode <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: ":off"
+        kind: Value
+        insertText: ":off"
+        insertTextFormat: PlainText
+      - label: ":on"
+        kind: Value
+        insertText: ":on"
+        insertTextFormat: PlainText
+
+  - name: Anonymous record at list-element position — list of record element
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            name: String
+          }
+          root T {
+            t {
+              libs: [Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libs [{ name <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+
+  - name: Anon record at map-value with union value-type — structural inference picks branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record VersionRef {
+            ref: String
+          }
+          record VersionConstraints {
+            prefer: String
+          }
+          type VersionNotation = String | VersionRef | VersionConstraints
+
+          record Library {
+            group: String
+            name: String
+            version: VersionNotation
+          }
+          record Module {
+            module: String
+          }
+          type LibraryNotation = String | Library | Module
+
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: LibraryNotation]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [core: { group "foo", name "bar", version <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+      - label: "VersionConstraints"
+        kind: Value
+        insertText: "{ prefer \"$1\" }"
+        insertTextFormat: Snippet
+      - label: "VersionRef"
+        kind: Value
+        insertText: "{ ref \"$1\" }"
+        insertTextFormat: Snippet
+
+  - name: Record scaffold surfaces the record's doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A pinned dependency entry.
+          /// Use `ref` for git-style version references.
+          record VersionRef {
+            ref: String
+          }
+          root T {
+            t {
+              v: VersionRef
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            v <CURSOR>
+          }
+    expectedCompletions:
+      - label: "VersionRef"
+        kind: Value
+        insertText: "{ ref \"$1\" }"
+        insertTextFormat: Snippet
+        documentation: |
+          A pinned dependency entry.
+          Use `ref` for git-style version references.
+
+  - name: Refinement-alias snippet surfaces the alias's doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// TCP/UDP port number — must fit in `1..65535`.
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            port <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Port"
+        kind: Value
+        insertText: "${1:1}"
+        insertTextFormat: Snippet
+        documentation: |
+          TCP/UDP port number — must fit in `1..65535`.
+
+  - name: Mid-typing inside a value-position IDENT — full set returned, client filters by prefix
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              debug: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            debug tr<CURSOR>
+          }
+    expectedCompletions:
+      - label: "false"
+        kind: Value
+        insertText: "false"
+        insertTextFormat: PlainText
+      - label: "true"
+        kind: Value
+        insertText: "true"
+        insertTextFormat: PlainText
+
+  - name: Extension-body property — value-position resolves through the extension
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:fast, :safe]
+          root T with C {
+            t {}
+          }
+          trait C
+          extension Tuning for C {
+            tuning {
+              mode: Mode
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            tuning {
+              mode <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: ":fast"
+        kind: Value
+        insertText: ":fast"
+        insertTextFormat: PlainText
+      - label: ":safe"
+        kind: Value
+        insertText: ":safe"
+        insertTextFormat: PlainText
+
+  - name: Union branch with `///` docs surfaces branch-level documentation on each value item
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            name: String
+          }
+          type LibraryNotation =
+            /// Inline string version like "1.2.3"
+            String |
+            /// Full library spec — group + name + version
+            Library
+          root T {
+            t {
+              notation: LibraryNotation
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            notation <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Library"
+        kind: Value
+        insertText: "{ name \"$1\" }"
+        insertTextFormat: Snippet
+        documentation: |
+          Full library spec — group + name + version
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+        documentation: |
+          Inline string version like "1.2.3"
+
+  - name: Union branch without `///` falls back to the branch type's decl docs
+    # The item of the primitive branch `String` has no declaration to take docs from.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Detailed library specification with name, version, and url.
+          record Library {
+            name: String
+          }
+          type LibraryNotation = String | Library
+          root T {
+            t {
+              notation: LibraryNotation
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            notation <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Library"
+        kind: Value
+        insertText: "{ name \"$1\" }"
+        insertTextFormat: Snippet
+        documentation: |
+          Detailed library specification with name, version, and url.
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+
+  - name: Union branch `///` docs override the branch type's own decl docs
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Detailed library type — the canonical record everywhere else.
+          record Library {
+            name: String
+          }
+          type LibraryNotation =
+            String |
+            /// Inline alternative form for compact configs.
+            Library
+          root T {
+            t {
+              notation: LibraryNotation
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            notation <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Library"
+        kind: Value
+        insertText: "{ name \"$1\" }"
+        insertTextFormat: Snippet
+        documentation: |
+          Inline alternative form for compact configs.
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+
+  - name: Union whose record branches share a required key set — each item carries its typed head
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            on: Symbol
+          }
+          record Remote {
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Local"
+        kind: Value
+        insertText: "Local { on :${1:name} }"
+        insertTextFormat: Snippet
+      - label: "Remote"
+        kind: Value
+        insertText: "Remote { on :${1:name} }"
+        insertTextFormat: Snippet
+
+  - name: Union of two empty-required records — the head is all that tells the branches apart
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Marked {
+            label: String?
+          }
+          record Tagged {
+            tag: String?
+          }
+          type Note = Marked | Tagged
+          root T {
+            t {
+              note: Note
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            note <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Marked"
+        kind: Value
+        insertText: "Marked {}"
+        insertTextFormat: Snippet
+      - label: "Tagged"
+        kind: Value
+        insertText: "Tagged {}"
+        insertTextFormat: Snippet
+
+  - name: Union whose record branches discriminate — anonymous scaffolds stay head-free
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+          }
+          record Remote {
+            url: String
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Local"
+        kind: Value
+        insertText: "{ path \"$1\" }"
+        insertTextFormat: Snippet
+      - label: "Remote"
+        kind: Value
+        insertText: "{ url \"$1\" }"
+        insertTextFormat: Snippet
+
+  - name: Union with a single record branch — an empty-required scaffold still needs no head
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Marker {
+            label: String?
+          }
+          type MarkerOrCount = Int | Marker
+          root T {
+            t {
+              m: MarkerOrCount
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            m <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Int"
+        kind: Value
+        insertText: "${1:0}"
+        insertTextFormat: Snippet
+      - label: "Marker"
+        kind: Value
+        insertText: "{}"
+        insertTextFormat: Snippet
+
+  - name: Record-typed property — no union, so a key-set twin elsewhere in the schema is irrelevant
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            on: Symbol
+          }
+          record Remote {
+            on: Symbol
+          }
+          root T {
+            t {
+              dep: Local
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep <CURSOR>
+          }
+    expectedCompletions:
+      - label: "Local"
+        kind: Value
+        insertText: "{ on :${1:name} }"
+        insertTextFormat: Snippet
+
+  - name: List element of a shared-key-set union — the head rides the element position too
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            on: Symbol
+          }
+          record Remote {
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              deps: [Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [<CURSOR>]
+          }
+    expectedCompletions:
+      - label: "Local"
+        kind: Value
+        insertText: "Local { on :${1:name} }"
+        insertTextFormat: Snippet
+      - label: "Remote"
+        kind: Value
+        insertText: "Remote { on :${1:name} }"
+        insertTextFormat: Snippet
+
+  - name: Map value of a shared-key-set union — the head rides the map-value position too
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            on: Symbol
+          }
+          record Remote {
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              deps: [String: Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [core: <CURSOR>]
+          }
+    expectedCompletions:
+      - label: "Local"
+        kind: Value
+        insertText: "Local { on :${1:name} }"
+        insertTextFormat: Snippet
+      - label: "Remote"
+        kind: Value
+        insertText: "Remote { on :${1:name} }"
+        insertTextFormat: Snippet
+
+  - name: completion inside a compound map key
+    # A block at a key position, which the evaluator reports as a type mismatch (`README.md`, "Map Types").
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Dep {
+            version: String
+          }
+          root App {
+            app {
+              deps: [String: Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          app {
+            deps [{<CURSOR>}: {version "2"}]
+          }
+    expectedCompletions: []

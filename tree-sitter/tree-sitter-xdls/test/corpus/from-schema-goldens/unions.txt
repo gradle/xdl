@@ -1,0 +1,160 @@
+==================
+two-branch primitive union
+==================
+
+type StringOrSymbol = String | Symbol
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type)))))
+
+==================
+three-branch primitive union
+==================
+
+type X = String | Symbol | Int
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type)))))
+
+==================
+composed union references prior alias
+==================
+
+type StringOrSymbol = String | Symbol
+type StringOrSymbolOrInt = StringOrSymbol | Int
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type))))
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier))))
+      (union_branch
+        (primitive_type)))))
+
+==================
+union of record references
+==================
+
+type What = This | That
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier))))
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier)))))))
+
+==================
+trailing pipe is allowed
+==================
+
+type X =
+  String |
+  Int |
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type)))))
+
+==================
+trailing pipe followed by doc-commented decl attaches docs to the decl
+==================
+
+type X =
+  String |
+  Int |
+
+/// Doc for Bar
+record Bar {
+  name: String
+}
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type))))
+  (doc_comment)
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+doc comments on branches
+==================
+
+type BazNotation =
+  /// A baz reference.
+  String |
+  /// A builtin baz.
+  Symbol |
+  /// A baz with given power.
+  Int
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (doc_comment)
+        (primitive_type))
+      (union_branch
+        (doc_comment)
+        (primitive_type))
+      (union_branch
+        (doc_comment)
+        (primitive_type)))))

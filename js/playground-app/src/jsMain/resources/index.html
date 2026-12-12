@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XDL playground</title>
+<style>
+  :root {
+    --bg: #faf6ef; --ink: #2b2620; --muted: #7a7161; --edge: #e0d8c8;
+    --pane: #fffdf8; --error: #a8352c; --warn: #8a6a00; --ok: #3d6b4f; --accent: #5a4a35;
+    --sel: #efe7d6;
+    /* The colors of the Visual pane. `--v-icon` and `--v-error` are the gray and the red of the icons in
+       `editors/intellij/plugin/src/main/resources/icons/xdl/visual`. The source of the other `--v-*` colors is not
+       recorded. */
+    --v-icon: #6C707E; --v-error: #DB3B4B; --v-sel: rgba(53, 116, 240, 0.10); --v-sel-focus: rgba(53, 116, 240, 0.18);
+    --v-focus: #3574F0; --v-flash: rgba(230, 160, 0, 0.28); --v-hover: rgba(0, 0, 0, 0.06); --v-new: rgba(110, 112, 126, 0.12);
+    --v-field: #fff; --v-field-edge: #c9ccd6; --v-link: #2f64c8; --v-modified: #0A50A1; --v-mark: rgba(53, 116, 240, 0.16); --v-mark-source: rgba(53, 116, 240, 0.07);
+    color-scheme: light;
+  }
+  /* The dark theme. It follows the system unless the page sets `data-theme`. */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #1e1f22; --ink: #dfe1e5; --muted: #9a9ca4; --edge: #393b40; --pane: #26282c;
+    --error: #e06c6c; --warn: #d6a84a; --ok: #6fb38a; --accent: #c8b89a; --sel: #33363b;
+    --v-icon: #CED0D6; --v-error: #DB5C5C; --v-sel: rgba(53, 116, 240, 0.18); --v-sel-focus: rgba(53, 116, 240, 0.32);
+    --v-focus: #548AF7; --v-flash: rgba(230, 160, 0, 0.30); --v-hover: rgba(255, 255, 255, 0.08); --v-new: rgba(206, 208, 214, 0.12);
+    --v-field: #1e1f22; --v-field-edge: #4e5157; --v-link: #6c9cf5; --v-modified: #6897BB; --v-mark: rgba(84, 138, 247, 0.26); --v-mark-source: rgba(84, 138, 247, 0.12);
+    color-scheme: dark;
+  } }
+  :root[data-theme="dark"] {
+    --bg: #1e1f22; --ink: #dfe1e5; --muted: #9a9ca4; --edge: #393b40; --pane: #26282c;
+    --error: #e06c6c; --warn: #d6a84a; --ok: #6fb38a; --accent: #c8b89a; --sel: #33363b;
+    --v-icon: #CED0D6; --v-error: #DB5C5C; --v-sel: rgba(53, 116, 240, 0.18); --v-sel-focus: rgba(53, 116, 240, 0.32);
+    --v-focus: #548AF7; --v-flash: rgba(230, 160, 0, 0.30); --v-hover: rgba(255, 255, 255, 0.08); --v-new: rgba(206, 208, 214, 0.12);
+    --v-field: #1e1f22; --v-field-edge: #4e5157; --v-link: #6c9cf5; --v-modified: #6897BB; --v-mark: rgba(84, 138, 247, 0.26); --v-mark-source: rgba(84, 138, 247, 0.12);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 1rem 1.5rem 0.4rem; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; }
+  header h1 { margin: 0; font-size: 1.15rem; }
+  header p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.85rem; }
+  .hint { color: var(--muted); font-size: 0.78rem; }
+  .hint kbd { border: 1px solid var(--edge); border-radius: 3px; padding: 0 0.3em; background: var(--pane); font: inherit; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem 1.5rem 1.5rem; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .pane { min-width: 0; }   /* so that a pane can be narrower than its editor, which then scrolls */
+  .pane h2 { margin: 0 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); display: flex; align-items: baseline; }
+  .fmt-btn {
+    margin-left: auto; font: 0.72rem/1.4 system-ui, sans-serif; text-transform: none; letter-spacing: 0;
+    color: var(--muted); background: var(--pane); border: 1px solid var(--edge); border-radius: 4px;
+    padding: 0 0.5em; cursor: pointer;
+  }
+  .fmt-btn:hover { color: var(--ink); }
+
+  /* region Editors */
+  /* An editor is a highlighted `<pre>` behind a textarea with transparent text. The two have the same box, so that
+     each character of the highlight is under the same character of the textarea. */
+
+  .editor { position: relative; }
+  .editor pre.hl {
+    position: absolute; inset: 0; margin: 0; overflow: hidden; z-index: 0;
+    border: 1px solid var(--edge); border-radius: 6px; background: var(--pane);
+    color: var(--ink); padding: 0.75rem;
+    font: 13.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; tab-size: 2;
+  }
+  textarea {
+    position: relative; z-index: 1; display: block;
+    width: 100%; height: 24rem; resize: vertical; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: transparent; caret-color: var(--ink); padding: 0.75rem;
+    font: 13.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; tab-size: 2;
+  }
+  textarea::selection { background: rgba(90, 74, 53, 0.22); color: transparent; }
+  textarea:focus { outline: 2px solid var(--edge); outline-offset: -1px; }
+
+  /* endregion */
+
+  /* region Token colors */
+  /* Each class has its light color, then its dark color as `--d`, which the dark theme applies. The source of the
+     colors is not recorded. */
+
+  .tok-kw { color: #A33A1E; }   .tok-type { color: #14635A; }
+  .tok-num { color: #7A5300; }  .tok-str { color: #566023; }
+  .tok-sym { color: #8A3A70; }  .tok-prop { color: #5A4AA5; }
+  .tok-key { color: #5A4AA5; }  .tok-comment { color: #6B6453; }
+  .tok-doc { color: #58705F; }  .tok-op { color: #675F52; }
+  .tok-kw { --d: #E5926F; } .tok-type { --d: #5FBFAF; } .tok-num { --d: #D7B25E; } .tok-str { --d: #A9B86A; }
+  .tok-sym { --d: #D08BC0; } .tok-prop, .tok-key { --d: #A99BEA; } .tok-comment { --d: #8A8676; }
+  .tok-doc { --d: #8FA898; } .tok-op { --d: #A49C8E; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [class^="tok-"] { color: var(--d); } }
+  :root[data-theme="dark"] [class^="tok-"] { color: var(--d); }
+
+  /* endregion */
+
+  .pg-sq-error, .pg-sq-warn {
+    text-decoration-line: underline; text-decoration-style: wavy;
+    text-decoration-skip-ink: none; text-underline-offset: 2px;
+  }
+  /* The classes of the two kinds of `TextMark` in `Highlight.kt`, a range marked behind the text while the textarea
+     has no focus. `.pg-mark` draws `WRITTEN`, and the fainter `.pg-mark-source` draws `SOURCE`. The mark is a
+     background, so that it does not cover the wavy underlines of the diagnostics. */
+  .pg-mark { background: var(--v-mark); border-radius: 2px; }
+  .pg-mark-source { background: var(--v-mark-source); border-radius: 2px; }
+  .pg-sq-error { text-decoration-color: var(--error); }
+  .pg-sq-warn { text-decoration-color: var(--warn); }
+  ul.diags { list-style: none; margin: 0.5rem 0 0; padding: 0; font-size: 0.85rem; min-height: 1.4rem; }
+  ul.diags li { padding: 0.15rem 0; cursor: pointer; }
+  ul.diags li:hover { text-decoration: underline; }
+  ul.diags li.pg-error { color: var(--error); }
+  ul.diags li.pg-warning { color: var(--warn); }
+  ul.diags li.pg-clean { color: var(--ok); cursor: default; }
+  ul.diags li.pg-clean:hover { text-decoration: none; }
+
+  /* region Effective view */
+  /* The effective view is the rendered `.xdl`, with a column of provenance chips at the right, one row per line of
+     the text.
+
+     Deliberate: the rules select the classes that `App` sets, and not elements, since the element of the view differs
+     between the pages. It is a `<pre>` on this page, and a `<code>` in a `<pre>` on the site. */
+
+  .effective { grid-column: 1 / -1; }
+  .effective pre {
+    margin: 0; border: 1px solid var(--edge); border-radius: 6px; background: var(--pane);
+    padding: 0.75rem; font: 13.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    min-height: 6rem; overflow-x: auto;
+  }
+  .pg-eff-doc { display: grid; grid-template-columns: 1fr auto; column-gap: 2.5rem; }
+  .pg-eff-code { white-space: pre; }
+  .pg-eff-chips {
+    justify-self: end; display: inline-flex; align-items: center; gap: 0.4em;
+    white-space: nowrap; user-select: none;   /* so that a copy of the text leaves the chips out */
+  }
+  .pg-chip {
+    font: inherit; font-size: 0.8em; line-height: 1.5; padding: 0 0.6em;
+    border: 1px solid transparent; border-radius: 999px;
+    background: var(--sel); color: var(--accent);   /* a contrast of 6.9:1 */
+  }
+  button.pg-chip { cursor: pointer; }
+  /* A chip that leads to the configuration is red, as the configuration side of the site is. A chip that leads to the
+     schema is green, as its schema side is. Their contrasts on `--sel` are 5.4:1 and 5.8:1. */
+  .pg-chip-config { color: #A33A1E; }
+  .pg-chip-schema { color: #14635A; }
+  button.pg-chip:hover, button.pg-chip:focus-visible { border-color: currentColor; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pg-chip-config { color: #E5926F; } :root:not([data-theme="light"]) .pg-chip-schema { color: #5FBFAF; } }
+  :root[data-theme="dark"] .pg-chip-config { color: #E5926F; } :root[data-theme="dark"] .pg-chip-schema { color: #5FBFAF; }
+  /* A name that resolves to a schema declaration is a button that looks like the code around it until the pointer is
+     on it. `display: inline` gives the button the metrics of the text that it replaces. */
+  button.pg-eff-name {
+    display: inline; font: inherit; color: inherit; background: none; border: 0; padding: 0;
+    cursor: pointer;
+  }
+  button.pg-eff-name:hover, button.pg-eff-name:focus-visible {
+    text-decoration: underline dotted; text-underline-offset: 0.2em;
+  }
+  .meta { color: var(--muted); font-size: 0.78rem; margin-top: 0.4rem; }
+
+  /* endregion */
+
+  /* region Visual pane */
+  /* The editor model as a tree of rows (`VisualPane`, `docs/specs/visual-editor-ux.md` §4). A row has a name
+     column, a value column with the actions of the selected row, and a source column. */
+
+  .visual { grid-column: 1 / -1; }
+  .visual > details > summary {
+    margin: 0 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--accent); cursor: pointer; font-weight: bold;
+  }
+  #visual {
+    border: 1px solid var(--edge); border-radius: 6px; background: var(--pane); padding: 0.25rem 0 0.4rem;
+    min-height: 4rem; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+    position: relative;
+  }
+  .pg-vstatus { color: var(--muted); font-size: 0.78rem; padding: 0 0.75rem; min-height: 1.1rem; }
+  .pg-vstatus.pg-vrefused { color: var(--v-error); }
+  .pg-vempty { color: var(--muted); padding: 0.4rem 0.75rem; }
+
+  .pg-vtoolbar { display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px; border-bottom: 1px solid var(--edge); margin-bottom: 2px; }
+  .pg-vdivider { width: 1px; height: 16px; background: var(--edge); }
+  .pg-vgrow { flex: 1 1 auto; }
+  .pg-vinfo { color: var(--muted); white-space: nowrap; }
+  .pg-vlink { border: 0; background: none; padding: 0; font: inherit; color: var(--v-link); cursor: pointer; }
+  .pg-vlink:hover { text-decoration: underline; }
+
+  .pg-vtree { outline: none; }
+  .pg-vtree:focus-visible { box-shadow: inset 0 0 0 1px var(--v-focus); border-radius: 4px; }
+  .pg-vrow { padding: 2px 8px 2px 0; cursor: default; }
+  .pg-vrow.pg-vsel { background: var(--v-sel); }
+  .pg-vtree:focus .pg-vrow.pg-vsel, .pg-vtree:focus-within .pg-vrow.pg-vsel { background: var(--v-sel-focus); }
+  /* A new item that is not written yet has a neutral tint, also while the focus is in the tree. */
+  .pg-vrow.pg-vnew, .pg-vtree:focus-within .pg-vrow.pg-vnew { background: var(--v-new); }
+  .pg-vnew .pg-vactions { display: inline-flex; }
+  .pg-vnew .pg-vnamecol .pg-vkey { flex: 1 1 auto; width: auto; min-width: 0; }
+  /* A changed row flashes, then fades. The selection switches at once, with no animation. */
+  .pg-vrow.pg-vflash { animation: pg-vflash 0.9s ease-out; }
+  @keyframes pg-vflash { 0%, 15% { background-color: var(--v-flash); } 100% { background-color: transparent; } }
+  .pg-vline { display: flex; align-items: center; min-height: 28px; }
+  .pg-vnamecol {
+    width: var(--pg-name-col, 200px); flex: none; display: flex; align-items: center; gap: 6px;
+    padding-right: 8px; min-width: 0; overflow: hidden;
+  }
+  .pg-vnamecol.pg-vbulletcol { width: auto; }
+  .pg-vcaret { width: 12px; flex: none; color: var(--muted); cursor: pointer; user-select: none; text-align: center; }
+  .pg-vtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* The name of what is written in the configuration has the color of a modified file
+     (`docs/specs/visual-editor-ux.md` §4). */
+  .pg-vwritten .pg-vtitle { color: var(--v-modified); }
+  .pg-vmuted .pg-vtitle { color: var(--muted); }
+  .pg-vmarker { width: 24px; flex: none; display: inline-flex; justify-content: center; align-items: center; color: var(--muted); }
+  .pg-vvaluecol { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0; flex-wrap: wrap; }
+  .pg-vsourcecol { flex: none; display: flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; padding-left: 8px; }
+  .pg-vcompact .pg-vsrclabel:not(.pg-vkeep) { display: none; }
+  .pg-vdocs { color: var(--muted); font-size: 0.92em; padding-bottom: 2px; padding-right: 8px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .pg-vdocs-more { cursor: pointer; }
+  .pg-vdocs-more:hover { color: var(--ink); }
+  .pg-vdocs-open { display: block; cursor: pointer; }
+  .pg-vdocs-open p, .pg-vdocs-open ul, .pg-vdocs-open pre { margin: 0 0 0.35em; }
+  /* Code spans have one size in a docs summary, in the docs in full, in a menu item's summary and in a tooltip. */
+  .pg-vdocs code, .pg-vdocs-open pre, .pg-vmenudetail code, .pg-vtip code, .pg-vtip pre { font: 0.95em/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .pg-vdocs a, .pg-vtip a { color: var(--v-link); }
+  /* A hover tooltip, such as a name's path, type, docs and source, or a closed picker's current choice. */
+  .pg-vtip {
+    position: absolute; z-index: 30; max-width: 28rem; padding: 6px 9px; pointer-events: none;
+    background: var(--pane); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); font: 12.5px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .pg-vtippara { margin: 0 0 0.45em; white-space: pre-wrap; }
+  .pg-vtippara:last-child, .pg-vtipdocs > :last-child { margin-bottom: 0; }
+  .pg-vtipdocs { margin: 0 0 0.45em; }
+  .pg-vtipdocs p, .pg-vtipdocs ul, .pg-vtipdocs pre { margin: 0 0 0.35em; }
+  .pg-vtipdocs ul { padding-left: 1.1em; }
+  .pg-vtiphead { font-weight: 600; white-space: nowrap; }
+  /* An empty file's start page: its roots and root presets, each a choice to start it with. */
+  .pg-vstart { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .pg-vstarttitle { font-weight: 600; }
+  .pg-vstartgroup { margin-top: 12px; }
+  .pg-vstarthint { color: var(--muted); margin-bottom: 8px; }
+  .pg-vstartchoice {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 640px; width: 100%;
+    border: 0; border-radius: 4px; background: none; font: inherit; color: var(--ink); text-align: left;
+    padding: 6px 8px; cursor: pointer;
+  }
+  .pg-vstartchoice:hover, .pg-vstartchoice:focus { background: var(--v-hover); outline: none; }
+  .pg-vstartchoice:focus-visible { outline: 2px solid var(--v-focus); outline-offset: -2px; }
+  .pg-vstarthead { display: inline-flex; align-items: center; gap: 8px; }
+  .pg-vdiag { color: var(--v-error); padding-left: var(--pg-name-col, 200px); padding-bottom: 2px; }
+
+  .pg-vtext { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .pg-vliteral { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pg-vtone-error { color: var(--v-error); }
+  .pg-vtone-muted, .pg-vbranchname { color: var(--muted); }
+  .pg-vhint { color: var(--muted); font-size: 0.92em; white-space: nowrap; }
+  .pg-vcompact .pg-vhint { display: none; }
+
+  /* endregion */
+
+  /* region Visual pane controls */
+  /* The controls are plain, in the colors of the theme. Their widths are those of `docs/specs/visual-editor-ux.md`
+     §11, except where §9 says that the page differs. A pane narrower than 520 px (`NameColumn.COMPACT_BELOW`) takes
+     the compact widths. */
+
+  .pg-vfield, .pg-vselect, .pg-vdropdown {
+    font: inherit; color: var(--ink); background: var(--v-field); border: 1px solid var(--v-field-edge);
+    border-radius: 4px; height: 24px; padding: 0 6px;
+  }
+  .pg-vfield:focus, .pg-vselect:focus, .pg-vdropdown:focus { outline: 2px solid var(--v-focus); outline-offset: -1px; border-color: transparent; }
+  .pg-vtextfield { width: 220px; }
+  .pg-vnumber { width: 80px; }
+  .pg-vkey { width: 160px; }
+  .pg-vselect { width: 220px; }
+  .pg-vslider { width: 160px; accent-color: var(--v-focus); }
+  .pg-vdropdown { width: 180px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; text-align: left; }
+  .pg-vdropdowntext { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg-vdropdownarrow { color: var(--muted); font-size: 0.85em; }
+  .pg-vcompact .pg-vtextfield, .pg-vcompact .pg-vselect { width: 140px; }
+  .pg-vcompact .pg-vnumber { width: 64px; }
+  .pg-vcompact .pg-vslider { width: 96px; }
+  .pg-vcompact .pg-vdropdown { width: 130px; }
+  .pg-vcompact .pg-vkey { width: 128px; }
+  #visual input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--v-focus); }
+
+  /* endregion */
+
+  /* region Visual pane actions */
+  /* The actions of a row show only on the selected row, and the Discard of a new item on its row (above). */
+
+  .pg-vactions { display: none; align-items: center; gap: 6px; }
+  .pg-vsel .pg-vactions { display: inline-flex; }
+  .pg-vibtn {
+    width: 24px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 4px; background: none; padding: 0; cursor: pointer;
+  }
+  .pg-vibtn:hover { background: var(--v-hover); }
+  .pg-vibtn:focus-visible { outline: 2px solid var(--v-focus); outline-offset: -2px; }
+  .pg-vibtn:disabled { opacity: 0.4; cursor: default; }
+  /* endregion */
+
+  /* region Visual pane shared rules */
+  /* The base rule of the icons and their colors, the code names, and the fields and the menu parts that the rows
+     and the menus share. */
+
+  .pg-vi {
+    display: inline-block; width: 16px; height: 16px; flex: none; background-color: var(--v-icon);
+    -webkit-mask: var(--pg-vi) center / 16px 16px no-repeat; mask: var(--pg-vi) center / 16px 16px no-repeat;
+  }
+  .pg-vi-conflict, .pg-vi-missing, .pg-vi-error { background-color: var(--v-error); }
+  .pg-vi-warning { background-color: var(--v-warning, #e0a400); }
+  .pg-vsourcecol .pg-vi-error, .pg-vsourcecol .pg-vi-warning { margin-left: 4px; }
+  .pg-vcode, .pg-vcodename { font: 0.95em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .pg-vcode { color: var(--muted); margin-left: 6px; white-space: nowrap; }
+  .pg-vibtn.pg-von { background: var(--v-sel); }
+  .pg-vreadonly .pg-vfield, .pg-vreadonly .pg-vselect, .pg-vreadonly .pg-vdropdown { opacity: 0.6; }
+  .pg-vfield.pg-vrefusedfield { border-color: var(--v-error); }
+  .pg-vexpandable { display: inline-flex; align-items: center; gap: 2px; position: relative; }
+  .pg-vexpandable > .pg-vibtn { visibility: hidden; }
+  .pg-vexpandable:focus-within > .pg-vibtn, .pg-vexpandable:hover > .pg-vibtn, .pg-vexpanded > .pg-vibtn { visibility: visible; }
+  .pg-vexpanded { align-items: flex-start; }
+  .pg-vtextarea { width: 320px; min-height: 3.6em; resize: vertical; font: inherit; }
+  .pg-vpresets { display: inline-flex; align-items: center; gap: 6px; }
+  .pg-vdropdown .pg-vi { flex: none; }
+  .pg-vmenudivider { height: 1px; background: var(--edge); margin: 4px 0; }
+  .pg-vmenulabel { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* endregion */
+
+  /* region Visual pane menus */
+  /* The popup menus, such as the filter, the branches of a union and the roots. */
+
+  .pg-vmenu {
+    position: absolute; z-index: 20; min-width: 10rem; max-width: 24rem; padding: 4px 0;
+    background: var(--pane); border: 1px solid var(--edge); border-radius: 6px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .pg-vmenuitem {
+    display: flex; flex-direction: column; align-items: flex-start; width: 100%; border: 0; background: none;
+    font: inherit; color: var(--ink); text-align: left; padding: 3px 10px 3px 24px; cursor: pointer; position: relative;
+  }
+  .pg-vmenuitem:hover, .pg-vmenuitem:focus { background: var(--v-sel-focus); outline: none; }
+  .pg-vchecked::before { content: "✓"; position: absolute; left: 8px; color: var(--muted); }
+  .pg-vmenudetail { color: var(--muted); font-size: 0.92em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* endregion */
+
+  /* region Visual pane icons */
+  /* The icons are masks, so that one shape takes the color of the theme. The rules from `absent` to `settings`,
+     `preset_locked` and `preset_detach` are the icons of the IntelliJ plugin, and the others icons of the IntelliJ
+     platform (`docs/specs/visual-editor-ux.md` §9, which names the three drawn differently). All are 16 px. The icons
+     of the platform have a stroke of 1.3, and 1.4 for the mark of the warning. */
+
+  .pg-vi-absent { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-dasharray='2.2 2'/%3E%3C/svg%3E"); }
+  .pg-vi-activated { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M9 1.8L4 9h3.5L7 14.2 12 7H8.5z' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-composed { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5l5.5 2.8L8 8.1 2.5 5.3z' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M2.5 8l5.5 2.8L13.5 8M2.5 10.7l5.5 2.8 5.5-2.8' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-conflict { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.2l6.2 11H1.8z' fill='none' stroke='%23DB3B4B' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M8 6.3v3.2' stroke='%23DB3B4B' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.3' r='.8' fill='%23DB3B4B'/%3E%3C/svg%3E"); }
+  .pg-vi-extension { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='2.5' y='5' width='8' height='8.5' rx='1.2' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3Crect x='8.5' y='2.5' width='5' height='5' rx='1' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3C/svg%3E"); }
+  .pg-vi-init { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='10' rx='1.5' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3Cpath d='M4.8 6.2l2 1.8-2 1.8M8.4 10h2.8' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-list { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='3.5' cy='4.5' r='1' fill='%236C707E'/%3E%3Ccircle cx='3.5' cy='8' r='1' fill='%236C707E'/%3E%3Ccircle cx='3.5' cy='11.5' r='1' fill='%236C707E'/%3E%3Cpath d='M6.5 4.5h7M6.5 8h7M6.5 11.5h7' stroke='%236C707E' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-map { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Crect x='2.5' y='3' width='3.5' height='3' rx='.7' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3Crect x='2.5' y='10' width='3.5' height='3' rx='.7' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3Cpath d='M8.5 4.5h5M8.5 11.5h5' stroke='%236C707E' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-missing { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%23DB3B4B' stroke-width='1.3'/%3E%3Cpath d='M8 5.2v3.4' stroke='%23DB3B4B' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='10.9' r='.8' fill='%23DB3B4B'/%3E%3C/svg%3E"); }
+  .pg-vi-plugin { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M3 5h3V4a1.5 1.5 0 0 1 3 0v1h3v3h-1a1.5 1.5 0 0 0 0 3h1v3H3z' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-preset { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 2.5h7v11L8 11l-3.5 2.5z' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-project { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M2 4.5c0-.6.4-1 1-1h3l1.4 1.5H13c.6 0 1 .4 1 1V12c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-removed { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3Cpath d='M4.4 11.6l7.2-7.2' stroke='%236C707E' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-schema { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.2c-1.4 0-1.7.7-1.7 1.6v1.4c0 .8-.4 1.3-1.3 1.5.9.2 1.3.7 1.3 1.5v1.4c0 .9.3 1.6 1.7 1.6M10 3.2c1.4 0 1.7.7 1.7 1.6v1.4c0 .8.4 1.3 1.3 1.5-.9.2-1.3.7-1.3 1.5v1.4c0 .9-.3 1.6-1.7 1.6' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-settings { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='2.2' fill='none' stroke='%236C707E' stroke-width='1.3'/%3E%3Cpath d='M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M3.8 12.2l1.4-1.4M10.8 5.2l1.4-1.4' stroke='%236C707E' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-remove { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-add { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M8 5.2v5.6M5.2 8h5.6' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-edit { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M10.4 2.9l2.7 2.7-7.3 7.3-3.3.6.6-3.3zM9 4.3l2.7 2.7' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-restore { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M5.2 3.6L2.6 6.2l2.6 2.6M2.8 6.2h6.4a3.4 3.4 0 0 1 0 6.8H6.6' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-up { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 13V3.4M4.2 7.2L8 3.4l3.8 3.8' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-down { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v9.6M4.2 8.8L8 12.6l3.8-3.8' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-undo { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M5.2 3.6L2.6 6.2l2.6 2.6M2.8 6.2h6.4a3.4 3.4 0 0 1 0 6.8H6.6' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-redo { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M10.8 3.6l2.6 2.6-2.6 2.6M13.2 6.2H6.8a3.4 3.4 0 0 0 0 6.8h2.6' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-error { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3Cpath d='M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-warning { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.2l6.2 11H1.8z' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M8 6.3v3.2' stroke='%23000' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.3' r='.8' fill='%23000'/%3E%3C/svg%3E"); }
+  .pg-vi-preset_locked { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 2.5h7v6.5M4.5 2.5v11L8 11' fill='none' stroke='%236C707E' stroke-width='1.3' stroke-linejoin='round'/%3E%3Crect x='9' y='10' width='5' height='4' rx='.8' fill='none' stroke='%236C707E' stroke-width='1.2'/%3E%3Cpath d='M10.2 10V8.8a1.3 1.3 0 0 1 2.6 0V10' fill='none' stroke='%236C707E' stroke-width='1.2'/%3E%3C/svg%3E"); }
+  .pg-vi-preset_detach { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 2.5h7v11L8 11l-3.5 2.5z' fill='none' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M2.5 13.5l11-11' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .pg-vi-expand { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-collapse { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M13.5 6.5h-4v-4M9.5 6.5L14 2M2.5 9.5h4v4M6.5 9.5L2 14' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-code { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3L7 13' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-filter { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 3.5h11L9.2 8.6v3.9l-2.4 1.2V8.6z' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .pg-vi-docs { --pg-vi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 2.5h6l3 3v8h-9z M9.5 2.5v3h3 M5.6 8h4.8 M5.6 10.6h4.8' stroke='%23000' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+  /* endregion */
+
+  /* region Side-by-side layout */
+  /* The layout that the page opens in, unless `pageLayout` in `PagePreset.kt` gives the stacked layout, the order of
+     the HTML. The configuration text is at the left and the Visual pane at the right, at full height and
+     half the width each. The schema is a panel above them, folded until it is shown. The effective view is below. */
+
+  .pg-layout-side main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "schema schema" "config visual" "effective effective";
+    padding-top: 0.5rem;
+  }
+  .pg-layout-side main > .pane:nth-child(1) { grid-area: schema; }
+  .pg-layout-side main > .pane:nth-child(2) { grid-area: config; display: flex; flex-direction: column; }
+  .pg-layout-side main > .visual { grid-area: visual; display: flex; flex-direction: column; }
+  .pg-layout-side main > .effective { grid-area: effective; }
+  .pg-layout-side .pg-collapsed .editor, .pg-layout-side .pg-collapsed .diags { display: none; }
+  .pg-layout-side .pg-collapsed h2 { margin-bottom: 0; }
+  .pg-layout-side main > .pane:nth-child(1) textarea { height: 16rem; }
+  .pg-layout-side main > .pane:nth-child(2) textarea { height: calc(100vh - 11.5rem); min-height: 16rem; resize: none; }
+  .pg-layout-side main > .pane:nth-child(2) .diags { max-height: 4.5rem; overflow-y: auto; }
+  .pg-layout-side .visual > details { display: flex; flex-direction: column; min-height: 0; }
+  .pg-layout-side #visual { height: calc(100vh - 11.5rem); min-height: 16rem; overflow: auto; }
+  .pg-schema-toggle { margin-left: auto; }
+  .pg-schema-toggle + .fmt-btn { margin-left: 0.4em; }
+  /* A narrow page has one column, with the text above the tree, each with a large share of the screen. */
+  @media (max-width: 900px) {
+    .pg-layout-side main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "schema" "config" "visual" "effective"; }
+    .pg-layout-side main > .pane:nth-child(2) textarea { height: 45vh; }
+    .pg-layout-side #visual { height: 60vh; }
+  }
+
+  /* endregion */
+
+  /* region Completion popup */
+
+  .pg-popup {
+    position: absolute; z-index: 10; display: none; min-width: 22rem; max-width: 34rem;
+    border: 1px solid var(--edge); border-radius: 6px; background: var(--pane);
+    box-shadow: 0 6px 24px rgba(43, 38, 32, 0.18); overflow: hidden;
+    font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .pg-popup ul { list-style: none; margin: 0; padding: 0.25rem 0; max-height: 15rem; overflow-y: auto; }
+  .pg-popup li { padding: 0.15rem 0.6rem; cursor: pointer; display: flex; gap: 0.5em; align-items: baseline; white-space: nowrap; }
+  .pg-popup li[aria-selected="true"] { background: var(--sel); }
+  .pg-popup .pg-kind {
+    background: #7a7161;
+    flex: none; width: 1.25em; height: 1.25em; border-radius: 3px; text-align: center;
+    font-size: 0.78em; line-height: 1.55; color: #fff; align-self: center;
+  }
+  .pg-popup .pg-kind-Property { background: #5a7a9a; } .pg-popup .pg-kind-Class { background: #7a5a9a; }
+  .pg-popup .pg-kind-Module { background: #9a7a5a; }  .pg-popup .pg-kind-Snippet { background: #6b8a6b; }
+  .pg-popup .pg-kind-Value { background: #8a6a00; }   .pg-popup .pg-kind-Struct { background: #9a5a6a; }
+  .pg-popup .pg-kind-Interface { background: #5a9a8a; } .pg-popup .pg-kind-Enum { background: #8a5a9a; }
+  .pg-popup .pg-ldetail { color: var(--muted); }
+  .pg-popup .pg-ldesc { color: var(--muted); margin-left: auto; font-size: 0.85em; padding-left: 1em; }
+  .pg-popup .pg-docs {
+    border-top: 1px solid var(--edge); padding: 0.4rem 0.6rem; color: var(--muted);
+    font: 0.82rem/1.45 system-ui, sans-serif; max-height: 6rem; overflow-y: auto;
+  }
+  /* The docs are rendered Markdown, with the elements `p`, `ul`, `pre` with `code`, `code`, `strong`, `em` and `a`. */
+  .pg-popup .pg-docs p, .pg-popup .pg-docs ul, .pg-popup .pg-docs pre { margin: 0 0 0.35em; }
+  .pg-popup .pg-docs > :last-child { margin-bottom: 0; }
+  .pg-popup .pg-docs ul { padding-left: 1.1em; }
+  .pg-popup .pg-docs pre {
+    background: var(--bg); border: 1px solid var(--edge); border-radius: 4px;
+    padding: 0.25em 0.45em; overflow-x: auto;
+    font: 0.95em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  .pg-popup .pg-docs code { font: 0.95em/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .pg-popup .pg-docs:empty { display: none; }
+
+  /* endregion */
+
+  /* region Caret mirror */
+  /* A hidden copy of the text before the caret, in the font of the editors, which gives the position of the caret in
+     pixels (`App.caretPixels`). */
+
+  .pg-mirror {
+    position: absolute; visibility: hidden; white-space: pre; overflow: hidden;
+    font: 13.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    padding: 0.75rem; border: 1px solid transparent; top: 0; left: 0;
+  }
+
+  /* endregion */
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>XDL in the browser</h1>
+    <p>The real parser, evaluator, and LSP completion engine (compiled from the Kotlin sources to JS) run on every keystroke. No server.</p>
+  </div>
+  <div class="hint"><kbd>Ctrl</kbd>+<kbd>Space</kbd> complete &nbsp;·&nbsp; <kbd>Tab</kbd> next placeholder &nbsp;·&nbsp; <kbd>↑</kbd>/<kbd>↓</kbd> cycle placeholder choices &nbsp;·&nbsp; <kbd>Esc</kbd> dismiss</div>
+</header>
+<main>
+  <section class="pane">
+    <h2>Schema — XDLS <button class="fmt-btn" id="fmt-schema" title="Alt+Shift+F">format</button></h2>
+    <div class="editor">
+      <pre class="hl" aria-hidden="true"><code id="schema-hl"></code></pre>
+      <textarea id="schema" spellcheck="false" aria-label="Schema source (XDLS)"></textarea>
+    </div>
+    <ul class="diags" id="schema-diags"></ul>
+  </section>
+  <section class="pane">
+    <h2>Configuration — XDL <button class="fmt-btn" id="fmt-config" title="Alt+Shift+F">format</button></h2>
+    <div class="editor">
+      <pre class="hl" aria-hidden="true"><code id="config-hl"></code></pre>
+      <textarea id="config" spellcheck="false" aria-label="Configuration source (XDL)"></textarea>
+    </div>
+    <ul class="diags" id="config-diags"></ul>
+  </section>
+  <section class="pane visual">
+    <details open>
+      <summary>Visual editor — the configuration as a tree</summary>
+      <div id="visual" aria-label="Visual editor"></div>
+    </details>
+  </section>
+  <section class="pane effective">
+    <h2>Effective definition (value + provenance)</h2>
+    <pre id="effective"></pre>
+    <div class="meta" id="meta"></div>
+  </section>
+</main>
+<script src="xdl-playground-app.js"></script>
+<script>window['xdl-playground-app'].xdl.playground.app.initApp()</script>
+</body>
+</html>

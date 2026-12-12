@@ -1,0 +1,120 @@
+cases:
+  - name: Cursor after `import` offers the workspace's package names
+    docs:
+      - uri: file:///foo.xdls
+        text: |
+          package org.foo
+          record Library {
+            name: String
+          }
+      - uri: file:///bar.xdls
+        text: |
+          package org.bar
+          record Widget {
+            w: String
+          }
+      - uri: file:///s.xdls
+        text: "import <CURSOR>"
+    expectedCompletions:
+      - label: org.bar
+        kind: Module
+        detail: "package"
+        insertText: "org.bar"
+        insertTextFormat: PlainText
+      - label: org.foo
+        kind: Module
+        detail: "package"
+        insertText: "org.foo"
+        insertTextFormat: PlainText
+
+  - name: Cursor after a qualified-prefix dot inserts only the remaining tail
+    docs:
+      - uri: file:///foo.xdls
+        text: |
+          package org.foo
+          record Library {
+            name: String
+          }
+      - uri: file:///bar.xdls
+        text: |
+          package org.bar
+          record Widget {
+            w: String
+          }
+      - uri: file:///s.xdls
+        text: "import org.<CURSOR>"
+    expectedCompletions:
+      - label: org.bar
+        kind: Module
+        detail: "package"
+        insertText: "bar"
+        insertTextFormat: PlainText
+      - label: org.foo
+        kind: Module
+        detail: "package"
+        insertText: "foo"
+        insertTextFormat: PlainText
+
+  - name: Partial last segment filters the package list by subsequence
+    docs:
+      - uri: file:///foo.xdls
+        text: |
+          package org.foo
+          record Library {
+            name: String
+          }
+      - uri: file:///bar.xdls
+        text: |
+          package org.bar
+          record Widget {
+            w: String
+          }
+      - uri: file:///s.xdls
+        text: "import org.f<CURSOR>"
+    expectedCompletions:
+      - label: org.foo
+        kind: Module
+        detail: "package"
+        insertText: "foo"
+        insertTextFormat: PlainText
+
+  - name: Partial before any dot filters and inserts the full package name
+    docs:
+      - uri: file:///foo.xdls
+        text: |
+          package org.foo
+          record Library {
+            name: String
+          }
+      - uri: file:///bar.xdls
+        text: |
+          package org.bar
+          record Widget {
+            w: String
+          }
+      - uri: file:///s.xdls
+        text: "import ba<CURSOR>"
+    expectedCompletions:
+      - label: org.bar
+        kind: Module
+        detail: "package"
+        insertText: "org.bar"
+        insertTextFormat: PlainText
+
+  - name: Cursor after a keyword-named package segment still completes the import path
+    # A structural keyword is a name at a package segment (`README.md`, "Names And Keywords").
+    docs:
+      - uri: file:///foo.xdls
+        text: |
+          package for.type
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: "import for.<CURSOR>"
+    expectedCompletions:
+      - label: for.type
+        kind: Module
+        detail: "package"
+        insertText: "type"
+        insertTextFormat: PlainText

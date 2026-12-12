@@ -1,0 +1,8 @@
+<!-- The Gradle homes of the linked Gradle builds, where the plugin looks for the server of a Gradle distribution. The
+     platform loads this file only where the Gradle plugin is installed (the optional dependency in `plugin.xml`). Only
+     this file names classes that require the Gradle plugin. -->
+<idea-plugin>
+    <extensions defaultExtensionNs="org.xdl.ide">
+        <linkedGradleBuilds implementation="org.xdl.ide.gradle.IdeLinkedGradleBuilds"/>
+    </extensions>
+</idea-plugin>

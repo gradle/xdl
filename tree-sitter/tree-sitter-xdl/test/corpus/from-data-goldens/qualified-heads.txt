@@ -1,0 +1,331 @@
+==================
+qualified head at top level
+==================
+
+a.Dep {
+  version "1"
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier)))
+    (property_assignment
+      name: (identifier)
+      value: (string_literal))))
+
+==================
+qualified head on a subsequent top-level body
+==================
+
+foo {
+}
+a.b.Dep {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier)))
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier)
+        (identifier)))))
+
+==================
+qualified head at value position
+==================
+
+foo {
+  p a.Dep {
+    x 1
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (named_block
+        name: (scope_expr
+          (qualified_name
+            (identifier)
+            (identifier)))
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))))))
+
+==================
+qualified head as the first list element
+==================
+
+settings {
+  defaults [
+    a.Dep { version "1" }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (qualified_name
+              (identifier)
+              (identifier)))
+          (property_assignment
+            name: (identifier)
+            value: (string_literal)))))))
+
+==================
+qualified head as a later list element
+==================
+
+settings {
+  defaults [
+    Dep { version "1" }
+    a.Dep { version "2" }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (string_literal)))
+        (named_block
+          name: (scope_expr
+            (qualified_name
+              (identifier)
+              (identifier)))
+          (property_assignment
+            name: (identifier)
+            value: (string_literal)))))))
+
+==================
+qualified head as a map value
+==================
+
+settings {
+  presets [
+    fast: a.Dep { version "1" }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (named_block
+            name: (scope_expr
+              (qualified_name
+                (identifier)
+                (identifier)))
+            (property_assignment
+              name: (identifier)
+              value: (string_literal))))))))
+
+==================
+compound head with qualified components
+==================
+
+a.T & b.U {
+  x 1
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier))
+      (qualified_name
+        (identifier)
+        (identifier)))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+compound head mixing qualified and bare components
+==================
+
+a.T & U {
+  x 1
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier))
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+qualified components across a newline after the ampersand
+==================
+
+a.T &
+  b.U {
+  x 1
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier))
+      (qualified_name
+        (identifier)
+        (identifier)))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+hyphenated package and name segments
+==================
+
+my-pkg.my-dep {
+  x 1
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier)))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+doc comment on a qualified top-level head
+==================
+
+/// A qualified body.
+a.Dep {
+  version "1"
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (named_block
+    name: (scope_expr
+      (qualified_name
+        (identifier)
+        (identifier)))
+    (property_assignment
+      name: (identifier)
+      value: (string_literal))))
+
+==================
+doc comment on a qualified typed record
+==================
+
+foo {
+  /// The dependency.
+  p a.Dep {
+    x 1
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      (doc_comment)
+      name: (identifier)
+      value: (named_block
+        name: (scope_expr
+          (qualified_name
+            (identifier)
+            (identifier)))
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))))))
+
+==================
+qualified head as a map key
+==================
+
+foo {
+  m [
+    a.K { x 1 }: 2
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (named_block
+            name: (scope_expr
+              (qualified_name
+                (identifier)
+                (identifier)))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))))))

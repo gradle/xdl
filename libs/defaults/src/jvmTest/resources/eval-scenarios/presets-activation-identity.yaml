@@ -1,0 +1,183 @@
+# Where a preset's list and map ops rank once it is invoked (presets-spec §6.3/§6.4). They rank as if
+# written at the invocation: in the invoking document's layer, as that document's author, above
+# every rule there, and above the ops of any enclosing invocation (the innermost activation wins).
+#
+# Two ways this used to fail:
+# - An outer preset's own ops lost rank when an inner preset touching the same list was merged on
+#   top: the second merge rebuilt them from where they were defined, a plain settings rule, instead
+#   of where they had folded (cases 1-3).
+# - A preset invoked from a project kept its defining document as author, so its ops met the
+#   project's own defaults as another author's, incomparable, and a list conflicted where a scalar
+#   let the preset win (cases 4-5).
+
+environment:
+  schemas:
+    - documentName: climate.xdls
+      schema: |
+        root ClimateControl {
+          climateControl {
+            thermals: Int?
+          }
+        }
+        extension Night for ClimateControl {
+          night {
+            setback: Int = 2
+            rooms: [String]?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- 1. The control: `comfort`'s remove strikes the ambient "office" where `comfort` is invoked.
+  - name: "an invoked preset's remove strikes an ambient element"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl { night { rooms { append ["office"] } } }
+            ]
+            presets [
+              comfort: climateControl {
+                night { rooms { remove ["office"] } }
+              }
+              quiet: night { rooms { append ["bedroom"] } }
+            ]
+          }
+    config: |
+      comfort {
+        night {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 2 (default)
+          rooms: [String] (composed)
+            removed: "office" (removed by settings.xdl, settings preset 'comfort'; added by settings.xdl, settings)
+  # ---- 2. Invoking `quiet` inside `comfort` merges `quiet`'s append over `comfort`'s ops. `comfort`'s
+  # remove keeps its rank and still strikes "office"; it used to fall back to a settings rule of the
+  # same rank as the append, which it no longer reached.
+  - name: "an inner preset on the same list keeps the outer preset's remove in force"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl { night { rooms { append ["office"] } } }
+            ]
+            presets [
+              comfort: climateControl {
+                night { rooms { remove ["office"] } }
+              }
+              quiet: night { rooms { append ["bedroom"] } }
+            ]
+          }
+    config: |
+      comfort {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 2 (default)
+          rooms: [String] (composed)
+            [0]: "bedroom" (settings.xdl, settings preset 'quiet')
+            removed: "office" (removed by settings.xdl, settings preset 'comfort'; added by settings.xdl, settings)
+  # ---- 3. Three appends: the ambient rule, the outer preset, the inner preset, in that order. The
+  # outer append used to fall back to the ambient rule's rank and conflict with it.
+  - name: "nested invocations order appends ambient, outer, inner"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl { night { rooms { append ["office"] } } }
+            ]
+            presets [
+              comfort: climateControl {
+                night { rooms { append ["hall"] } }
+              }
+              quiet: night { rooms { append ["bedroom"] } }
+            ]
+          }
+    config: |
+      comfort {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 2 (default)
+          rooms: [String] (composed)
+            [0]: "office" (settings.xdl, settings)
+            [1]: "hall" (settings.xdl, settings preset 'comfort')
+            [2]: "bedroom" (settings.xdl, settings preset 'quiet')
+  # ---- 4. A settings preset invoked from a project whose own defaults write the same extension: the
+  # preset wins at the scalar and its append sits above the project's at the list, as the
+  # activation outranks every rule of the invoking layer.
+  - name: "a preset invoked from a project ranks above the project's own defaults"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quiet: night { setback 4, rooms { append ["bedroom"] } }
+            ]
+          }
+      - documentName: build.xdl
+        layer: project
+        source: |
+          host {
+            defaults [
+              Night { setback 7, rooms { append ["office"] } }
+            ]
+          }
+    config: |
+      climateControl {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 4 (settings preset 'quiet' for extension night)
+          rooms: [String] (composed)
+            [0]: "office" (build.xdl, project)
+            [1]: "bedroom" (settings.xdl, settings preset 'quiet')
+  # ---- 5. A preset's remove strikes an element the invoking project's own defaults appended.
+  - name: "a preset invoked from a project removes what the project's defaults appended"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quiet: night { rooms { remove ["office"] } }
+            ]
+          }
+      - documentName: build.xdl
+        layer: project
+        source: |
+          host {
+            defaults [
+              Night { setback 7, rooms { append ["office"] } }
+            ]
+          }
+    config: |
+      climateControl {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 7 (project default for extension night)
+          rooms: [String] (composed)
+            removed: "office" (removed by settings.xdl, settings preset 'quiet'; added by build.xdl, project)

@@ -1,0 +1,127 @@
+# See `README.md`, "Union Types".
+
+- name: two-branch primitive union
+  schema: |
+    type StringOrSymbol = String | Symbol
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "StringOrSymbol" @1:1
+        Union @1:23
+          Branch @1:23
+            Primitive String @1:23
+          Branch @1:32
+            Primitive Symbol @1:32
+
+- name: three-branch primitive union
+  schema: |
+    type X = String | Symbol | Int
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @1:10
+          Branch @1:10
+            Primitive String @1:10
+          Branch @1:19
+            Primitive Symbol @1:19
+          Branch @1:28
+            Primitive Int @1:28
+
+- name: composed union references prior alias
+  schema: |
+    type StringOrSymbol = String | Symbol
+    type StringOrSymbolOrInt = StringOrSymbol | Int
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "StringOrSymbol" @1:1
+        Union @1:23
+          Branch @1:23
+            Primitive String @1:23
+          Branch @1:32
+            Primitive Symbol @1:32
+      TypeAlias "StringOrSymbolOrInt" @2:1
+        Union @2:28
+          Branch @2:28
+            Ref "StringOrSymbol" @2:28
+          Branch @2:45
+            Primitive Int @2:45
+
+- name: union of record references
+  schema: |
+    type What = This | That
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "What" @1:1
+        Union @1:13
+          Branch @1:13
+            Ref "This" @1:13
+          Branch @1:20
+            Ref "That" @1:20
+
+- name: trailing pipe is allowed
+  schema: |
+    type X =
+      String |
+      Int |
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @2:3
+          Branch @2:3
+            Primitive String @2:3
+          Branch @3:3
+            Primitive Int @3:3
+
+- name: trailing pipe followed by doc-commented decl attaches docs to the decl
+  # See `canStartBranchAfterDocs` in `:xdl-schema`.
+  schema: |
+    type X =
+      String |
+      Int |
+
+    /// Doc for Bar
+    record Bar {
+      name: String
+    }
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @2:3
+          Branch @2:3
+            Primitive String @2:3
+          Branch @3:3
+            Primitive Int @3:3
+      Record "Bar" @6:1
+        docs:
+          Doc @5:1
+            | Doc for Bar
+        Property "name" @7:3
+          Primitive String @7:9
+
+- name: doc comments on branches
+  schema: |
+    type BazNotation =
+      /// A baz reference.
+      String |
+      /// A builtin baz.
+      Symbol |
+      /// A baz with given power.
+      Int
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "BazNotation" @1:1
+        Union @2:3
+          Branch @2:3
+            docs:
+              Doc @2:3
+                | A baz reference.
+            Primitive String @3:3
+          Branch @4:3
+            docs:
+              Doc @4:3
+                | A builtin baz.
+            Primitive Symbol @5:3
+          Branch @6:3
+            docs:
+              Doc @6:3
+                | A baz with given power.
+            Primitive Int @7:3

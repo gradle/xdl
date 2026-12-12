@@ -1,0 +1,19 @@
+// Background jobs: invoice generation and the nightly export.
+javaApp {
+  mainClassName "com.acme.orders.worker.Main"
+  logLevel :info
+  loggingDestinations [
+    :info: LogToFile { path "logs/worker.log" },
+  ]
+  toolchain LocalJdk {
+    path "/opt/jdk-21"
+    version 21
+  }
+  jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+  resources {
+    memory 4096
+  }
+  hotReload {
+    reloadDelayMs 500
+  }
+}

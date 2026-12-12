@@ -1,0 +1,153 @@
+# See `README.md`, "Structural Inference".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root T {
+          body {
+            what: [What]
+          }
+        }
+
+        type What = This | That
+
+        record This {
+          this: Symbol
+        }
+
+        record That {
+          that: String
+        }
+
+valid:
+  - name: distinct required properties enable structural inference
+    config: |
+      body {
+        what [
+          {this :record},
+          {that "bakery just around the corner"},
+        ]
+      }
+    definition: |
+      body (root T)
+        what: [What] (config)
+          [0]: This
+            this: Symbol = :record (config)
+          [1]: That
+            that: String = "bakery just around the corner" (config)
+
+  - name: structural inference works inside a single-element list
+    config: |
+      body {
+        what [
+          {this :only},
+        ]
+      }
+    definition: |
+      body (root T)
+        what: [What] (config)
+          [0]: This
+            this: Symbol = :only (config)
+
+invalid:
+  - name: empty record is ambiguous between same-shape branches
+    config: |
+      body {
+        what [{}]
+      }
+    evalErrors: |
+      config:2:9:ambiguous record value matches branches [This, That]; clarify with 'BranchName { ... }'
+
+  - name: record with non-branch keys matches none
+    config: |
+      body {
+        what [{otherProp "x"}]
+      }
+    evalErrors: |
+      config:2:9:value does not structurally match any branch of union [This, That]
+
+  - name: partial match against one branch resolves to that branch — error reports missing required
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              v: VersionNotation
+            }
+          }
+
+          type VersionNotation = VersionRef | VersionPref
+
+          record VersionRef {
+            ref: String
+          }
+
+          record VersionPref {
+            prefer: String
+            strictly: String
+          }
+    config: |
+      body {
+        v {
+          prefer "1.2.3"
+        }
+      }
+    evalErrors: |
+      config:2:5:missing required property 'strictly' on 'VersionPref'
+
+  - name: tied score across two branches stays ambiguous
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              v: AOrB
+            }
+          }
+
+          type AOrB = A | B
+
+          record A {
+            shared: String
+            a: Int
+          }
+
+          record B {
+            shared: String
+            b: Int
+          }
+    config: |
+      body {
+        v {
+          shared "x"
+        }
+      }
+    evalErrors: |
+      config:2:5:ambiguous record value matches branches [A, B]; clarify with 'BranchName { ... }'
+
+  - name: empty record with multiple all-optional branches stays ambiguous
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              v: PairOpt
+            }
+          }
+
+          type PairOpt = Lhs | Rhs
+
+          record Lhs {
+            x: String?
+          }
+
+          record Rhs {
+            y: String?
+          }
+    config: |
+      body {
+        v {}
+      }
+    evalErrors: |
+      config:2:5:ambiguous record value matches branches [Lhs, Rhs]; clarify with 'BranchName { ... }'

@@ -1,0 +1,7 @@
+app {
+  defaults [
+    App {
+      group "foo"
+    }
+  ]
+}

@@ -1,0 +1,475 @@
+# See `docs/specs/composable-defaults-spec.md` §7.2.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Svc { placeholder: Bool? }
+        record Sub {
+          x: Int = 0
+        }
+        record Dep {
+          version: String = "0"
+          sub: Sub?
+        }
+        record RB { p: Int = 0 }
+        record SB { q: Int = 0 }
+        type U = RB | SB
+        root SvcA with Svc {
+          svcA {
+            name: String
+            dep: Dep?
+            dep1: Dep?
+            dep2: Dep?
+            u: U?
+            deps: [Dep]?
+            depMap: [String: Dep]?
+          }
+        }
+        root SvcB with Svc {
+          svcB {
+            name: String
+            dep: Dep?
+          }
+        }
+        extension Outer for Svc {
+          outer {
+          }
+        }
+        extension Inner for Outer {
+          inner {
+            x: Int = 0
+          }
+        }
+        extension DepExt for Dep {
+          depExt {
+            w: Int = 0
+          }
+        }
+        extension Deeper for DepExt {
+          deeper {
+            z: Int = 0
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # region The worked example
+  # The worked example of `docs/specs/composable-defaults-spec.md` §7.2, read by three configurations.
+
+  - name: "§7.2 worked example — the head that names more context supplies the leaf"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } outer { inner { x 1 } } }
+              Dep { version "2" }
+              outer { inner { x 3 } }
+              inner { x 5 }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (settings default for root svcA)
+          version: String = "1" (settings default for root svcA)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 1 (settings default for root svcA)
+
+  - name: "§7.2 worked example — a sibling root's dep reads the record head alone"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } outer { inner { x 1 } } }
+              Dep { version "2" }
+              outer { inner { x 3 } }
+              inner { x 5 }
+            ]
+          }
+    config: |
+      svcB { name "b" dep { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        dep: Dep (config)
+          version: String = "2" (settings default for record Dep)
+
+  - name: "§7.2 worked example — the extension head reaches every outer, the root head does not"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } outer { inner { x 1 } } }
+              Dep { version "2" }
+              outer { inner { x 3 } }
+              inner { x 5 }
+            ]
+          }
+    config: |
+      svcB { name "b" outer { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 3 (settings default for extension outer)
+  # endregion
+
+  - name: "a step is named — two same-typed properties on one root are distinct coordinates"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep1 { version "1" } }
+            ]
+          }
+    config: |
+      svcA { name "a" dep2 { } }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep1: Dep (settings default for root svcA)
+          version: String = "1" (settings default for root svcA)
+        dep2: Dep (config)
+          version: String = "0" (default)
+
+  # region Path length and head rank
+  # Two rules of one contributor at two lengths of path (`docs/specs/composable-defaults-spec.md` §7.2).
+
+  - name: "path length outranks head rank at the named position"
+    # TODO: Head the longer path with a rule less specific than `Dep`, such as a trait head, so that the scenario fails
+    # without the path length. Today the root head is also more specific by its rank, and the scenario passes without
+    # the path length.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } }
+              Dep { version "2" }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (settings default for root svcA)
+          version: String = "1" (settings default for root svcA)
+
+  - name: "the record head still rules every position the longer path does not name"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } }
+              Dep { version "2" }
+            ]
+          }
+    config: |
+      svcB { name "b" dep { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        dep: Dep (config)
+          version: String = "2" (settings default for record Dep)
+  # endregion
+
+  # region Nested bodies of two roots
+  # Two incomparable contributors write `dep` under two roots, at two rule paths.
+
+  - name: "two roots' nested bodies are separate cells — incomparable contributors do not poison"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              svcB { dep { version "2" } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (plugin default for root svcA)
+          version: String = "1" (plugin default for root svcA)
+
+  - name: "...and the other root reads its own contributor's cell"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              svcB { dep { version "2" } }
+            ]
+          }
+    config: |
+      svcB { name "b" }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        dep: Dep (plugin default for root svcB)
+          version: String = "2" (plugin default for root svcB)
+  # endregion
+
+  - name: "a union step carries the branch — a branch switch leaves the other branch's leaves behind"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { u RB { p 1 } }
+            ]
+          }
+      - documentName: project.gradle.xdl
+        layer: project
+        source: |
+          host {
+            defaults [
+              svcA { u SB { } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        u: U = SB (project default for root svcA)
+          q: Int = 0 (default)
+
+  - name: "a container element is a fresh root — only the element's own record head reaches it"
+    # See `docs/specs/composable-defaults-spec.md` §7.2. The `Dep` head reaches the record `sub` of an element, a step
+    # from the element.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } }
+              Dep { version "9" sub { x 1 } }
+            ]
+          }
+    config: |
+      svcA {
+        name "a"
+        deps [ { } ]
+        depMap [ "k": { } ]
+      }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (settings default for root svcA)
+          version: String = "1" (settings default for root svcA)
+          sub: Sub (settings default for record Dep)
+            x: Int = 1 (settings default for record Dep)
+        deps: [Dep] (config)
+          [0]: Dep
+            version: String = "9" (settings default for record Dep)
+            sub: Sub (settings default for record Dep)
+              x: Int = 1 (settings default for record Dep)
+        depMap: [String: Dep] (config)
+          "k": Dep
+            version: String = "9" (settings default for record Dep)
+            sub: Sub (settings default for record Dep)
+              x: Int = 1 (settings default for record Dep)
+
+  # region An activation in a nested record body
+  - name: "an activation inside a nested record body is keyed by the whole path"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { depExt { w 1 } } }
+              Dep { depExt { w 2 } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (settings default for root svcA)
+          version: String = "0" (default)
+          depExt (extension DepExt)
+            w: Int = 1 (settings default for root svcA)
+
+  - name: "...and the record-headed activation reaches a sibling root's dep on its own"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { depExt { w 1 } } }
+              Dep { depExt { w 2 } }
+            ]
+          }
+    config: |
+      svcB { name "b" dep { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        dep: Dep (config)
+          version: String = "0" (default)
+          depExt (extension DepExt)
+            w: Int = 2 (settings default for record Dep)
+  # endregion
+
+  - name: "a depth-3 path through a record materializes record and both activations"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { depExt { deeper { z 1 } } } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (settings default for root svcA)
+          version: String = "0" (default)
+          depExt (extension DepExt)
+            w: Int = 0 (default)
+            deeper (extension Deeper)
+              z: Int = 1 (settings default for root svcA)
+
+  # region A value-position reference and its body
+  # A reference and the body that it stands for, at one of two properties of one type (`docs/specs/presets-spec.md`
+  # §17.5).
+
+  - name: "§17.5 — a value-position reference re-roots under the referencing property"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Dep { version "acme" }
+              holder: svcA { dep1 base { } }
+            ]
+          }
+    config: |
+      holder { name "h" dep2 { } }
+    definition: |
+      svcA (root SvcA)
+        name: String = "h" (config)
+        dep1: Dep (settings preset 'holder' for root svcA)
+          version: String = "acme" (settings preset 'base' for record Dep)
+        dep2: Dep (config)
+          version: String = "0" (default)
+
+  - name: "§17.5 — the plain-body twin agrees, value for value"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              holder: svcA { dep1 { version "acme" } }
+            ]
+          }
+    config: |
+      holder { name "h" dep2 { } }
+    definition: |
+      svcA (root SvcA)
+        name: String = "h" (config)
+        dep1: Dep (settings preset 'holder' for root svcA)
+          version: String = "acme" (settings preset 'holder' for root svcA)
+        dep2: Dep (config)
+          version: String = "0" (default)
+  # endregion
+
+  - name: "a root-headed preset's nested body reaches only the position it names"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              bigProject: svcA { dep { version "2" } }
+            ]
+          }
+    config: |
+      bigProject { name "x" dep1 { } }
+    definition: |
+      svcA (root SvcA)
+        name: String = "x" (config)
+        dep: Dep (settings preset 'bigProject' for root svcA)
+          version: String = "2" (settings preset 'bigProject' for root svcA)
+        dep1: Dep (config)
+          version: String = "0" (default)
+
+invalid:
+  - name: "two incomparable contributors at different distances still poison"
+    # See `docs/specs/composable-defaults-spec.md` §7.2.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Dep { version "3" }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              svcA { dep { version "1" } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    defaultsWarnings: |
+      plugin-a:3:11:conflicting defaults for property 'version' on record 'Dep': plugin-b = "1" and plugin-a = "3" (incomparable — neither depends on the other)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'version' on 'Dep': plugin-b = "1" and plugin-a = "3" (incomparable — neither depends on the other); set it explicitly to resolve the conflict

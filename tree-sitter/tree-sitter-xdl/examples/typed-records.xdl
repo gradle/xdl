@@ -1,0 +1,11 @@
+menu {
+  dailySpecial {
+    name "The Meathead Manifesto"
+    tags [:meat_lover, :heavy, :hearty]
+  }
+  regulars [
+    {name "Tiki Terror", tags [:tropical, :pineapple, :sweet]},
+    This { id :day },
+    That { id :night },
+  ]
+}

@@ -1,0 +1,80 @@
+# Drafts a GitHub release of the VS Code extension from a release branch (`contributing/releasing-editors.md`).
+
+name: release-vscode-extension
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# As in `release-intellij-plugin.yml`.
+concurrency:
+  group: release-vscode-extension
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Draft a release of the VS Code extension
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      # `gitRef` in `editors/code/package.js` links the README to this tag.
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./editors/code/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=vscode-extension-v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the version, the tag and the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: .github/scripts/prepare-editor-release.sh "$VERSION" "$TAG" editors/code/CHANGELOG.md "$RUNNER_TEMP/release-notes.md"
+
+      - name: Install the dependencies
+        working-directory: editors/code
+        run: npm ci
+
+      - name: Test the extension
+        working-directory: editors/code
+        run: npm test
+
+      - name: Package the extension
+        working-directory: editors/code
+        run: npm run package
+
+      - name: Write the checksums
+        working-directory: editors/code
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: sha256sum "xdl-vscode-$VERSION.vsix" > SHA256SUMS
+
+      - name: Attest the provenance of the extension
+        uses: actions/attest@v4
+        with:
+          subject-path: editors/code/xdl-vscode-${{ steps.version.outputs.version }}.vsix
+
+      # Deliberate: the built commit, not the branch, as in `release-intellij-plugin.yml`.
+      - name: Create the draft release
+        working-directory: editors/code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: >
+          gh release create "$TAG" --draft --target "$GITHUB_SHA"
+          --title "XDL VS Code extension $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          "xdl-vscode-$VERSION.vsix" SHA256SUMS

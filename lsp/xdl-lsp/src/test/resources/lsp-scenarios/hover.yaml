@@ -1,0 +1,996 @@
+cases:
+  - name: hover on top-level body name shows root qname
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 0, character: 3 }
+    expectedHover:
+      contents: "**JavaLibrary** (root)"
+      range: [0, 0, 0, 7]
+
+  - name: hover on a top-level property name shows name and type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedHover:
+      contents: "**JavaLibrary.version**: `Int` = 17 — config"
+      range: [1, 2, 1, 9]
+
+  - name: hover on a trait-supplied property shows its originating trait
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLibrary with JavaComponent {
+            javaLib {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+            name "lib"
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedHover:
+      contents: "**JavaLibrary.javaVersion**: `Int` *(from JavaComponent)* = 17 — config"
+      range: [1, 2, 1, 13]
+
+  - name: hover on a trait-supplied property surfaces the trait's doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            /// The Java language version this component targets.
+            javaVersion: Int
+          }
+          root JavaLibrary with JavaComponent {
+            javaLib {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            javaVersion 17
+            name "lib"
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedHover:
+      contents: |-
+        **JavaLibrary.javaVersion**: `Int` *(from JavaComponent)* = 17 — config
+
+        The Java language version this component targets.
+      range: [1, 2, 1, 13]
+
+  - name: hover on a top-level property surfaces the doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              /// The Java language version this library targets.
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedHover:
+      contents: |-
+        **JavaLibrary.version**: `Int` = 17 — config
+
+        The Java language version this library targets.
+      range: [1, 2, 1, 9]
+
+  - name: hover on optional property includes the question mark
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              maybe: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            maybe 7
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedHover:
+      contents: "**T.maybe**: `Int?` = 7 — config"
+      range: [1, 2, 1, 7]
+
+  - name: hover on a typed-record value name shows record qname
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              name "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 5 }
+    expectedHover:
+      contents: "**Pizza** (record)"
+      range: [1, 4, 1, 9]
+
+  - name: hover on a property inside a typed record shows that record's property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              p: Pizza
+            }
+          }
+
+          record Pizza {
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            p Pizza {
+              name "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedHover:
+      contents: "**Pizza.name**: `String`"
+      range: [2, 4, 2, 8]
+
+  - name: hover on extension activation shows extension qname
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            t {
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 3 }
+    expectedHover:
+      contents: "**Dependencies** (extension)\n\n- for `Trait1`\n- applies to: `t`"
+      range: [1, 2, 1, 14]
+
+  - name: hover on property inside an extension body
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            t {
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+              api "..."
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedHover:
+      contents: "**Dependencies.api**: `String?` = \"...\" — config"
+      range: [2, 4, 2, 7]
+
+  - name: hover on whitespace yields no hover
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int = 1
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            x 1
+          }
+    cursor: { uri: file:///app.xdl, line: 0, character: 1 }
+    expectedHover: null
+
+  - name: hover on unknown root body name yields no hover
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          unknownRoot {
+            x 1
+          }
+    cursor: { uri: file:///app.xdl, line: 0, character: 4 }
+    expectedHover: null
+
+  - name: hover on inner-scope property does not leak to same-named outer property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: Int = 0
+              inner: R
+            }
+          }
+
+          record R {
+            foo: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            foo 5
+            inner {
+              foo "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 5 }
+    expectedHover:
+      contents: "**R.foo**: `String` = \"x\" — config"
+      range: [3, 4, 3, 7]
+
+  - name: hover on outer-scope property does not leak to same-named inner property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: Int = 0
+              inner: R
+            }
+          }
+
+          record R {
+            foo: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            foo 5
+            inner {
+              foo "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 3 }
+    expectedHover:
+      contents: "**T.foo**: `Int` = 5 — config"
+      range: [1, 2, 1, 5]
+
+  - name: hover on unknown property in a resolved nested scope yields no hover
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              config: Config
+            }
+          }
+
+          record Config {
+            api: String?
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            config {
+              bogus "x"
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedHover: null
+
+  - name: hover on a property inside an anonymous block in a map of union of records
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: LibraryNotation]?
+            }
+          }
+
+          type LibraryNotation = String | Library
+
+          record Library {
+            group: String
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+                group "org.codehaus.groovy"
+                name "groovy"
+              },
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 8 }
+    expectedHover:
+      contents: "**Library.group**: `String` = \"org.codehaus.groovy\" — config"
+      range: [3, 6, 3, 11]
+
+  - name: hover on a property inside a deeply nested anonymous block resolves via union
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: Library]?
+            }
+          }
+
+          record Library {
+            name: String
+            version: VersionNotation
+          }
+
+          type VersionNotation = String | VersionRef
+
+          record VersionRef {
+            ref: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+                name "groovy"
+                version { ref "groovy" }
+              },
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 4, character: 16 }
+    expectedHover:
+      contents: "**VersionRef.ref**: `String` = \"groovy\" — config"
+      range: [4, 16, 4, 19]
+
+  - name: hover on a property inside an anonymous block in a list of union of records
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              items: [Notation]
+            }
+          }
+
+          type Notation = String | Item
+
+          record Item {
+            id: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            items [
+              { id "x" },
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 7 }
+    expectedHover:
+      contents: "**Item.id**: `String` = \"x\" — config"
+      range: [2, 6, 2, 8]
+
+  - name: hover on a property inside an anonymous block surfaces the package-qualified declaring type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          package org.gradle.jvm
+
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: LibraryNotation]?
+            }
+          }
+
+          type LibraryNotation = String | Library
+
+          record Library {
+            group: String
+            name: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+                group "org.codehaus.groovy"
+              },
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 8 }
+    expectedHover:
+      contents: "**org.gradle.jvm.Library.group**: `String` = \"org.codehaus.groovy\" — config"
+      range: [3, 6, 3, 11]
+
+  - name: hover on extension property activated inside a nested record block
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              config: Config
+            }
+          }
+
+          record Config with Trait1 {
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            config {
+              dependencies {
+                api "x"
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 7 }
+    expectedHover:
+      contents: "**Dependencies.api**: `String?` = \"x\" — config"
+      range: [3, 6, 3, 9]
+
+  - name: hover on recursive extension-of-extension activation at outer level
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Head with List { head {} }
+          extension Cons with List for List { cons {} }
+          trait List
+      - uri: file:///app.xdl
+        text: |
+          head {
+            cons {
+              cons {
+                cons {}
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 3 }
+    expectedHover:
+      contents: "**Cons** (extension)\n\n- for `List`\n- applies to: `cons`, `head`"
+      range: [1, 2, 1, 6]
+
+  - name: hover on recursive extension-of-extension activation at deepest level
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Head with List { head {} }
+          extension Cons with List for List { cons {} }
+          trait List
+      - uri: file:///app.xdl
+        text: |
+          head {
+            cons {
+              cons {
+                cons {}
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 7 }
+    expectedHover:
+      contents: "**Cons** (extension)\n\n- for `List`\n- applies to: `cons`, `head`"
+      range: [3, 6, 3, 10]
+
+  # region Cache-driven value-position hovers
+  # Hovers that `EffectiveValueFinder` reads from the cached effective tree.
+
+  - name: hover on opening bracket of a list shows resolved type and element count
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              items: [Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            items [1, 2, 3]
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 8 }
+    expectedHover:
+      contents: "`[Int]` *(3 elements)*"
+      range: [1, 8, 1, 9]
+
+  - name: hover on opening bracket of a single-element list uses singular
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              items: [Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            items [42]
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 8 }
+    expectedHover:
+      contents: "`[Int]` *(1 element)*"
+      range: [1, 8, 1, 9]
+
+  - name: hover on opening bracket of an empty list shows zero elements
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              items: [Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            items []
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 8 }
+    expectedHover:
+      contents: "`[Int]` *(0 elements)*"
+      range: [1, 8, 1, 9]
+
+  - name: hover on opening bracket of a map shows resolved type and entry count
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              counts: [String: Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            counts [foo: 1, bar: 2]
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 9 }
+    expectedHover:
+      contents: "`[String: Int]` *(2 entries)*"
+      range: [1, 9, 1, 10]
+
+  - name: hover on opening bracket of an empty map literal shows zero entries
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              counts: [String: Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            counts [:]
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 9 }
+    expectedHover:
+      contents: "`[String: Int]` *(0 entries)*"
+      range: [1, 9, 1, 10]
+
+  - name: hover on inner bracket of a nested list shows the inner element type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              matrix: [[Int]]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            matrix [
+              [1, 2, 3],
+              [4, 5]
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 4 }
+    expectedHover:
+      contents: "`[Int]` *(3 elements)*"
+      range: [2, 4, 2, 5]
+
+  - name: hover on inner bracket inside a union branch resolves via structural inference
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              things: [Whatever]
+            }
+          }
+
+          type Whatever = String | [Int]
+      - uri: file:///app.xdl
+        text: |
+          t {
+            things [
+              "foo",
+              [1, 2, 3]
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 4 }
+    expectedHover:
+      contents: "`[Int]` *(3 elements)*"
+      range: [3, 4, 3, 5]
+
+  - name: hover on opening brace of an anonymous record shows the inferred record qname
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: LibraryNotation]?
+            }
+          }
+
+          type LibraryNotation = String | Library
+
+          record Library {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+                group "org.codehaus.groovy"
+              }
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 17 }
+    expectedHover:
+      contents: "**Library** (record)"
+      range: [2, 17, 2, 18]
+
+  - name: hover on anonymous-block brace still resolves when required properties are missing
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root VersionCatalog {
+            versionCatalog {
+              libraries: [String: LibraryNotation]?
+            }
+          }
+
+          type LibraryNotation = String | Library
+
+          record Library {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            libraries [
+              groovy-core: {
+              }
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 17 }
+    expectedHover:
+      contents: "**Library** (record)"
+      range: [2, 17, 2, 18]
+
+  - name: hover on opening brace of an extension-activation body shows the extension qname
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            t {
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 15 }
+    expectedHover:
+      contents: "**Dependencies** (extension)\n\n- for `Trait1`\n- applies to: `t`"
+      range: [1, 15, 1, 16]
+
+  - name: hover on a refinement-typed primitive value shows the alias not the base
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            port 80
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 7 }
+    expectedHover:
+      contents: "`Port` = 80"
+      range: [1, 7, 1, 9]
+
+  - name: hover on a refinement-typed map key with identifier promotion shows the alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type ShortKey = String where length in 1..16
+
+          root VersionCatalog {
+            versionCatalog {
+              versions: [ShortKey: String]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          versionCatalog {
+            versions [
+              groovy: "1.0"
+            ]
+          }
+    cursor: { uri: file:///app.xdl, line: 2, character: 5 }
+    expectedHover:
+      contents: "`ShortKey` = \"groovy\""
+      range: [2, 4, 2, 10]
+
+  - name: hover on an Int primitive value shows type and literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 10 }
+    expectedHover:
+      contents: "`Int` = 17"
+      range: [1, 10, 1, 12]
+
+  - name: hover on a String primitive value shows type and quoted literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            name "hello"
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 9 }
+    expectedHover:
+      contents: "`String` = \"hello\""
+      range: [1, 7, 1, 14]
+  # endregion
+
+  - name: hover inside a compound map key yields nothing
+    # A block at a key position, which the evaluator reports as a type mismatch (`README.md`, "Map Types").
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Dep {
+            version: String
+          }
+          root App {
+            app {
+              deps: [String: Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          app {
+            deps [{version "1"}: {version "2"}]
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 11 }
+    expectedHover: null
+
+  - name: hover on a closed root's body name shows it as a closed root
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    cursor: { uri: file:///app.xdl, line: 0, character: 3 }
+    expectedHover:
+      contents: "**JavaLibrary** (closed root)"
+      range: [0, 0, 0, 7]
+
+  # region Extension activation hover
+  # The `for` and `applies to` lines of an activation's hover (`docs/specs/extension-targets.md` §6), for a target
+  # that is a root, a record or an extension. The scenarios of `Dependencies` and `Cons` above have a trait target.
+
+  - name: hover on an activation of an extension for a root lists the root by block name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Web {
+            webApp {
+            }
+          }
+
+          extension Deploy for Web {
+            deploy {
+              region: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          webApp {
+            deploy {
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 1, character: 4 }
+    expectedHover:
+      contents: "**Deploy** (extension)\n\n- for `Web`\n- applies to: `webApp`"
+      range: [1, 2, 1, 8]
+
+  - name: hover on an activation of an extension for a record inside a record value
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Dep {
+            name: String
+          }
+
+          root App {
+            app {
+              dep: Dep
+            }
+          }
+
+          extension Pin for Dep {
+            pin {
+              version: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          app {
+            dep {
+              name "x"
+              pin {
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 5 }
+    expectedHover:
+      contents: "**Pin** (extension)\n\n- for `Dep`\n- applies to: `Dep`"
+      range: [3, 4, 3, 7]
+
+  - name: hover on an activation of an extension for an extension inside that extension's block
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Service {
+            service {
+              port: Int
+            }
+          }
+
+          extension Metrics for Service {
+            metrics {
+              interval: Int = 10
+            }
+          }
+
+          extension Export for Metrics {
+            export {
+              sink: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          service {
+            port 8080
+            metrics {
+              export {
+              }
+            }
+          }
+    cursor: { uri: file:///app.xdl, line: 3, character: 6 }
+    expectedHover:
+      contents: "**Export** (extension)\n\n- for `Metrics`\n- applies to: `metrics`"
+      range: [3, 4, 3, 10]
+  # endregion

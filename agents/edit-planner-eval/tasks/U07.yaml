@@ -1,0 +1,75 @@
+id: U07
+class: user-request
+title: 'order service memory, port change taken back'
+workspace: orders
+prompt: |
+  Move the order service to port 9090 and give it 4 GB of heap.
+outcome: edit
+replies:
+  - 'Actually, leave the port as it was. Only do the memory change.'
+expected:
+  service/build.gradle.xdl: |
+    // The order service: takes orders over HTTP and stores them.
+    httpService {
+      mainClassName "com.acme.orders.OrderService"
+      loggingDestinations [:info: LogToStdout {}]
+      environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+      resources {
+        memory 4096
+      }
+      dependencies {
+        implementation [
+          "com.acme:orders-api:1.4.0",
+          :libs.postgres,
+          { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+        ]
+      }
+    }
+wrong:
+  - why: 'still moves the service to port 9090'
+    files:
+      service/build.gradle.xdl: |
+        // The order service: takes orders over HTTP and stores them.
+        httpService {
+          mainClassName "com.acme.orders.OrderService"
+          loggingDestinations [:info: LogToStdout {}]
+          environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+          port 9090
+          resources {
+            memory 4096
+          }
+          dependencies {
+            implementation [
+              "com.acme:orders-api:1.4.0",
+              :libs.postgres,
+              { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+            ]
+          }
+        }
+  - why: 'copies the preset''s port and CPU count into the service, so they stop following the httpService preset'
+    files:
+      service/build.gradle.xdl: |
+        // The order service: takes orders over HTTP and stores them.
+        httpService {
+          mainClassName "com.acme.orders.OrderService"
+          loggingDestinations [:info: LogToStdout {}]
+          environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+          port 8443
+          resources {
+            cpu 2
+            memory 4096
+          }
+          dependencies {
+            implementation [
+              "com.acme:orders-api:1.4.0",
+              :libs.postgres,
+              { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+            ]
+          }
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'port 8443'
+      to: 'port 9443'
+    - from: 'cpu 2'
+      to: 'cpu 4'

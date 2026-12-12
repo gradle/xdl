@@ -1,0 +1,444 @@
+cases:
+  - name: Int property emits literal-0 placeholder
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: version
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "version ${1:0}"
+
+  - name: Float property emits literal-0.0 placeholder (Float literal, not Int)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              ratio: Float
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: ratio
+        kind: Property
+        detail: "Float"
+        insertTextFormat: Snippet
+        insertText: "ratio ${1:0.0}"
+
+  - name: Bool property emits true/false snippet-choice placeholder
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              debug: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: debug
+        kind: Property
+        detail: "Bool"
+        insertTextFormat: Snippet
+        insertText: "debug ${1|true,false|}"
+
+  - name: String property emits empty-string placeholder
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "name ${1:\"\"}"
+
+  - name: Symbol property emits :name placeholder with literal colon outside the placeholder
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              kind: Symbol
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: kind
+        kind: Property
+        detail: "Symbol"
+        insertTextFormat: Snippet
+        insertText: "kind :${1:name}"
+
+  - name: List property emits empty-list placeholder with cursor inside
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              tags: [String]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: tags
+        kind: Property
+        detail: "[String]"
+        insertTextFormat: Snippet
+        insertText: "tags [$0]"
+
+  - name: Map property emits the empty-map literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              versions: [String: Int]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: versions
+        kind: Property
+        detail: "[String: Int]"
+        insertTextFormat: Snippet
+        insertText: "versions [:]"
+
+  - name: Optional property unwraps to the underlying type's placeholder (String? → empty string)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              mainClass: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: mainClass
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "mainClass ${1:\"\"}"
+
+  - name: Record-typed property emits open-body placeholder
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Author { name: String }
+          root T {
+            t {
+              author: Author
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: author
+        kind: Property
+        detail: "Author"
+        insertTextFormat: Snippet
+        insertText: "author {\n  $0\n}"
+
+  - name: Union-typed property defers its value to value-position completion
+    # See `deferValue` in `Completions.kt` of `:xdl-lsp-core`, for this scenario and the next two.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Either = String | Int
+          root T {
+            t {
+              choice: Either
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: choice
+        kind: Property
+        detail: "Either"
+        insertTextFormat: PlainText
+        insertText: "choice "
+        command: editor.action.triggerSuggest
+
+  - name: Multi-record-union property defers rather than scaffolding the first branch
+    # `version`, whose type is not a union, carries no command.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local { path: String }
+          record Remote { url: String }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: dep
+        kind: Property
+        detail: "Dep"
+        insertTextFormat: PlainText
+        insertText: "dep "
+        command: editor.action.triggerSuggest
+      - label: version
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "version ${1:0}"
+        noCommand: true
+
+  - name: Typed-record body defers a union-typed property through the resolved record
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local { path: String }
+          record Remote { url: String }
+          type Dep = Local | Remote
+          record Foo {
+            dep: Dep
+            size: Int
+          }
+          root T {
+            t {
+              foo: Foo
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            foo Foo {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: dep
+        kind: Property
+        detail: "Dep"
+        insertTextFormat: PlainText
+        insertText: "dep "
+        command: editor.action.triggerSuggest
+      - label: size
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "size ${1:0}"
+        noCommand: true
+
+  - name: Extension activation emits open-body scaffold
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with Trait1 {
+            javaLib {
+              version: Int
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: dependencies
+        kind: Module
+        detail: "extension Dependencies"
+        insertTextFormat: Snippet
+        insertText: "dependencies {\n  $0\n}"
+      - label: version
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "version ${1:0}"
+
+  - name: Typed-record body uses surface-form snippets (parser-level PropertyDecl path)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Pizza {
+            size: Int
+            crust: String
+            isVegan: Bool
+          }
+          root Menu {
+            menu {
+              special: Pizza
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          menu {
+            special Pizza {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: crust
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "crust ${1:\"\"}"
+      - label: isVegan
+        kind: Property
+        detail: "Bool"
+        insertTextFormat: Snippet
+        insertText: "isVegan ${1|true,false|}"
+      - label: size
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "size ${1:0}"
+
+  - name: refinement-typed property — set membership over symbols emits snippet-choice
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Mode = Symbol where it in [:on, :off, :auto]
+          root T {
+            t {
+              mode: Mode
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: mode
+        kind: Property
+        detail: "Mode"
+        insertTextFormat: Snippet
+        insertText: "mode :${1|on,off,auto|}"
+
+  - name: refinement-typed property — set membership over strings emits snippet-choice
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Tier = String where it in ["bronze", "silver", "gold"]
+          root T {
+            t {
+              tier: Tier
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: tier
+        kind: Property
+        detail: "Tier"
+        insertTextFormat: Snippet
+        insertText: "tier \"${1|bronze,silver,gold|}\""
+
+  - name: refinement-typed property — range membership uses lower bound as default
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: port
+        kind: Property
+        detail: "Port"
+        insertTextFormat: Snippet
+        insertText: "port ${1:1}"
+
+  - name: refinement-typed property — regex falls through to base String snippet
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Name = String where it matches r"[a-z]+"
+          root T {
+            t {
+              name: Name
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "Name"
+        insertTextFormat: Snippet
+        insertText: "name ${1:\"\"}"

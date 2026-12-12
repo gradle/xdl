@@ -1,0 +1,30 @@
+# The check of `docs/specs/visual-editor-edits.md` §4 on the edits of a document that holds its own defaults rules,
+# such as a settings file. An edit before the rules moves the location of each value that they contribute.
+schemas:
+  - name: app.xdls
+    text: |
+      root App {
+        app {
+          port: Int?
+          name: String?
+          defaults: [default]?
+        }
+      }
+
+cases:
+  - name: an edit that moves this document's own rules keeps the values they contribute
+    config: |
+      app {
+        port 1
+        defaults [
+          app { name "x" }
+        ]
+      }
+    op: {op: set, node: port, literal: "12345"}
+    result: |
+      app {
+        port 12345
+        defaults [
+          app { name "x" }
+        ]
+      }

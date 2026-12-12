@@ -1,0 +1,10 @@
+settings {
+  rootProject {
+    name "shop"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["storefront", "checkout", "search", "docs", "api"]
+}

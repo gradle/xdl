@@ -1,0 +1,34 @@
+settings {
+  rootProject {
+    name "hub"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["app", "web", "cli", "docs", "api"]
+
+  defaults [
+    app { trace {} }
+  ]
+  presets [
+    /// # Fast app
+    fast: app { port 7070 }
+    full: app {
+      port 7171
+      res { cpu 4 }
+      hot { interval 9 }
+    }
+    tagged: app { tags ["x"] }
+    opped: app { tags { append ["o"], remove ["x"] } }
+    deps: hot { interval 2, names { append ["n"] } }
+    stack: app { deps {} }
+    lib8: lib { name "eight" }
+    /// # Big
+    big: Res { cpu 8 }
+    small: Res { memory 256 }
+    bigDisk: Disk { size 100 }
+    quick: hot { interval 1 }
+    quiet: trace { on false }
+  ]
+}

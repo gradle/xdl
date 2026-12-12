@@ -1,0 +1,48 @@
+# A map entry that two plugins contribute, on one layer with no authority order between them
+# (`docs/specs/visual-editor-model.md` §4).
+schemas:
+  - name: app.xdls
+    text: |
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          limits: [String: Int]?
+        }
+      }
+
+hosts:
+  - name: plugin-a.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app { limits { put ["k": 1, "a": 1] } }
+        ]
+      }
+  - name: plugin-b.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app { limits { put ["k": 2] } }
+        ]
+      }
+
+cases:
+  - name: a poisoned entry is a conflict with no value
+    config: |
+      app {
+        limits { put ["c": 3] }
+      }
+    model: |
+      app  root App  ACTIVE
+        limits: [String: Int]?  SET_HERE  (composed)
+          ["k"]: Int  CONFLICT
+          ["a"]: Int  INHERITED  = 1  (plugin default)  {removable}
+          ["c"]: Int  SET_HERE  = 3  (config)  {removable}
+      roots: app, host

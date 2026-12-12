@@ -1,0 +1,33 @@
+id: I12
+class: inherited-value
+title: 'CPUs while the web front end starts'
+workspace: p-chains
+source: 'chains.yaml: through an extension activated by a default'
+prompt: |
+  While it is starting, the web front end should get 3 CPUs.
+outcome: edit
+expected:
+  web/build.gradle.xdl: |
+    // The web front end.
+    app {
+      fast { res { cpu 3 } }
+    }
+wrong:
+  - why: 'sets the CPUs of the running app instead of the start-up resources'
+    files:
+      web/build.gradle.xdl: |
+        // The web front end.
+        app {
+          res { cpu 3 }
+        }
+  - why: 'copies the plugin''s start-up memory into the project'
+    files:
+      web/build.gradle.xdl: |
+        // The web front end.
+        app {
+          fast { res { cpu 3, memory 64 } }
+        }
+perturb:
+  build-logic/src/main/xdl/acme.app.xdl:
+    - from: 'fast { res { memory 64 } }'
+      to: 'fast { res { memory 128 } }'

@@ -1,0 +1,147 @@
+# See `docs/specs/presets-spec.md` §15.2 and §15.3. Every scenario uses `contributors:`, since a `defaults:` source
+# has one layer.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root Host {
+          host {
+            presets: [String: default]?
+          }
+        }
+        record Dep {
+          tag: String = "none"
+        }
+        record Other {
+          note: String = "none"
+        }
+        root DepHolder {
+          depHolder {
+            dep: Dep?
+          }
+        }
+
+valid:
+  - name: "headline — a settings redefinition of a plugin-referenced preset warns at the reference site"
+    # `bundle` references `base` at a value position. Both layers give `base` the head `Dep`.
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { tag "plugin-value" }
+              bundle: DepHolder { dep base {} }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Dep { tag "settings-value" }
+            ]
+          }
+    config: "bundle {}"
+    defaultsWarnings: |
+      plugin.xdl:4:29:preset 'bundle' references 'base', which a higher 'settings' layer contribution (settings.gradle.xdl) redefines
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'bundle' for root depHolder)
+          tag: String = "settings-value" (settings preset 'base' for record Dep)
+
+  - name: "no interposition when the referenced preset is defined only at the referencer's own layer"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { tag "plugin-value" }
+              bundle: DepHolder { dep base {} }
+            ]
+          }
+    config: "bundle {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'bundle' for root depHolder)
+          tag: String = "plugin-value" (plugin preset 'base' for record Dep)
+
+  - name: "a same-layer authority-ordered redefinition of the referenced preset is not interposition"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { tag "a-value" }
+              bundle: DepHolder { dep base {} }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-a.xdl]
+        source: |
+          host {
+            presets [
+              base: Dep { tag "b-value" }
+            ]
+          }
+    config: "bundle {}"
+    definition: |
+      depHolder (root DepHolder)
+        dep: Dep (plugin preset 'bundle' for root depHolder)
+          tag: String = "b-value" (plugin preset 'base' for record Dep)
+
+  - name: "a reference-free multi-layer compose adds no interposition warnings"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { tag "plugin-value" }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              other: Other { note "settings-value" }
+            ]
+          }
+    resolution: |
+      presets:
+        base: record Dep (plugin.xdl, plugin)
+          tag: "plugin-value" (plugin)
+        other: record Other (settings.gradle.xdl, settings)
+          note: "settings-value" (settings)
+
+invalid:
+  - name: "referencing a poisoned preset adds no interposition warning beyond the existing poison diagnostics"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Dep { tag "a-value" }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Other { note "b-value" }
+              bundle: DepHolder { dep base {} }
+            ]
+          }
+    config: "bundle {}"
+    defaultsWarnings: |
+      plugin-b.xdl:3:5:conflicting preset 'base': plugin-a.xdl = record Dep and plugin-b.xdl = record Other (incomparable — neither depends on the other)
+    defaultsErrors: |
+      plugin-b.xdl:4:29:conflicting preset 'base': plugin-a.xdl = record Dep and plugin-b.xdl = record Other (incomparable — neither depends on the other); invoking a conflicting preset name is not resolvable

@@ -1,0 +1,856 @@
+#!/usr/bin/env python3
+"""The measurement of the configuration time of one large build in the Kotlin DSL, the Groovy DSL
+and XDL.
+
+The procedure, the scenarios and what a result means are `contributing/performance-measurements.md`.
+
+    measure.py dist   --gradle <gradle/gradle checkout> --install <dir> [--xdl <XDL checkout>]
+    measure.py run    --distribution <dir> --testbed <checkout> --work-dir <dir> [--java-home <jdk>]
+                      [--out <dir>]
+    measure.py report --work-dir <dir> [--out <dir>]
+
+`dist` builds the Gradle distribution of a gradle/gradle checkout against an XDL checkout, this
+one by default, and installs it. `run` measures the series of the default scenarios with that
+distribution, then writes the report. `measure.py run --help` lists the options that select other
+scenarios, and `--cpu-captures`, which takes CPU captures of the XDL build after the series.
+`report` writes the report again from the results of a work directory.
+
+The report is three files, `report.json`, `report.md` and `report.svg`. `--out` names their
+directory, which is the work directory by default. The report holds no path of the machine, and
+can be committed.
+
+`run` does not measure again a series that has measured builds in the work directory, so that the
+same command resumes a run that stopped. Nor does it take again a CPU capture that has its stacks
+there. A new work directory gives a new measurement.
+"""
+import argparse
+import csv
+import datetime
+import glob
+import json
+import os
+import platform
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+XDL_CHECKOUT = os.path.dirname(os.path.dirname(HERE))
+SCENARIO_FILE = os.path.join(HERE, "java-extra-large.scenarios")
+
+# Each DSL: the prefix of its scenarios, its label in the report, and its build in the testbed.
+DSLS = [
+    ("kts", "Kotlin DSL", "java-extra-large-kts"),
+    ("groovy", "Groovy DSL", "java-extra-large"),
+    ("xdl", "XDL", "java-extra-large-xdl"),
+]
+LABEL = {dsl: label for dsl, label, _ in DSLS}
+BUILD = {dsl: build for dsl, _, build in DSLS}
+
+# Each scenario: its name after the prefix of the DSL, and its title in the report.
+SCENARIOS = [
+    ("firstUse", "First use"),
+    ("buildLogicChange", "Build-logic change"),
+    ("buildLogicChangeIP", "Build-logic change, isolated projects"),
+    ("cachedScripts", "Cold daemon, cached scripts"),
+    ("warmDaemonIP", "Warm daemon, CC miss, isolated projects"),
+    ("cachedScripts3g", "Cold daemon, cached scripts, 3 GiB heap"),
+]
+TITLE = dict(SCENARIOS)
+OPTIONAL_SCENARIOS = {"cachedScripts3g"}
+# The heap that a report names for a scenario whose `jvm-args` in `java-extra-large.scenarios` set
+# another heap than `JVM_ARGS`. A change to the heap of such a scenario goes with the same change
+# here.
+HEAP = {"cachedScripts3g": "3 GiB"}
+
+# The series that Gradle Profiler measures, in the order of a run: the directory of the series, its
+# scenario, its DSL, and whether the run removes the compiled scripts first
+# (`contributing/performance-measurements.md`, "2. Measure"). XDL takes the cold series before and
+# after the other two DSLs, so that the report shows the drift of the machine between them.
+PROFILER_SERIES = [
+    ("cachedScripts-xdl-a", "cachedScripts", "xdl", False),
+    ("cachedScripts-groovy", "cachedScripts", "groovy", False),
+    ("cachedScripts-kts", "cachedScripts", "kts", False),
+    ("cachedScripts-xdl-b", "cachedScripts", "xdl", False),
+    ("cachedScripts3g-xdl", "cachedScripts3g", "xdl", False),
+    ("cachedScripts3g-kts", "cachedScripts3g", "kts", False),
+    ("buildLogicChange-xdl", "buildLogicChange", "xdl", False),
+    ("buildLogicChange-groovy", "buildLogicChange", "groovy", True),
+    ("buildLogicChange-kts", "buildLogicChange", "kts", True),
+    ("buildLogicChangeIP-xdl", "buildLogicChangeIP", "xdl", False),
+    ("buildLogicChangeIP-groovy", "buildLogicChangeIP", "groovy", True),
+    ("buildLogicChangeIP-kts", "buildLogicChangeIP", "kts", True),
+    ("warmDaemonIP-xdl", "warmDaemonIP", "xdl", False),
+    ("warmDaemonIP-groovy", "warmDaemonIP", "groovy", False),
+    ("warmDaemonIP-kts", "warmDaemonIP", "kts", False),
+]
+
+# The daemon arguments and the workers of a first-use build. They are equal to `jvm-args` and
+# `org.gradle.workers.max` of `base` in `java-extra-large.scenarios`. A change to one file goes with
+# the same change to the other.
+JVM_ARGS = "-Xmx6g -XX:-MaxFDLimit -Dfile.encoding=UTF-8"
+WORKERS = 8
+# A build-logic change writes the compiled scripts of every project again, and a series of the
+# Groovy DSL writes about 1.5 million files (measurement not recorded). A file system with fewer
+# free inodes fails the series in its middle, with "No space left on device".
+INODES_OF_A_SCRIPT_SERIES = 1_500_000
+# The version of the format of `report.json`.
+REPORT_FORMAT = 1
+
+# The scenario of a CPU capture, which builds only XDL (`contributing/performance-measurements.md`,
+# "What is measured").
+CPU_SHARE_SCENARIO = "buildLogicChange"
+# Each CPU share of a report: its key in `report.json`, before the `Percent` of a figure, and its
+# title in the report. `cpu_shares_of` holds which stacks each share counts.
+CPU_SHARES = [
+    ("xdl", "XDL code"),
+    ("xdlParse", "of which the lexers, the parsers and the AST"),
+    ("pluginCodeCalledByXdl", "The code of plugins that XDL code calls, not counted as XDL code"),
+    ("dependencyResolution", "Dependency resolution"),
+    ("executionPlan", "Execution plan"),
+    ("dependencyResolutionInExecutionPlan", "of which dependency resolution"),
+]
+
+
+def fail(message):
+    sys.exit("error: " + message)
+
+
+def output_of(command, cwd=None, env=None):
+    """The output of `command`, standard error included, whatever its exit code. None when the
+    program does not start.
+    """
+    try:
+        return subprocess.run(command, cwd=cwd, env=env, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT).stdout.strip()
+    except OSError:
+        return None
+
+
+def checkout_state(directory):
+    """The state of the checkout `directory`, for a report: its commit, its branch when HEAD is on
+    one, and whether a tracked file has uncommitted changes. Only its path when Git reads no commit
+    there.
+    """
+    commit = output_of(["git", "rev-parse", "HEAD"], cwd=directory)
+    if not commit or " " in commit:
+        return {"path": directory}
+    branch = output_of(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=directory)
+    remote = output_of(["git", "config", "--get", "remote.origin.url"], cwd=directory)
+    changes = output_of(["git", "status", "--porcelain", "--untracked-files=no"], cwd=directory)
+    return {"path": directory, "remote": remote, "branch": None if branch == "HEAD" else branch, "commit": commit,
+            "uncommittedChanges": bool(changes)}
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def write_json(path, value):
+    with open(path, "w") as out:
+        json.dump(value, out, indent=2)
+        out.write("\n")
+
+
+def read_json(path):
+    if not os.path.isfile(path):
+        return None
+    with open(path) as source:
+        return json.load(source)
+
+
+# region The distribution
+
+
+def dist(args):
+    gradle = os.path.abspath(args.gradle)
+    xdl = os.path.abspath(args.xdl)
+    install = os.path.abspath(args.install)
+    if not os.path.isfile(os.path.join(gradle, "gradlew")):
+        fail("no gradlew in %s" % gradle)
+    if os.path.exists(install) and os.listdir(install):
+        fail("%s is not empty; name a new directory, so that no file of another build stays" % install)
+    command = ["./gradlew", "--include-build", xdl, "install", "-Pgradle_installPath=" + install]
+    print("== %s (in %s)" % (" ".join(command), gradle), flush=True)
+    if subprocess.call(command, cwd=gradle) != 0:
+        fail("the build of the distribution failed")
+    write_json(os.path.join(install, "xdl-perf-sources.json"),
+               {"gradle": checkout_state(gradle), "xdl": checkout_state(xdl), "built": now()})
+    print("Installed %s" % install)
+
+
+# endregion
+
+# region The run
+
+
+def machine():
+    info = {"os": "%s %s" % (platform.system(), platform.release()), "arch": platform.machine(),
+            "cpus": os.cpu_count()}
+    try:
+        if platform.system() == "Darwin":
+            info["cpu"] = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+            info["memoryBytes"] = int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True))
+        elif os.path.exists("/proc/meminfo"):
+            with open("/proc/meminfo") as source:
+                info["memoryBytes"] = int(source.readline().split()[1]) * 1024
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        pass
+    return info
+
+
+def has_measured_builds(series_dir):
+    result = read_json(os.path.join(series_dir, "benchmark.json"))
+    return bool(result) and any(i["phase"] == "MEASURE" and "total execution time" in i["values"]
+                                for s in result["scenarios"] for i in s["iterations"])
+
+
+def prune_compiled_scripts(user_home):
+    for cache in glob.glob(os.path.join(user_home, "caches", "*", "kotlin-dsl")) \
+            + glob.glob(os.path.join(user_home, "caches", "*", "groovy-dsl")):
+        shutil.rmtree(cache, ignore_errors=True)
+
+
+class Run:
+    """One `run` command over a work directory: its paths, and the environment of its builds.
+    `failures` holds the names of the steps that failed, which `run` reports at its end.
+    """
+
+    def __init__(self, args):
+        self.distribution = os.path.abspath(args.distribution)
+        self.testbed = os.path.abspath(args.testbed)
+        self.work = os.path.abspath(args.work_dir)
+        self.gradle = os.path.join(self.distribution, "bin", "gradle")
+        self.user_home = os.path.join(self.work, "gradle-user-home")
+        self.first_use_home = os.path.join(self.work, "first-use-gradle-user-home")
+        self.first_use_dir = os.path.join(self.work, "first-use")
+        self.cpu_shares_dir = os.path.join(self.work, "cpu-shares")
+        self.env = dict(os.environ)
+        if args.java_home:
+            self.env["JAVA_HOME"] = os.path.abspath(args.java_home)
+        self.failures = []
+
+    def check(self):
+        if not os.access(self.gradle, os.X_OK):
+            fail("no executable bin/gradle in %s" % self.distribution)
+        if not shutil.which("gradle-profiler"):
+            fail("gradle-profiler is not on the PATH")
+        if not self.env.get("JAVA_HOME"):
+            fail("set JAVA_HOME or pass --java-home, so that the report names the JDK of the builds")
+        for _, _, build in DSLS:
+            if not os.path.isdir(os.path.join(self.testbed, build)):
+                fail("no %s in %s" % (build, self.testbed))
+        inside = os.path.commonpath([self.work, self.testbed]) == self.testbed
+        # `profile-out` is the default output directory of Gradle Profiler, and the `.gitignore` of
+        # the testbed ignores every `profile-out*`.
+        if inside and not os.path.basename(self.work).startswith("profile-out"):
+            fail("the work directory is in the testbed; name one outside, so that no build finds its files")
+
+    def describe(self):
+        """Writes `run.json`, the description of the run, and keeps the start time of an earlier run
+        in the work directory. Fails when that run had another distribution, another build of it, or
+        another commit of the testbed.
+        """
+        path = os.path.join(self.work, "run.json")
+        previous = read_json(path) or {}
+        testbed = checkout_state(self.testbed)
+        if testbed.get("uncommittedChanges"):
+            print("warning: the testbed has uncommitted changes", file=sys.stderr)
+        description = {
+            "started": previous.get("started", now()),
+            "distribution": self.distribution,
+            "gradleVersion": output_of([self.gradle, "--version"], env=self.env),
+            "sources": read_json(os.path.join(self.distribution, "xdl-perf-sources.json")),
+            "testbed": testbed,
+            "java": output_of([os.path.join(self.env["JAVA_HOME"], "bin", "java"), "-version"]),
+            "gradleProfiler": output_of(["gradle-profiler", "--version"], env=self.env),
+            "machine": machine(),
+        }
+        for key in ("distribution", "testbed", "sources"):
+            if previous and previous.get(key) != description[key] and key != "testbed":
+                fail("%s holds results of another %s; name a new work directory" % (self.work, key))
+        if previous and previous.get("testbed", {}).get("commit") != testbed.get("commit"):
+            fail("%s holds results of another commit of the testbed; name a new work directory" % self.work)
+        write_json(path, description)
+
+    def step(self, name, command, cwd=None, log=None):
+        print("== %s  %s" % (datetime.datetime.now().strftime("%F %T"), name), flush=True)
+        if log:
+            with open(log, "w") as out:
+                code = subprocess.call(command, cwd=cwd, env=self.env, stdout=out, stderr=subprocess.STDOUT)
+        else:
+            code = subprocess.call(command, cwd=cwd, env=self.env)
+        if code != 0:
+            print("== FAILED: %s" % name, flush=True)
+            self.failures.append(name)
+        return code == 0
+
+    def profiler_series(self, name, scenario, dsl, prune):
+        out = os.path.join(self.work, "series", name)
+        if has_measured_builds(out):
+            print("== %s is measured already" % name)
+            return
+        if prune:
+            prune_compiled_scripts(self.user_home)
+            free = os.statvfs(self.work).f_favail
+            if free < INODES_OF_A_SCRIPT_SERIES:
+                print("== FAILED: %s needs %d free inodes, and %s has %d"
+                      % (name, INODES_OF_A_SCRIPT_SERIES, self.work, free))
+                self.failures.append(name)
+                return
+        shutil.rmtree(out, ignore_errors=True)
+        self.step(name, ["gradle-profiler", "--benchmark", "--scenario-file", SCENARIO_FILE,
+                         "--csv-format", "long", "--gradle-version", self.distribution,
+                         "--project-dir", os.path.join(self.testbed, BUILD[dsl]),
+                         "--gradle-user-home", self.user_home, "--output-dir", out,
+                         "%s_%s" % (dsl, scenario)])
+
+    def stop_first_use_daemons(self):
+        subprocess.call([self.gradle, "--stop", "-g", self.first_use_home], env=self.env,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def first_use(self, dsl, runs):
+        """Times the first-use builds of `dsl` that `first-use.csv` lacks, up to `runs`: builds with
+        no Gradle user home and no output of an earlier build. Each build adds its row to
+        `first-use.csv`, and a build that fails ends the series.
+
+        Deliberate: the script times these builds, and not a scenario of Gradle Profiler. The
+        mutators of Gradle Profiler clear the Gradle user home and the caches of the build, and not
+        the caches and the outputs of an included build. A profiled build would keep the compiled
+        build logic, and for XDL the code generated from its schemas.
+        """
+        table = os.path.join(self.first_use_dir, "first-use.csv")
+        os.makedirs(self.first_use_dir, exist_ok=True)
+        if not os.path.isfile(table):
+            with open(table, "w") as out:
+                out.write("dsl,run,wallClockSeconds,userHomeBytes\n")
+        with open(table) as source:
+            done = sum(1 for row in csv.DictReader(source) if row["dsl"] == dsl)
+        build = os.path.join(self.testbed, BUILD[dsl])
+        for run in range(done + 1, runs + 1):
+            self.stop_first_use_daemons()
+            for directory in (self.first_use_home, os.path.join(build, ".gradle"),
+                              os.path.join(build, "build-logic", ".gradle"),
+                              os.path.join(build, "build-logic", "build")):
+                shutil.rmtree(directory, ignore_errors=True)
+            start = time.monotonic()
+            passed = self.step("firstUse-%s, build %d of %d" % (dsl, run, runs),
+                               [self.gradle, "-g", self.first_use_home, "-Dorg.gradle.jvmargs=" + JVM_ARGS,
+                                "-Dorg.gradle.workers.max=%d" % WORKERS, "--dry-run", "classes"],
+                               cwd=build, log=os.path.join(self.first_use_dir, "%s-%d.log" % (dsl, run)))
+            seconds = time.monotonic() - start
+            self.stop_first_use_daemons()
+            if not passed:
+                return
+            size = int(subprocess.check_output(["du", "-sk", self.first_use_home], text=True).split()[0]) * 1024
+            with open(table, "a") as out:
+                out.write("%s,%d,%.1f,%d\n" % (dsl, run, seconds, size))
+            print("   %.1f s, a Gradle user home of %d MiB" % (seconds, size // 2**20), flush=True)
+        shutil.rmtree(self.first_use_home, ignore_errors=True)
+
+
+    def cpu_capture(self, capture, captures):
+        """Takes the CPU capture number `capture` of `captures`, one build of `CPU_SHARE_SCENARIO`
+        in XDL under async-profiler, into `capture-<capture>` of `cpu_shares_dir`. Takes no capture
+        whose directory holds CPU stacks already, and fails one that writes none.
+        """
+        out = os.path.join(self.cpu_shares_dir, "capture-%d" % capture)
+        if stacks_of(out):
+            print("== cpuShares, capture %d is taken already" % capture)
+            return
+        shutil.rmtree(out, ignore_errors=True)
+        name = "cpuShares, capture %d of %d" % (capture, captures)
+        passed = self.step(name, ["gradle-profiler", "--profile", "async-profiler-all",
+                                  "--scenario-file", SCENARIO_FILE, "--gradle-version", self.distribution,
+                                  "--project-dir", os.path.join(self.testbed, BUILD["xdl"]),
+                                  "--gradle-user-home", self.user_home, "--output-dir", out, "--iterations", "1",
+                                  "xdl_%s" % CPU_SHARE_SCENARIO])
+        if passed and not stacks_of(out):
+            print("== FAILED: %s wrote no CPU stacks" % name, flush=True)
+            self.failures.append(name)
+
+
+def stacks_of(capture_dir):
+    """The file of the collapsed CPU stacks that Gradle Profiler wrote under `capture_dir`, which
+    holds a stack and the number of its samples on each line. None when there is no such file.
+    """
+    found = sorted(glob.glob(os.path.join(capture_dir, "**", "*cpu-raw-stacks.txt"), recursive=True))
+    return found[0] if found else None
+
+
+def run(args):
+    selected = set(args.scenarios.split(",")) if args.scenarios else {s for s, _ in SCENARIOS} - OPTIONAL_SCENARIOS
+    selected |= set(args.also.split(",")) if args.also else set()
+    unknown = selected - set(TITLE)
+    if unknown:
+        fail("no scenario %s; the scenarios are %s" % (", ".join(sorted(unknown)), ", ".join(TITLE)))
+    dsls = args.dsls.split(",") if args.dsls else [dsl for dsl, _, _ in DSLS]
+    if set(dsls) - set(LABEL):
+        fail("the DSLs are %s" % ", ".join(LABEL))
+
+    measurement = Run(args)
+    measurement.check()
+    os.makedirs(measurement.user_home, exist_ok=True)
+    measurement.describe()
+    # Gradle Profiler first runs a build that reads the build's model, with the JVM arguments of
+    # the build and not those of the scenario. The testbed asks for a 32 GiB heap.
+    with open(os.path.join(measurement.user_home, "gradle.properties"), "w") as out:
+        out.write("org.gradle.jvmargs=%s\n" % JVM_ARGS)
+
+    for name, scenario, dsl, prune in PROFILER_SERIES:
+        if scenario in selected and dsl in dsls:
+            measurement.profiler_series(name, scenario, dsl, prune)
+    if "firstUse" in selected:
+        for dsl in ("xdl", "groovy", "kts"):
+            if dsl in dsls:
+                measurement.first_use(dsl, args.first_use_runs)
+    if args.cpu_captures:
+        # A report reads the packages from this file, and reads no distribution; see
+        # `collect_cpu_shares`.
+        os.makedirs(measurement.cpu_shares_dir, exist_ok=True)
+        write_json(os.path.join(measurement.cpu_shares_dir, "code-origins.json"),
+                   code_origins(measurement.distribution))
+    for capture in range(1, args.cpu_captures + 1):
+        measurement.cpu_capture(capture, args.cpu_captures)
+    report(args)
+    if measurement.failures:
+        sys.exit("failed: " + ", ".join(measurement.failures))
+
+
+# endregion
+
+# region The report
+
+
+def summary(values):
+    return {
+        "builds": len(values),
+        "medianSeconds": round(statistics.median(values), 2),
+        "minSeconds": round(min(values), 2),
+        "maxSeconds": round(max(values), 2),
+        "seconds": [round(v, 2) for v in values],
+    }
+
+
+def collect(work):
+    """The times of the measured builds in the work directory `work`, in seconds, as
+    `{(scenario, dsl): {"total": [...], "configuration": [...], "series": {...}}}`.
+
+    An entry pools the series of its scenario and its DSL, such as the two cold series of XDL, and
+    its `series` holds the median total time of each. An entry of the first use has `userHomeBytes`
+    in place of `configuration` and `series`.
+    """
+    results = {}
+    for path in sorted(glob.glob(os.path.join(work, "series", "*", "benchmark.json"))):
+        series = os.path.basename(os.path.dirname(path))
+        for measured in read_json(path)["scenarios"]:
+            dsl, _, scenario = measured["definition"]["name"].partition("_")
+            builds = [i["values"] for i in measured["iterations"]
+                      if i["phase"] == "MEASURE" and "total execution time" in i["values"]]
+            if not builds:
+                continue
+            entry = results.setdefault((scenario, dsl), {"total": [], "configuration": [], "series": {}})
+            total = [b["total execution time"] / 1000.0 for b in builds]
+            entry["total"] += total
+            entry["configuration"] += [value / 1000.0 for b in builds for key, value in b.items()
+                                       if "ConfigureBuild" in key]
+            entry["series"][series] = round(statistics.median(total), 2)
+    table = os.path.join(work, "first-use", "first-use.csv")
+    if os.path.isfile(table):
+        with open(table) as source:
+            for row in csv.DictReader(source):
+                entry = results.setdefault(("firstUse", row["dsl"]), {"total": [], "userHomeBytes": []})
+                entry["total"].append(float(row["wallClockSeconds"]))
+                entry["userHomeBytes"].append(int(row["userHomeBytes"]))
+    return results
+
+
+# The start of a frame of the class by which Gradle applies a plugin. A plugin that the distribution
+# ships has no frame of the kind `plugin` of `cpu_shares_of`.
+PLUGIN_APPLICATION = "org.gradle.api.internal.plugins.DefaultPluginManager."
+RESOLUTION_PACKAGES = ("org.gradle.api.internal.artifacts", "org.gradle.internal.component",
+                       "org.gradle.internal.resolve")
+PLAN_PACKAGES = ("org.gradle.execution.plan",)
+JDK_PACKAGES = ("java.", "javax.", "jdk.", "sun.", "com.sun.")
+# The start of the name of a jar of XDL code in `lib/` of a distribution: a module of this
+# repository, or with `gradle-`, a project of the Gradle integration.
+XDL_JAR = re.compile(r"(gradle-)?xdl-")
+# The start of the name of a jar of the lexers, the parsers and the AST.
+XDL_PARSER_JAR = re.compile(r"xdl-(text|schema|data)-")
+
+
+def code_origins(distribution):
+    """The packages of the classes in the jars under `lib/` of the distribution `distribution`, as
+    sorted lists: `distribution` for every jar, `xdl` for the jars of `XDL_JAR` and `xdlParsers` for
+    those of `XDL_PARSER_JAR`. Fails when `xdl` or `xdlParsers` would be empty.
+
+    Deliberate: whether a class is XDL code is read from the name of its jar. A name of a package
+    in the text of a stack, as in `capture-jfr-shares.sh` of gradle/bt-performance-templates, is not
+    used. A renamed package then needs no change here. Such a name also matches the name of an XDL
+    type in the signature of a frame of other code.
+    """
+    origins = {"xdl": set(), "xdlParsers": set(), "distribution": set()}
+    for jar in glob.glob(os.path.join(distribution, "lib", "**", "*.jar"), recursive=True):
+        with zipfile.ZipFile(jar) as archive:
+            packages = {os.path.dirname(name).replace("/", ".") for name in archive.namelist()
+                        if name.endswith(".class") and not name.startswith("META-INF/")}
+        origins["distribution"] |= packages
+        if XDL_JAR.match(os.path.basename(jar)):
+            origins["xdl"] |= packages
+        if XDL_PARSER_JAR.match(os.path.basename(jar)):
+            origins["xdlParsers"] |= packages
+    if not origins["xdl"] or not origins["xdlParsers"]:
+        fail("no XDL jar in %s" % os.path.join(distribution, "lib"))
+    return {key: sorted(packages) for key, packages in origins.items()}
+
+
+def package_of(frame):
+    """The package of the class of `frame`, a frame of a collapsed stack. None for a native frame,
+    and for a frame whose name holds no package.
+    """
+    name = frame.partition("(")[0]
+    if "::" in name or ".dylib." in name or ".so." in name or ".dll." in name:
+        return None
+    parts = name.split(".")
+    return ".".join(parts[:-2]) if len(parts) > 2 else None
+
+
+def cpu_shares_of(stacks, origins):
+    """The CPU shares of the capture whose file of CPU stacks is `stacks`: the number of its samples,
+    and each share of `CPU_SHARES` in percent of them. None when the file holds no sample.
+    `origins` is the result of `code_origins` for the distribution of the capture. Which stacks a
+    share counts is `contributing/performance-measurements.md`, "What is measured".
+
+    Deliberate: a share counts a sample for each kind of code on its stack, and not only for the
+    code of its leaf frame. XDL code calls other code for most of its samples. By leaf frame, XDL
+    code had 0.1% to 0.2% of the samples of each of the 3 captures of the reference measurement of
+    that document (method of the count by leaf frame not recorded). By stack, the median of its
+    share was 2.6%.
+
+    Deliberate: a stack with plugin code after its last frame of XDL code counts for
+    `pluginCodeCalledByXdl`, and not for `xdl`. The reason is in "What is measured".
+    """
+    xdl, parsers, distribution = (set(origins[key]) for key in ("xdl", "xdlParsers", "distribution"))
+    kinds = {}
+
+    # The kind of the code of `frame`, by the package of its class. The kind `plugin` is the build
+    # logic of the build and its dependencies, whose packages are of no jar of the distribution.
+    def kind_of(frame):
+        package = package_of(frame)
+        if package is None:
+            return None
+        if package not in kinds:
+            kinds[package] = ("parser" if package in parsers else "xdl" if package in xdl
+                              else "platform" if package in distribution or package.startswith(JDK_PACKAGES)
+                              else "plugin")
+        return kinds[package]
+
+    counts = dict.fromkeys(["total"] + [key for key, _ in CPU_SHARES], 0)
+    with open(stacks, errors="replace") as source:
+        for line in source:
+            stack, _, samples = line.rstrip().rpartition(" ")
+            if not samples.isdigit():
+                continue
+            n = int(samples)
+            counts["total"] += n
+            frames = stack.split(";")
+            of_frames = [kind_of(frame) for frame in frames]
+            last = max((i for i, kind in enumerate(of_frames) if kind in ("xdl", "parser")), default=None)
+            if last is not None:
+                if "plugin" in of_frames[last + 1:] or any(PLUGIN_APPLICATION in frame for frame in frames[last + 1:]):
+                    counts["pluginCodeCalledByXdl"] += n
+                else:
+                    counts["xdl"] += n
+                    if "parser" in of_frames:
+                        counts["xdlParse"] += n
+            packages = [package_of(frame) or "" for frame in frames]
+            resolution = any(package.startswith(RESOLUTION_PACKAGES) for package in packages)
+            plan = any(package.startswith(PLAN_PACKAGES) for package in packages)
+            if resolution:
+                counts["dependencyResolution"] += n
+            if plan:
+                counts["executionPlan"] += n
+            if resolution and plan:
+                counts["dependencyResolutionInExecutionPlan"] += n
+    if not counts["total"]:
+        return None
+    shares = {"samples": counts["total"]}
+    for key, _ in CPU_SHARES:
+        shares[key + "Percent"] = round(100.0 * counts[key] / counts["total"], 2)
+    return shares
+
+
+def collect_cpu_shares(work):
+    """The `cpuShares` of a report: the shares of each CPU capture in the work directory `work`, in
+    the order of the captures, and the median of each share over them. None when no capture has
+    samples, and when `work` has no `cpu-shares/code-origins.json`, which `run` writes.
+    """
+    origins = read_json(os.path.join(work, "cpu-shares", "code-origins.json"))
+    if not origins:
+        return None
+    captures = []
+    for directory in sorted(glob.glob(os.path.join(work, "cpu-shares", "capture-*")),
+                            key=lambda d: int(d.rpartition("-")[2])):
+        stacks = stacks_of(directory)
+        shares = stacks and cpu_shares_of(stacks, origins)
+        if shares:
+            captures.append(shares)
+    if not captures:
+        return None
+    median = {key + "Percent": round(statistics.median(c[key + "Percent"] for c in captures), 2)
+              for key, _ in CPU_SHARES}
+    return {"scenario": CPU_SHARE_SCENARIO, "dsl": "XDL", "event": "cpu", "captures": captures, "median": median}
+
+
+def build_report(work):
+    """The report of the work directory `work`, as `report.json` holds it. Fails when `work` holds
+    no measured build.
+
+    A row of its `comparison` holds, for a scenario with results, the summary of each DSL under the
+    label of the DSL. Its `ratioToXdl` is the median of each other DSL divided by the median of XDL.
+    Its `cpuShares` is null for a work directory with no CPU capture; see `collect_cpu_shares`.
+    """
+    results = collect(work)
+    if not results:
+        fail("no results in %s" % work)
+    comparison = []
+    for scenario, title in SCENARIOS:
+        row = {"scenario": scenario, "title": title, "heap": HEAP.get(scenario, "6 GiB"), "results": {}}
+        for dsl, label, _ in DSLS:
+            entry = results.get((scenario, dsl))
+            if not entry:
+                continue
+            result = summary(entry["total"])
+            if entry.get("configuration"):
+                result["configurationMedianSeconds"] = round(statistics.median(entry["configuration"]), 2)
+            if entry.get("userHomeBytes"):
+                result["userHomeMedianBytes"] = int(statistics.median(entry["userHomeBytes"]))
+            if entry.get("series"):
+                result["seriesMedianSeconds"] = entry["series"]
+            row["results"][label] = result
+        xdl = row["results"].get("XDL")
+        if xdl:
+            row["ratioToXdl"] = {label: round(result["medianSeconds"] / xdl["medianSeconds"], 2)
+                                 for label, result in row["results"].items() if label != "XDL"}
+        if row["results"]:
+            comparison.append(row)
+    return {
+        "format": REPORT_FORMAT,
+        "generated": now(),
+        "run": published_run(read_json(os.path.join(work, "run.json")) or {}),
+        "method": {"tasks": "classes --dry-run", "jvmArgs": JVM_ARGS, "workers": WORKERS,
+                   "statistic": "the median of the measured builds",
+                   "scenarios": os.path.relpath(SCENARIO_FILE, XDL_CHECKOUT)},
+        "comparison": comparison,
+        "cpuShares": collect_cpu_shares(work),
+    }
+
+
+def published_run(described):
+    """What a report says of a run: `run.json` with no path of the machine, so that the report can be committed."""
+    def source(state):
+        return {key: value for key, value in (state or {}).items() if key != "path"} or None
+
+    sources = described.get("sources") or {}
+    version = next((line.split()[1] for line in (described.get("gradleVersion") or "").splitlines()
+                    if line.startswith("Gradle ")), None)
+    return {
+        "started": described.get("started"),
+        "gradleVersion": version,
+        "gradle": source(sources.get("gradle")),
+        "xdl": source(sources.get("xdl")),
+        "testbed": source(described.get("testbed")),
+        "java": (described.get("java") or "").splitlines()[0] if described.get("java") else None,
+        "gradleProfiler": described.get("gradleProfiler"),
+        "machine": described.get("machine"),
+    }
+
+
+def seconds_text(value):
+    if value >= 60:
+        minutes, rest = divmod(round(value), 60)
+        return "%dm%02ds" % (minutes, rest)
+    return "%.1fs" % value
+
+
+def source_text(state):
+    if not state or not state.get("commit"):
+        return "unknown"
+    return "`%s`%s%s" % (state["commit"][:12], " of `%s`" % state["branch"] if state.get("branch") else "",
+                         ", with uncommitted changes" if state.get("uncommittedChanges") else "")
+
+
+def markdown(result):
+    lines = ["# Configuration time: Kotlin DSL, Groovy DSL and XDL", "",
+             "The median of the total time of `classes --dry-run`, with the median of the configuration "
+             "phase where Gradle Profiler measured it, and the number of measured builds.", "",
+             "| Scenario | Kotlin DSL | Groovy DSL | XDL | Kotlin DSL / XDL | Groovy DSL / XDL |",
+             "|---|---|---|---|---|---|"]
+    for row in result["comparison"]:
+        cells = []
+        for _, label, _ in DSLS:
+            r = row["results"].get(label)
+            if not r:
+                cells.append("–")
+                continue
+            configuration = r.get("configurationMedianSeconds")
+            cells.append("%s (%sn=%d)" % (seconds_text(r["medianSeconds"]),
+                                         "configuration %s, " % seconds_text(configuration) if configuration else "",
+                                         r["builds"]))
+        ratios = row.get("ratioToXdl", {})
+        cells += ["%.1f×" % ratios[label] if label in ratios else "–" for label in ("Kotlin DSL", "Groovy DSL")]
+        lines.append("| %s | %s |" % (row["title"], " | ".join(cells)))
+    first_use = next((row for row in result["comparison"] if row["scenario"] == "firstUse"), None)
+    if first_use:
+        sizes = ["%s %d MiB" % (label, r["userHomeMedianBytes"] // 2**20)
+                 for label, r in first_use["results"].items() if "userHomeMedianBytes" in r]
+        lines += ["", "The Gradle user home after a first use: %s." % ", ".join(sizes)]
+    cold = next((row for row in result["comparison"] if row["scenario"] == "cachedScripts"), None)
+    series = cold and cold["results"].get("XDL", {}).get("seriesMedianSeconds")
+    if series and len(series) > 1:
+        lines += ["", "The cold series of XDL, before and after the other two DSLs: %s."
+                  % ", ".join(seconds_text(value) for _, value in sorted(series.items()))]
+    shares = result.get("cpuShares")
+    if shares:
+        captures = shares["captures"]
+        lines += ["", "The CPU samples of an XDL build of `%s`, by the code that a stack holds: the median of %d "
+                  "captures of about %d samples each." % (TITLE[shares["scenario"]], len(captures),
+                                                         statistics.median(c["samples"] for c in captures)),
+                  "", "| Stacks | Share of the CPU samples | Each capture |", "|---|---|---|"]
+        for key, title in CPU_SHARES:
+            lines.append("| %s | %.1f%% | %s |" % (
+                title, shares["median"][key + "Percent"],
+                ", ".join("%.1f%%" % c[key + "Percent"] for c in captures)))
+    described = result["run"]
+    m = described.get("machine") or {}
+    lines += ["",
+              "- Gradle %s, built from gradle/gradle %s and XDL %s." % (
+                  described.get("gradleVersion") or "unknown", source_text(described.get("gradle")),
+                  source_text(described.get("xdl"))),
+              "- Testbed: %s." % source_text(described.get("testbed")),
+              "- JDK: %s. %s." % (described.get("java") or "unknown",
+                                 described.get("gradleProfiler") or "Gradle Profiler unknown"),
+              "- Machine: %s, %s, %s CPUs%s." % (
+                  m.get("os"), m.get("cpu", m.get("arch")), m.get("cpus"),
+                  ", %d GiB" % (m["memoryBytes"] // 2**30) if m.get("memoryBytes") else ""),
+              "- JVM arguments and workers: `%s`, but for the heap that a scenario names; %d workers. Started %s." % (
+                  result["method"]["jvmArgs"], result["method"]["workers"], described.get("started")),
+              ""]
+    return "\n".join(lines)
+
+
+SVG_COLORS = {"Kotlin DSL": "#7f52ff", "Groovy DSL": "#4298b8", "XDL": "#02303a"}
+
+
+def svg(result):
+    """The chart of a report: for each scenario, a bar per DSL for the median of its total time.
+
+    Deliberate: each scenario has a scale of its own, and the chart has no scale for all of them. In
+    the reference measurement of `contributing/performance-measurements.md`, the medians of two
+    scenarios differ by a factor of 20.
+    """
+    width, left, right, bar, gap, group_gap = 840, 290, 210, 16, 4, 22
+    rows = result["comparison"]
+    shares = result.get("cpuShares")
+    height = 74 + sum(len(row["results"]) * (bar + gap) + group_gap for row in rows) + (38 if shares else 22)
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
+           'font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12">'
+           % (width, height, width, height),
+           '<rect width="100%" height="100%" fill="#ffffff"/>',
+           '<text x="16" y="26" font-size="15" font-weight="600" fill="#1f2328">'
+           'Time of classes --dry-run, 8,190 projects (median, lower is better)</text>']
+    x = 16
+    for _, label, _ in DSLS:
+        out.append('<rect x="%d" y="40" width="12" height="12" rx="2" fill="%s"/>' % (x, SVG_COLORS[label]))
+        out.append('<text x="%d" y="50" fill="#1f2328">%s</text>' % (x + 18, label))
+        x += 34 + 7 * len(label)
+    y = 74
+    for row in rows:
+        scale = (width - left - right) / max(r["medianSeconds"] for r in row["results"].values())
+        top = y
+        for _, label, _ in DSLS:
+            r = row["results"].get(label)
+            if not r:
+                continue
+            w = max(1.0, r["medianSeconds"] * scale)
+            out.append('<rect x="%d" y="%d" width="%.1f" height="%d" rx="2" fill="%s"/>'
+                       % (left, y, w, bar, SVG_COLORS[label]))
+            ratio = row.get("ratioToXdl", {}).get(label)
+            text = "%s, n=%d%s" % (seconds_text(r["medianSeconds"]), r["builds"],
+                                   " (%.1f\u00d7 XDL)" % ratio if ratio else "")
+            out.append('<text x="%.1f" y="%d" fill="#1f2328">%s</text>' % (left + w + 6, y + bar - 4, text))
+            y += bar + gap
+        out.append('<text x="%d" y="%.0f" fill="#1f2328" text-anchor="end">%s</text>'
+                   % (left - 12, (top + y - gap) / 2 + 4, row["title"]))
+        y += group_gap
+    if shares:
+        out.append('<text x="16" y="%d" fill="#59636e" font-size="11">XDL code, without the plugin code that it calls, '
+                   'is on the stack of %.1f%% of the CPU samples of an XDL build of "%s" (median of %d captures).</text>'
+                   % (height - 26, shares["median"]["xdlPercent"], TITLE[shares["scenario"]],
+                      len(shares["captures"])))
+    described = result["run"]
+    out.append('<text x="16" y="%d" fill="#59636e" font-size="11">Each scenario has its own scale. Gradle %s, XDL %s, '
+               '%s.</text>' % (height - 10, described.get("gradleVersion") or "unknown",
+                               ((described.get("xdl") or {}).get("commit") or "unknown")[:12],
+                               (described.get("started") or "")[:10]))
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+def report(args):
+    work = os.path.abspath(args.work_dir)
+    out_dir = os.path.abspath(args.out) if args.out else work
+    result = build_report(work)
+    os.makedirs(out_dir, exist_ok=True)
+    write_json(os.path.join(out_dir, "report.json"), result)
+    for name, text in (("report.md", markdown(result) + "\n![The chart of the comparison](report.svg)\n"),
+                       ("report.svg", svg(result))):
+        with open(os.path.join(out_dir, name), "w") as out:
+            out.write(text)
+    print(markdown(result))
+    print("Wrote report.json, report.md and report.svg in %s" % out_dir)
+
+
+# endregion
+
+
+def main():
+    """Runs the script, whose command line is the docstring of the module and the help of each
+    command. It exits with 1 when a command fails, or a series or a CPU capture failed. argparse
+    exits with 2 for a usage error.
+    """
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    command = commands.add_parser("dist", help="build and install the Gradle distribution")
+    command.add_argument("--gradle", required=True, help="the checkout of gradle/gradle")
+    command.add_argument("--xdl", default=XDL_CHECKOUT, help="the checkout of XDL (default: this one)")
+    command.add_argument("--install", required=True, help="the directory of the installation, new or empty")
+
+    command = commands.add_parser("run", help="measure, then write the report")
+    command.add_argument("--distribution", required=True, help="the Gradle installation that dist wrote")
+    command.add_argument("--testbed", required=True, help="the checkout of gradle/bt-performance-templates")
+    command.add_argument("--work-dir", required=True, help="where the results, the logs and the caches go")
+    command.add_argument("--java-home", help="the JDK of the builds (default: JAVA_HOME)")
+    command.add_argument("--scenarios", help="the scenarios to measure, with commas (default: all but the 3 GiB heap)")
+    command.add_argument("--also", help="scenarios to measure beside the default ones, such as cachedScripts3g")
+    command.add_argument("--dsls", help="the DSLs to measure, of kts, groovy and xdl, with commas (default: all)")
+    command.add_argument("--first-use-runs", type=int, default=3, help="the builds of a first use per DSL (default: 3)")
+    command.add_argument("--cpu-captures", type=int, default=0,
+                         help="the async-profiler captures of an XDL build-logic change, for the CPU shares (default: 0)")
+    command.add_argument("--out", help="where the report goes (default: the work directory)")
+
+    command = commands.add_parser("report", help="write the report of a work directory again")
+    command.add_argument("--work-dir", required=True)
+    command.add_argument("--out", help="where the report goes (default: the work directory)")
+
+    args = parser.parse_args()
+    {"dist": dist, "run": run, "report": report}[args.command](args)
+
+
+if __name__ == "__main__":
+    main()

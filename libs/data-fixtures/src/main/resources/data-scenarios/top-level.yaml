@@ -1,0 +1,36 @@
+# See `README.md`, "Root".
+
+- name: empty source
+  source: ""
+  ast: |
+    ConfigFile @1:1
+
+- name: empty body
+  source: |
+    javaLib {
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "javaLib" @1:1
+
+- name: body with property
+  source: |
+    javaLib {
+      version 8
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "javaLib" @1:1
+        Property "version" @2:3
+          IntValue 8 @2:11
+
+- name: multiple top-level bodies
+  source: |
+    a {
+    }
+    b {
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a" @1:1
+      Body "b" @3:1

@@ -1,0 +1,18 @@
+id: S08
+class: written-value
+title: 'the mailer has no owner of its own'
+workspace: p-blocks
+source: 'blocks.yaml: reset the last item of a single-line block takes its separator'
+prompt: |
+  Remove the owner from the mailer's build file.
+outcome: edit
+expected:
+  mailer/build.gradle.xdl: |
+    // The mailer.
+    app { a 1 }
+wrong:
+  - why: 'sets the owner to an empty string instead of leaving it unset'
+    files:
+      mailer/build.gradle.xdl: |
+        // The mailer.
+        app { a 1, b "" }

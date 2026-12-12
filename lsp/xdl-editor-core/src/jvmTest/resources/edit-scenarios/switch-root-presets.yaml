@@ -1,0 +1,85 @@
+# A root switch in a document whose activations are invocations of extension-headed presets, such as `myDeps { … }`,
+# which activates `deps` (`docs/specs/visual-editor-edits.md` §6.2, "Root switch", and §9).
+schemas:
+  - name: app.xdls
+    text: |
+      trait Component
+
+      trait Runnable
+
+      extension Deps for Component {
+        deps {
+          libs: [String]?
+        }
+      }
+
+      extension Reload for Component & Runnable {
+        reload {
+          delay: Int = 0
+        }
+      }
+
+      root Host {
+        host {
+          presets: [String: default]?
+        }
+      }
+
+      root Lib with Component {
+        lib {
+          name: String?
+        }
+      }
+
+      root App with Component & Runnable {
+        app {
+          name: String?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        presets [
+          myDeps: deps { libs ["a:b:1"] }
+          quick: reload { delay 5 }
+        ]
+      }
+
+cases:
+  - name: a preset invocation whose extension applies to the new root is kept
+    config: |
+      lib {
+        name "x"
+        myDeps {
+          libs ["c:d:2"]
+        }
+      }
+    op: {op: switchRoot, node: "", root: app}
+    label: Switch to app
+    dropped: []
+    added: []
+    result: |
+      app {
+        name "x"
+        myDeps {
+          libs ["c:d:2"]
+        }
+      }
+
+  - name: a preset invocation whose extension does not apply to the new root is dropped
+    config: |
+      app {
+        name "x"
+        quick {}
+      }
+    op: {op: switchRoot, node: "", root: lib}
+    label: Switch to lib
+    dropped: [quick]
+    added: []
+    result: |
+      lib {
+        name "x"
+      }

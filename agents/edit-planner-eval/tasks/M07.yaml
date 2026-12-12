@@ -1,0 +1,30 @@
+id: M07
+class: multi-step
+title: 'presets for the public API'
+workspace: p-apply-presets
+source: 'apply-presets.yaml: applyPreset at a value and at an activation, with an override'
+prompt: |
+  Set the public API up with the big resources preset but with 1024 MB of memory, and turn on hot reload using the quick preset.
+outcome: edit
+expected:
+  api/build.gradle.xdl: |
+    // The public API.
+    app {
+      res big {
+        memory 1024
+      }
+      quick {}
+    }
+wrong:
+  - why: 'copies the presets'' values instead of using them'
+    files:
+      api/build.gradle.xdl: |
+        // The public API.
+        app {
+          res { cpu 8, memory 1024 }
+          hot { interval 1 }
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'big: Res { cpu 8 }'
+      to: 'big: Res { cpu 16 }'

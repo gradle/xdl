@@ -1,0 +1,14 @@
+main
+
+@StableContract public sealed interface xdl.json.Json
+  sealed subclasses: xdl.json.Json.Arr, xdl.json.Json.Bool, xdl.json.Json.Null, xdl.json.Json.Num, xdl.json.Json.Obj, xdl.json.Json.Real, xdl.json.Json.Str
+  public open fun arrayItems(): kotlin.collections.List<xdl.json.Json>
+  public open fun boolOrNull(): kotlin.Boolean?
+  public open fun doubleOrNull(): kotlin.Double?
+  public open fun intOrNull(): kotlin.Int?
+  public open fun longOrNull(): kotlin.Long?
+  public open fun objOrNull(): xdl.json.Json.Obj?
+  public open fun render(): kotlin.String
+  public open fun stringOrNull(): kotlin.String?
+  public companion object Companion
+    public final fun parse(text: kotlin.String): xdl.json.Json

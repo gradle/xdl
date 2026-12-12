@@ -1,0 +1,397 @@
+# The R-class errors (see `EvalError`) of the registry build, from the checks of `docs/specs/schema-registry.md` §2.
+
+invalid:
+  - name: R2 — duplicate top-level declaration
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Foo { x: Int }
+          record Foo { y: String }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:2:1:duplicate declaration of 'Foo'; first declared at schema.xdls:1:1
+
+  - name: R3 — duplicate property in record body
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Foo {
+            x: Int
+            x: String
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:3:duplicate property 'x' in record 'Foo'; first declared at schema.xdls:2:3
+
+  - name: R3 — duplicate property in root body
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              x: Int
+              x: String
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:4:5:duplicate property 'x' in root 'T'; first declared at schema.xdls:3:5
+
+  - name: R4 — unresolved reference in property type
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              x: NotARealType
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:8:unresolved reference 'NotARealType'
+
+  - name: R5 — ambiguous reference across imports
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          record Foo { x: Int }
+      - documentName: b.xdls
+        schema: |
+          package b
+          record Foo { y: String }
+      - documentName: main.xdls
+        schema: |
+          package main
+
+          import a
+          import b
+
+          root T {
+            body {
+              x: Foo
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      main.xdls:8:8:ambiguous reference 'Foo'; defined in 'a', 'b'
+
+  - name: R6 — type alias cycle
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type A = B
+          type B = A
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:1:type alias 'A' has a cycle: A → B → A
+
+  - name: R7 — default value type mismatch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              x: Int = "not an int"
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:14:default value of type String does not match declared type Int
+
+  - name: R8 — with clause references a record (not a trait)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with NotATrait {
+            body {
+            }
+          }
+
+          record NotATrait {
+            x: Int
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:13:'NotATrait' is not a trait
+
+  - name: R9 — for clause references a type alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record SomeRecord { x: Int }
+
+          type Aliased = SomeRecord
+
+          extension E for Aliased {
+            foo {
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:5:17:'Aliased' is a type alias and cannot be an extension target
+
+  - name: R9 — for clause references a transparent alias to a primitive
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Count = Int
+
+          extension E for Count {
+            foo {
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:17:'Count' is a type alias and cannot be an extension target
+
+  # region The declared name of an extension
+  # See `README.md`, "Extensions", and `existsAsAnyKind` in `RegistryBuilder.kt`.
+
+  - name: R2 — a record and an extension cannot share a name
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Component { x: Int }
+
+          trait Host
+
+          extension Component for Host {
+            comp {
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:5:1:duplicate declaration of 'Component'; first declared at schema.xdls:1:1
+
+  - name: R5 — an extension declared in two imported packages is ambiguous at a for target
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          trait Host
+          extension Dependencies for Host {
+            dependencies {
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          trait Host
+          extension Dependencies for Host {
+            dependencies {
+            }
+          }
+      - documentName: main.xdls
+        schema: |
+          package main
+
+          import a
+          import b
+
+          extension Snapshots for Dependencies {
+            snapshots {
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      main.xdls:6:25:ambiguous reference 'Dependencies'; defined in 'a', 'b'
+
+  - name: R5 — a record in one import and an extension in another are ambiguous too
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          record Component { x: Int }
+      - documentName: b.xdls
+        schema: |
+          package b
+          trait Host
+          extension Component for Host {
+            comp {
+            }
+          }
+      - documentName: main.xdls
+        schema: |
+          package main
+
+          import a
+          import b
+
+          root T {
+            body {
+              x: Component
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      main.xdls:8:8:ambiguous reference 'Component'; defined in 'a', 'b'
+
+  - name: an extension is not a trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Host
+
+          extension Component for Host {
+            comp {
+            }
+          }
+
+          root T with Component {
+            body {
+              x: Int
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:8:13:'Component' is not a trait
+
+  - name: an extension cannot be used as a property type
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Host
+
+          extension Component for Host {
+            comp {
+            }
+          }
+
+          root T {
+            body {
+              x: Component
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:10:8:'Component' is an extension and cannot be used as a property type
+
+  - name: an own-package extension shadows a same-named imported trait
+    schemas:
+      - documentName: lib.xdls
+        schema: |
+          package lib.z
+
+          trait Component {
+            b: String?
+          }
+      - documentName: app.xdls
+        schema: |
+          package demo.y
+          import lib.z
+
+          trait Host
+
+          extension Component for Host {
+            comp {
+              enabled: Bool
+            }
+          }
+
+          root U with Component {
+            u {
+              version: Int
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      app.xdls:12:13:'Component' is not a trait
+  # endregion
+
+  - name: R10 — property declared in both root body and trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with X {
+            body {
+              name: String
+            }
+          }
+
+          trait X {
+            name: Int
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:1:property 'name' declared in both root 'T' and trait 'X'
+
+  - name: R12 — extension blockName collides with a root property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with X {
+            body {
+              foo: Int
+            }
+          }
+
+          trait X
+
+          extension E for X {
+            foo {
+              bar: Int = 0
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:9:1:extension 'E' blockName 'foo' conflicts with property 'foo' on root 'T'
+
+  - name: R12 — conflict with trait-merged property is also caught
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait X {
+            shared: Int
+          }
+
+          root T with X {
+            body {
+            }
+          }
+
+          extension E for X {
+            shared {
+              x: Int = 0
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:10:1:extension 'E' blockName 'shared' conflicts with property 'shared' on root 'T'
+
+  - name: R11 — imported package is not defined
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package a
+
+          import nonexistent
+
+          root T {
+            body {
+              x: Int
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:1:imported package 'nonexistent' is not defined

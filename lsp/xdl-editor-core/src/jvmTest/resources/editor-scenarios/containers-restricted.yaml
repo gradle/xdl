@@ -1,0 +1,45 @@
+# See `docs/specs/visual-editor-model.md` §6.
+schemas:
+  - name: app.xdls
+    text: |
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          tags: [String]?
+          env: [String: String]?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app {
+            tags { append ["a"], restrict ["a"] }
+            env { put [A: "1"], restrict [:] }
+          }
+        ]
+      }
+
+cases:
+  - name: a container a lower restrict clips is marked restricted, what this document adds to it clipped
+    config: |
+      app {
+        tags { append ["mine"] }
+        env { put [B: "2"] }
+      }
+    model: |
+      app  root App  ACTIVE
+        tags: [String]?  SET_HERE  (settings default)  restricted by (settings default)
+          [0]: String  INHERITED  = "a"  (settings default)  {seed}
+          [1]: String  INHERITED  = "a"  (settings default)  {append}
+        env: [String: String]?  SET_HERE  (settings default)  restricted by (settings default)
+          ["A"]: String  INHERITED  = "1"  (settings default)  {removable}
+      roots: app, host

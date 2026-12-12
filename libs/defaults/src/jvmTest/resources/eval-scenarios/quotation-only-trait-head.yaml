@@ -1,0 +1,236 @@
+# See `docs/specs/defaults-as-typed-data.md` §3.1.
+
+valid:
+  - name: a solo head shared with a quotation-only bootstrap trait resolves to the user's record
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+      - documentName: demo.xdls
+        schema: |
+          package demo
+          record Defaults { x: Int }
+          root T {
+            t {
+              d: Defaults?
+            }
+          }
+    defaults: |
+      settings {
+        defaults [
+          Defaults { x 1 }
+        ]
+      }
+    config: |
+      t {
+        d { }
+      }
+    definition: |
+      t (root T)
+        d: Defaults (config)
+          x: Int = 1 (settings default for record Defaults)
+
+  - name: a compound head keeps every trait, quotation-only ones included
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Named { displayName: String? }
+          root Settings with Defaults {
+            settings {
+            }
+          }
+          root App with Defaults & Named {
+            app {
+            }
+          }
+    defaults: |
+      settings {
+        defaults [
+          Defaults & Named { displayName "x" }
+        ]
+      }
+    config: |
+      app { }
+    definition: |
+      app (root App)
+        displayName: String = "x" (settings default for trait Defaults & Named)
+
+  - name: an EMPTY marker trait is not quotation-only and stays a legal solo head
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Marker { }
+          root Settings with Defaults {
+            settings {
+            }
+          }
+          root App with Marker {
+            app {
+              p: Int = 1
+            }
+          }
+    defaults: |
+      settings {
+        defaults [
+          Marker { }
+        ]
+      }
+    config: |
+      app { }
+    definition: |
+      app (root App)
+        p: Int = 1 (default)
+
+  - name: a preset head shared with a quotation-only trait resolves to the user's record
+    # See `docs/specs/presets-spec.md` §4.
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+      - documentName: demo.xdls
+        schema: |
+          package demo
+          record Defaults { x: Int }
+          root T {
+            t {
+              d: Defaults?
+            }
+          }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          settings {
+            presets [
+              d: Defaults { x 1 }
+            ]
+          }
+    resolution: |
+      presets:
+        d: record Defaults (settings.gradle.xdl, settings)
+          x: 1 (settings)
+
+invalid:
+  - name: a solo quotation-only trait head is a located error naming the reason
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+          root App {
+            app {
+              p: Int = 1
+            }
+          }
+    defaults: |
+      settings {
+        defaults [
+          Defaults { }
+        ]
+      }
+    config: |
+      app { }
+    defaultsErrors: |
+      defaults:3:5:trait 'Defaults' cannot head a defaults rule on its own: every property it declares is '[default]'- or '[String: default]'-typed, which a rule body may not assign (no defaults-about-defaults); use a compound head ('Defaults & <trait>') to target the scopes carrying it
+
+  - name: a preset head naming only a quotation-only trait keeps the trait-head message
+    # See `docs/specs/presets-spec.md` §4.
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          settings {
+            presets [
+              d: Defaults { }
+            ]
+          }
+    config: "settings { }"
+    defaultsErrors: |
+      settings.gradle.xdl:3:8:a preset head must name a root, extension, or record; 'Defaults' is a trait
+
+  - name: an unknown head one edit from a quotation-only trait is not told to write it
+    # The message has no suggestion (`SchemaRegistry.knownRuleHeadNames`).
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          root Settings with Defaults {
+            settings {
+            }
+          }
+          root App {
+            app {
+              p: Int = 1
+            }
+          }
+    defaults: |
+      settings {
+        defaults [
+          Default { }
+        ]
+      }
+    config: |
+      app { }
+    defaultsErrors: |
+      defaults:3:5:unknown target 'Default' in a defaults rule
+
+  - name: an EMPTY marker trait head really resolves to the trait
+    # The empty marker trait of `valid:`, with a property in the body. The error names `trait 'Marker'`, which shows
+    # that the head resolved to the trait, as the empty body of `valid:` cannot.
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Marker { }
+          root Settings with Defaults {
+            settings {
+            }
+          }
+          root App with Marker {
+            app {
+              p: Int = 1
+            }
+          }
+    defaults: |
+      settings {
+        defaults [
+          Marker { p 2 }
+        ]
+      }
+    config: |
+      app { }
+    defaultsErrors: |
+      defaults:3:14:property 'p' is not declared on trait 'Marker'

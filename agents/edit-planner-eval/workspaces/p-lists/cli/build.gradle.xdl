@@ -1,0 +1,4 @@
+// The command-line client.
+app {
+  tags { append ["c"], remove ["p"] }
+}

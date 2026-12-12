@@ -1,0 +1,65 @@
+# An op record at a `[default]` or `[String: default]` slot, which holds a quotation of rules and not a composable
+# container (`docs/specs/defaults-as-typed-data.md` §3.2, `docs/specs/presets-spec.md` §2). The evaluator rejects it
+# (see the check in `evaluateRecordBody` in `EvaluatorImpl.kt`).
+#
+# The file is in `:xdl-defaults`, since the `valid` scenario dumps rules. The evaluator keeps a rule in the tree only
+# when its rule resolver resolves it, as `DefaultsComposer.ruleResolver` does. The resolver that `:xdl-eval` gives an
+# evaluator resolves no rule (`DefaultsRuleResolver`).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Host {
+          host {
+            name: String
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            version: String?
+          }
+        }
+
+valid:
+  - name: a bare rule list and rule map still evaluate
+    config: |
+      host {
+        name "h"
+        defaults [
+          javaLib { version "1.0" }
+        ]
+        presets [
+          fast: javaLib { version "2.0" }
+        ]
+      }
+    definition: |
+      host (root Host)
+        name: String = "h" (config)
+        defaults: [default] (config)
+          [0]: javaLib (root javaLib)
+            version: String = "1.0" (config)
+        presets: [String: default] (config)
+          "fast": javaLib (root javaLib)
+            version: String = "2.0" (config)
+
+invalid:
+  - name: an op record on a [default] slot is rejected at the op record
+    config: |
+      host {
+        name "h"
+        defaults { append [ javaLib { version "1.0" } ] }
+      }
+    evalErrors: |
+      config:3:12:'defaults' is a rule list and has no composition ops; write the rules directly
+
+  - name: "an op record on a [String: default] slot is rejected at the op record"
+    config: |
+      host {
+        name "h"
+        presets { put [fast: javaLib { version "1.0" }] }
+      }
+    evalErrors: |
+      config:3:11:'presets' is a rule map and has no composition ops; write the rules directly

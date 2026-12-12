@@ -1,0 +1,301 @@
+# See `docs/specs/presets-spec.md` §4 and §5.1. Each scenario composes the preset table (`PresetComposer`) and invokes
+# no preset.
+#
+# The scenarios use `contributors:`, which `resolveContributors` in `DefaultsGoldenSpec.kt` composes with
+# `DefaultsComposer.resolve`, as a binding does.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Buildable { }
+        trait Testable { }
+        root Host {
+          host {
+            presets: [String: default]?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 11
+            debug: Bool = true
+          }
+        }
+        root PythonLibrary {
+          pyLib {
+            pyVersion: String = "3.11"
+          }
+        }
+
+valid:
+  - name: "single settings-layer table with two names, both resolve"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              java17Lib: javaLib { javaVersion 17 }
+              java21Lib: javaLib { javaVersion 21 }
+            ]
+          }
+    resolution: |
+      presets:
+        java17Lib: root JavaLibrary (settings.gradle.xdl, settings)
+          javaVersion: 17 (settings)
+        java21Lib: root JavaLibrary (settings.gradle.xdl, settings)
+          javaVersion: 21 (settings)
+
+  - name: "same name same head, incomparable disjoint leaves MERGE"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { debug false }
+            ]
+          }
+    resolution: |
+      presets:
+        javaTool: root JavaLibrary (plugin-a, plugin)
+          debug: false (plugin)
+          javaVersion: 17 (plugin)
+
+  - name: "same name same head, incomparable disjoint leaves MERGE — reversed order"
+    contributors:
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { debug false }
+            ]
+          }
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 17 }
+            ]
+          }
+    resolution: |
+      presets:
+        javaTool: root JavaLibrary (plugin-b, plugin)
+          debug: false (plugin)
+          javaVersion: 17 (plugin)
+
+  - name: "same name same head, incomparable SAME-leaf conflict poisons that leaf only"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 17  debug true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 21 }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:25:conflicting defaults for property 'javaVersion' on root 'JavaLibrary': plugin-a = 17 and plugin-b = 21 (incomparable — neither depends on the other)
+    resolution: |
+      presets:
+        javaTool: root JavaLibrary (plugin-a, plugin)
+          debug: true (plugin)
+          javaVersion: (poisoned: plugin-a = 17 vs plugin-b = 21 — incomparable — neither depends on the other)
+
+  - name: "same name same head, settings layer wins the shared leaf over plugin"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { javaVersion 17  debug true }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              javaTool: javaLib { debug false }
+            ]
+          }
+    resolution: |
+      presets:
+        javaTool: root JavaLibrary (settings.gradle.xdl, settings)
+          debug: false (settings)
+          javaVersion: 17 (plugin)
+
+  - name: "different heads comparable — the higher layer replaces the name wholesale"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              toolLib: pyLib { pyVersion "3.9" }
+            ]
+          }
+    resolution: |
+      presets:
+        toolLib: root PythonLibrary (settings.gradle.xdl, settings)
+          pyVersion: "3.9" (settings)
+
+  - name: "A < B < C window: a foreign-head point between A and C floors A out; C stands alone"
+    # The example of `docs/specs/presets-spec.md` §5.1.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 11 }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            presets [
+              toolLib: pyLib { pyVersion "3.9" }
+            ]
+          }
+      - documentName: plugin-c
+        layer: plugin
+        dependsOn: [plugin-b]
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 21 }
+            ]
+          }
+    resolution: |
+      presets:
+        toolLib: root JavaLibrary (plugin-c, plugin)
+          javaVersion: 21 (plugin)
+
+  - name: "different heads incomparable — the name is poisoned whole"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: javaLib { javaVersion 17 }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: pyLib { pyVersion "3.9" }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:5:conflicting preset 'toolLib': plugin-a = root JavaLibrary and plugin-b = root PythonLibrary (incomparable — neither depends on the other)
+    resolution: |
+      presets:
+        toolLib: (poisoned: plugin-a = root JavaLibrary vs plugin-b = root PythonLibrary — incomparable — neither depends on the other)
+
+  - name: "a preset named after a root block name is shadowed, but still resolves"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              javaLib: pyLib { pyVersion "3.9" }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset 'javaLib' is shadowed by root block name 'javaLib' and can never be invoked or referenced
+    resolution: |
+      presets:
+        javaLib: root PythonLibrary (settings.gradle.xdl, settings) (shadowed by root block name 'javaLib')
+          pyVersion: "3.9" (settings)
+
+invalid:
+  - name: "a trait head is not concrete"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              buildTool: Buildable { }
+            ]
+          }
+    config: "host {}"
+    defaultsErrors: |
+      settings.gradle.xdl:3:16:a preset head must name a root, extension, or record; 'Buildable' is a trait
+
+  - name: "a compound head is illegal outright"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              buildTool: Buildable & Testable { }
+            ]
+          }
+    config: "host {}"
+    defaultsErrors: |
+      settings.gradle.xdl:3:16:a preset head must be a single root, extension, or record name; 'Buildable & Testable' is a trait intersection
+
+  - name: "an unknown head suggests only the concrete namespace"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              javaTool: javaLb { }
+            ]
+          }
+    config: "host {}"
+    defaultsErrors: |
+      settings.gradle.xdl:3:15:unknown target 'javaLb' in a defaults rule; did you mean 'javaLib'?
+
+  - name: "a non-identifier key is not invocable"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              "my lib!": javaLib { }
+            ]
+          }
+    config: "host {}"
+    defaultsErrors: |
+      settings.gradle.xdl:3:5:preset name 'my lib!' is not an invocable identifier

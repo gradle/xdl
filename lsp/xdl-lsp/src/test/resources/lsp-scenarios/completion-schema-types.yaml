@@ -1,0 +1,566 @@
+cases:
+  - name: Cursor right after `:` at property declaration returns the full type-name list
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: Cursor right after `:` at map type returns the full type-name list for the value side
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              entries: [String: <CURSOR>]
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: Cursor right after `=` at type alias RHS returns the full type-name list
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: "type X = <CURSOR>"
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: Type aliases and traits surface alongside records and primitives
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record A {
+            x: String
+          }
+          trait T
+          type Mode = Symbol where it in [:on, :off]
+      - uri: file:///s.xdls
+        text: |
+          root Tpl {
+            root {
+              foo: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: A
+        kind: Struct
+        detail: "record"
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Mode
+        kind: Enum
+        detail: "type alias"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+      - label: T
+        kind: Interface
+        detail: "trait"
+
+  - name: Top-level snippets fire when no preceding `:` / `=` (existing behavior)
+    docs:
+      - uri: file:///empty.xdls
+        text: "<CURSOR>"
+    expectedCompletions:
+      - label: "///"
+        kind: Snippet
+      - label: closed-extension
+        kind: Snippet
+      - label: closed-record
+        kind: Snippet
+      - label: closed-root
+        kind: Snippet
+      - label: closed-trait
+        kind: Snippet
+      - label: extension
+        kind: Snippet
+      - label: import
+        kind: Snippet
+      - label: package
+        kind: Snippet
+      - label: record
+        kind: Snippet
+      - label: root
+        kind: Snippet
+      - label: root-with
+        kind: Snippet
+      - label: trait
+        kind: Snippet
+      - label: type
+        kind: Snippet
+      - label: type-comparison
+        kind: Snippet
+      - label: type-length
+        kind: Snippet
+      - label: type-matches
+        kind: Snippet
+      - label: type-range
+        kind: Snippet
+      - label: type-set
+        kind: Snippet
+
+  - name: Cursor at right edge of partial identifier filters candidates by case-insensitive subsequence
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record Library {
+            name: String
+          }
+          record Version {
+            n: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: Ver<CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Version
+        kind: Struct
+        detail: "record"
+
+  - name: Cursor at right edge of partial identifier at type alias RHS narrows to subsequence matches
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: "type X = Lib<CURSOR>"
+    expectedCompletions:
+      - label: Library
+        kind: Struct
+        detail: "record"
+
+  - name: Cursor at right edge of partial identifier at map value type position narrows the list
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record Address {
+            street: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              entries: [String: A<CURSOR>]
+            }
+          }
+    expectedCompletions:
+      - label: Address
+        kind: Struct
+        detail: "record"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+
+  - name: Cursor mid-partial-identifier filters by the whole word (chars on both sides of cursor)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record Library {
+            name: String
+          }
+          record Version {
+            n: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: V<CURSOR>er
+            }
+          }
+    expectedCompletions:
+      - label: Version
+        kind: Struct
+        detail: "record"
+
+  - name: Subsequence match accepts mid-string occurrences (non-prefix)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: oat<CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Float
+        kind: Class
+        detail: "primitive"
+
+  - name: Filter is case-insensitive
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record Version {
+            n: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: VER<CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Version
+        kind: Struct
+        detail: "record"
+
+  - name: Partial identifier at non-type position inside a body returns no completions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record R {
+            prop Ver<CURSOR>
+          }
+    expectedCompletions: []
+
+  - name: Cursor right after `|` at a union branch position returns the full type-name list
+    # `U` is a candidate, since a trailing `|` is legal and `s.xdls` parses.
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: "type U = String | <CURSOR>"
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+      - label: U
+        kind: Enum
+        detail: "type alias"
+
+  - name: Cursor at right edge of partial identifier at union branch position narrows the list
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record Bar {
+            x: String
+          }
+      - uri: file:///s.xdls
+        text: "type U = String | B<CURSOR>"
+    expectedCompletions:
+      - label: Bar
+        kind: Struct
+        detail: "record"
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: Cursor at column 0 on a new line after a trailing `|` returns top-level snippets (not types)
+    # See `continuesUnion` in `SchemaCompletionContext.kt` of `:xdl-lsp-core`, for this scenario and the next three.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type U = String |
+          <CURSOR>
+    expectedCompletions:
+      - label: "///"
+        kind: Snippet
+      - label: closed-extension
+        kind: Snippet
+      - label: closed-record
+        kind: Snippet
+      - label: closed-root
+        kind: Snippet
+      - label: closed-trait
+        kind: Snippet
+      - label: extension
+        kind: Snippet
+      - label: import
+        kind: Snippet
+      - label: package
+        kind: Snippet
+      - label: record
+        kind: Snippet
+      - label: root
+        kind: Snippet
+      - label: root-with
+        kind: Snippet
+      - label: trait
+        kind: Snippet
+      - label: type
+        kind: Snippet
+      - label: type-comparison
+        kind: Snippet
+      - label: type-length
+        kind: Snippet
+      - label: type-matches
+        kind: Snippet
+      - label: type-range
+        kind: Snippet
+      - label: type-set
+        kind: Snippet
+
+  - name: Trailing `|` followed by a line comment then a new-line cursor still returns top-level snippets
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type U = String | // trailing |
+          <CURSOR>
+    expectedCompletions:
+      - label: "///"
+        kind: Snippet
+      - label: closed-extension
+        kind: Snippet
+      - label: closed-record
+        kind: Snippet
+      - label: closed-root
+        kind: Snippet
+      - label: closed-trait
+        kind: Snippet
+      - label: extension
+        kind: Snippet
+      - label: import
+        kind: Snippet
+      - label: package
+        kind: Snippet
+      - label: record
+        kind: Snippet
+      - label: root
+        kind: Snippet
+      - label: root-with
+        kind: Snippet
+      - label: trait
+        kind: Snippet
+      - label: type
+        kind: Snippet
+      - label: type-comparison
+        kind: Snippet
+      - label: type-length
+        kind: Snippet
+      - label: type-matches
+        kind: Snippet
+      - label: type-range
+        kind: Snippet
+      - label: type-set
+        kind: Snippet
+
+  - name: Indented cursor on a new line after `|` continues the union (returns type-name list)
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: "type U = String |\n  <CURSOR>"
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+      - label: U
+        kind: Enum
+        detail: "type alias"
+
+  - name: Cursor mid-typing an identifier on a new line after `|` continues the union (filtered)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          record Bar {
+            x: String
+          }
+      - uri: file:///s.xdls
+        text: "type U = String |\nB<CURSOR>"
+    expectedCompletions:
+      - label: Bar
+        kind: Struct
+        detail: "record"
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"
+
+  - name: Cross-package types of the same simple name disambiguate via package qualifier in detail
+    # `org.foo` and `org.bar` both declare `Version` (`Completions.typeNameItem` in `:xdl-lsp-core`).
+    docs:
+      - uri: file:///foo.xdls
+        text: |
+          package org.foo
+          record Version {
+            n: String
+          }
+      - uri: file:///bar.xdls
+        text: |
+          package org.bar
+          record Version {
+            n: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              v: Ver<CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Version
+        kind: Struct
+        detail: "record (org.bar)"
+        insertText: "org.bar.Version"
+        noImport: true
+      - label: Version
+        kind: Struct
+        detail: "record (org.foo)"
+        insertText: "org.foo.Version"
+        noImport: true
+
+  - name: Cursor right after `:` following a comma property separator returns the full type-name list
+    # A comma is an optional separator in a schema body (`README.md`, "Properties").
+    docs:
+      - uri: file:///library.xdls
+        text: |
+          record Library {
+            name: String
+          }
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              foo: Int, bar: <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Bool
+        kind: Class
+        detail: "primitive"
+      - label: Float
+        kind: Class
+        detail: "primitive"
+      - label: Int
+        kind: Class
+        detail: "primitive"
+      - label: Library
+        kind: Struct
+        detail: "record"
+      - label: String
+        kind: Class
+        detail: "primitive"
+      - label: Symbol
+        kind: Class
+        detail: "primitive"

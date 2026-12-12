@@ -1,0 +1,7 @@
+host {
+  defaults [
+    x.widget { label "from-record-rule" }
+    x.widgetT { wtProp 7 }
+  ]
+  w { }
+}

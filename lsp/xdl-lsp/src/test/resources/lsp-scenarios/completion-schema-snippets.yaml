@@ -1,0 +1,191 @@
+cases:
+  - name: empty schema file offers all top-level snippets sorted by label
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          <CURSOR>
+    expectedCompletions:
+      - label: "///"
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "/// ${0:doc}"
+        detail: "doc comment (markdown)"
+      - label: closed-extension
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "closed extension ${1:Name} for ${2:Target} {\n  ${3:blockName} {\n    $0\n  }\n}"
+        detail: "closed extension — no extension applies to its body"
+      - label: closed-record
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "closed record ${1:Name} {\n  $0\n}"
+        detail: "closed record — no extension applies to its body"
+      - label: closed-root
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "closed root ${1:Name} {\n  ${2:blockName} {\n    $0\n  }\n}"
+        detail: "closed root — no extension applies to its body"
+      - label: closed-trait
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "closed trait ${1:Name}"
+        detail: "closed trait — not a legal extension target"
+      - label: extension
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "extension ${1:Name} for ${2:Target} {\n  ${3:blockName} {\n    $0\n  }\n}"
+        detail: "extension spliced into a trait's carriers, a root, an extension or a record"
+      - label: import
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "import ${1:org.example.module}"
+        detail: "import another schema package"
+      - label: package
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "package ${1:org.example}"
+        detail: "package declaration"
+      - label: record
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "record ${1:Name} {\n  $0\n}"
+        detail: "structural record type"
+      - label: root
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "root ${1:Name} {\n  ${2:blockName} {\n    $0\n  }\n}"
+        detail: "top-level root definition"
+      - label: root-with
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "root ${1:Name} with ${2:Trait} {\n  ${3:blockName} {\n    $0\n  }\n}"
+        detail: "root with a trait constraint"
+      - label: trait
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "trait ${1:Name}"
+        detail: "capability marker trait"
+      - label: type
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "type ${1:Alias} = ${2:String}"
+        detail: "type alias / union"
+      - label: type-comparison
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "type ${1:Name} = ${2:Int} where it ${3|>,>=,<,<=,==,!=|} ${4:0}"
+        detail: "refinement type with comparison predicate"
+      - label: type-length
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "type ${1:Name} = String where length in ${2:1}..${3:32}"
+        detail: "refinement type with length range (string only)"
+      - label: type-matches
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "type ${1:Name} = String where it matches r\"${2:[a-z]+}\""
+        detail: "refinement type with regex pattern (string only)"
+      - label: type-range
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "type ${1:Name} = ${2:Int} where it in ${3:1}..${4:10}"
+        detail: "refinement type with range membership"
+      - label: type-set
+        kind: Snippet
+        insertTextFormat: Snippet
+        insertText: "type ${1:Name} = Symbol where it in [${2::on}, ${3::off}]"
+        detail: "refinement type with set membership over symbols"
+
+  - name: cursor after one declaration still offers all snippets at top level
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+            }
+          }
+
+          <CURSOR>
+    expectedCompletions:
+      - { label: "///",            kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-extension", kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-record",  kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-root", kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-trait",   kind: Snippet, insertTextFormat: Snippet }
+      - { label: "extension",      kind: Snippet, insertTextFormat: Snippet }
+      - { label: "import",         kind: Snippet, insertTextFormat: Snippet }
+      - { label: "package",        kind: Snippet, insertTextFormat: Snippet }
+      - { label: "record",         kind: Snippet, insertTextFormat: Snippet }
+      - { label: "root",       kind: Snippet, insertTextFormat: Snippet }
+      - { label: "root-with",  kind: Snippet, insertTextFormat: Snippet }
+      - { label: "trait",          kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type",           kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-comparison", kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-length",    kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-matches",   kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-range",     kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-set",       kind: Snippet, insertTextFormat: Snippet }
+
+  - name: cursor inside a root body offers no snippets
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            <CURSOR>
+          }
+    expectedCompletions: []
+
+  - name: cursor inside a record body offers no snippets
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record R {
+            <CURSOR>
+          }
+    expectedCompletions: []
+
+  - name: cursor inside a string literal offers no snippets
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type X = "<CURSOR>
+    expectedCompletions: []
+
+  - name: cursor inside a line comment offers no snippets
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          // <CURSOR>
+    expectedCompletions: []
+
+  - name: cursor inside a doc comment offers no snippets
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// hello <CURSOR>
+    expectedCompletions: []
+
+  - name: cursor mid-identifier still returns the full snippet list (client filters by prefix)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          temp<CURSOR>
+    expectedCompletions:
+      - { label: "///",            kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-extension", kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-record",  kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-root", kind: Snippet, insertTextFormat: Snippet }
+      - { label: "closed-trait",   kind: Snippet, insertTextFormat: Snippet }
+      - { label: "extension",      kind: Snippet, insertTextFormat: Snippet }
+      - { label: "import",         kind: Snippet, insertTextFormat: Snippet }
+      - { label: "package",        kind: Snippet, insertTextFormat: Snippet }
+      - { label: "record",         kind: Snippet, insertTextFormat: Snippet }
+      - { label: "root",       kind: Snippet, insertTextFormat: Snippet }
+      - { label: "root-with",  kind: Snippet, insertTextFormat: Snippet }
+      - { label: "trait",          kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type",           kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-comparison", kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-length",    kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-matches",   kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-range",     kind: Snippet, insertTextFormat: Snippet }
+      - { label: "type-set",       kind: Snippet, insertTextFormat: Snippet }

@@ -1,0 +1,141 @@
+# See `CompletionContext.AnonymousElement` in `:xdl-lsp-core`.
+cases:
+  - name: list-element anonymous record completes the element type's properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            name: String
+            version: String?
+          }
+          root T {
+            t {
+              libs: [Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libs [{ <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "name ${1:\"\"}"
+        sortText: "0name"
+      - label: version
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "version ${1:\"\"}"
+        sortText: "2version"
+
+  - name: list-element anonymous record filters out an already-supplied property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            name: String
+            version: String?
+          }
+          root T {
+            t {
+              libs: [Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libs [{ name "foo", <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: version
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "version ${1:\"\"}"
+        sortText: "2version"
+
+  - name: map-value anonymous record completes the value type's properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            name: String
+            version: String?
+          }
+          root T {
+            t {
+              libs: [String: Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libs [k: { <CURSOR> }]
+          }
+    expectedCompletions:
+      - label: name
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "name ${1:\"\"}"
+        sortText: "0name"
+      - label: version
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "version ${1:\"\"}"
+        sortText: "2version"
+
+  - name: op-record nested inside a map-value anonymous element now completes the op vocabulary
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Library {
+            name: String
+            tags: [Int]
+          }
+          root T {
+            t {
+              libs: [String: Library]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            libs [k: { tags { <CURSOR> } }]
+          }
+    expectedCompletions:
+      - label: append
+        kind: Snippet
+        detail: "Adds elements after the seed (highest priority backmost)."
+        insertTextFormat: Snippet
+        insertText: "append [$0]"
+      - label: prepend
+        kind: Snippet
+        detail: "Adds elements before the seed (highest priority frontmost)."
+        insertTextFormat: Snippet
+        insertText: "prepend [$0]"
+      - label: remove
+        kind: Snippet
+        detail: "Drops matching elements from strictly lower-priority contributions."
+        insertTextFormat: Snippet
+        insertText: "remove [$0]"
+      - label: reset
+        kind: Snippet
+        detail: "Sets the seed and floors every lower-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "reset [$0]"
+      - label: restrict
+        kind: Snippet
+        detail: "Sets the seed and locks out every higher-priority contribution."
+        insertTextFormat: Snippet
+        insertText: "restrict [$0]"
+      - label: seed
+        kind: Snippet
+        detail: "Sets the base list (one seed op per descriptor: seed/reset/restrict)."
+        insertTextFormat: Snippet
+        insertText: "seed [$0]"

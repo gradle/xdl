@@ -1,0 +1,76 @@
+main
+
+package xdl.defaults (PresetActivation.kt)
+  @StableContract public fun xdl.defaults.DefaultsResolution.presetResolver(invokingLayer: kotlin.String, invokingContributor: xdl.defaults.ContributorId = ...): xdl.eval.PresetResolver
+
+package xdl.defaults (PresetReferences.kt)
+  @StableContract public fun presetNamesOf(inputs: kotlin.collections.List<xdl.defaults.PresetInput>): kotlin.collections.Set<kotlin.String>
+  @StableContract public fun presetVisibilityViolations(ownDocumentName: kotlin.String, ownPresetInputs: kotlin.collections.List<xdl.defaults.PresetInput>, allowed: kotlin.collections.Set<kotlin.String>, ownerByName: kotlin.collections.Map<kotlin.String, kotlin.String>, registry: xdl.eval.SchemaRegistry): kotlin.collections.List<xdl.eval.EvalError>
+
+@StableContract public enum class xdl.defaults.Authority : kotlin.Enum<xdl.defaults.Authority>
+  enum entries: ABOVE, BELOW, INCOMPARABLE
+
+@StableContract public fun interface xdl.defaults.AuthorityOrder
+  public abstract fun compare(a: xdl.defaults.ContributorId, b: xdl.defaults.ContributorId): xdl.defaults.Authority
+  public companion object Companion
+    public final val NONE: xdl.defaults.AuthorityOrder
+    public final fun findCycle(dependsOn: kotlin.collections.Map<xdl.defaults.ContributorId, kotlin.collections.Set<xdl.defaults.ContributorId>>): kotlin.collections.List<xdl.defaults.ContributorId>?
+    public final fun reachability(dependsOn: kotlin.collections.Map<xdl.defaults.ContributorId, kotlin.collections.Set<xdl.defaults.ContributorId>>): xdl.defaults.AuthorityOrder
+
+@StableContract public final class xdl.defaults.Contribution
+  public constructor(layer: xdl.defaults.LayerId, contributor: xdl.defaults.ContributorId, documentName: kotlin.String, rules: kotlin.collections.List<xdl.data.ast.NamedBlock>, presetRules: kotlin.collections.List<xdl.defaults.NamedRule> = ...)
+  public final val contributor: xdl.defaults.ContributorId
+  public final val documentName: kotlin.String
+  public final val layer: xdl.defaults.LayerId
+  public final val presetRules: kotlin.collections.List<xdl.defaults.NamedRule>
+  public final val rules: kotlin.collections.List<xdl.data.ast.NamedBlock>
+
+@StableContract public final data class xdl.defaults.ContributorId
+  public constructor(id: kotlin.String)
+  public final val id: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final fun copy(id: kotlin.String = ...): xdl.defaults.ContributorId
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public object xdl.defaults.DefaultsComposer
+  public final val ruleResolver: xdl.eval.DefaultsRuleResolver
+  public final fun contributionsFor(documentName: kotlin.String, file: xdl.data.ast.ConfigFile, registry: xdl.eval.SchemaRegistry, layer: xdl.defaults.LayerId, contributor: xdl.defaults.ContributorId, host: xdl.eval.ResolvedRoot? = ...): kotlin.collections.List<xdl.defaults.Contribution>
+  public final fun extract(documentName: kotlin.String, file: xdl.data.ast.ConfigFile, registry: xdl.eval.SchemaRegistry, host: xdl.eval.ResolvedRoot? = ...): kotlin.collections.List<xdl.eval.DefaultsInput>
+  public final fun extractPresets(documentName: kotlin.String, file: xdl.data.ast.ConfigFile, registry: xdl.eval.SchemaRegistry, host: xdl.eval.ResolvedRoot? = ...): kotlin.collections.List<xdl.defaults.PresetInput>
+  public final fun resolve(contributions: kotlin.collections.List<xdl.defaults.Contribution>, layers: xdl.defaults.Layers, authority: xdl.defaults.AuthorityOrder, registry: xdl.eval.SchemaRegistry): xdl.defaults.DefaultsResolution
+  public final fun resolve(registry: xdl.eval.SchemaRegistry, inputs: kotlin.collections.List<xdl.eval.DefaultsInput>, layer: kotlin.String, presetInputs: kotlin.collections.List<xdl.defaults.PresetInput> = ...): xdl.defaults.DefaultsResolution
+
+@StableContract public final class xdl.defaults.DefaultsResolution
+  public constructor(environment: xdl.eval.DefaultsEnvironment, ruleResolver: xdl.eval.DefaultsRuleResolver, presets: xdl.defaults.PresetTable = ..., layers: xdl.defaults.Layers = ..., authority: xdl.defaults.AuthorityOrder = ...)
+  public final val environment: xdl.eval.DefaultsEnvironment
+  public final val presets: xdl.defaults.PresetTable
+  public final val ruleResolver: xdl.eval.DefaultsRuleResolver
+
+@StableContract public final data class xdl.defaults.LayerId
+  public constructor(label: kotlin.String)
+  public final val label: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final fun copy(label: kotlin.String = ...): xdl.defaults.LayerId
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final class xdl.defaults.Layers
+  public final fun precedence(s: xdl.defaults.LayerId): kotlin.Int
+  public final fun precedenceOrNull(s: xdl.defaults.LayerId): kotlin.Int?
+  public companion object Companion
+    public final fun of(lowestToHighest: kotlin.collections.List<xdl.defaults.LayerId>): xdl.defaults.Layers
+    public final fun single(s: xdl.defaults.LayerId): xdl.defaults.Layers
+
+@StableContract public final data class xdl.defaults.PresetInput
+  public constructor(documentName: kotlin.String, entries: kotlin.collections.List<xdl.defaults.NamedRule>)
+  public final val documentName: kotlin.String
+  public final val entries: kotlin.collections.List<xdl.defaults.NamedRule>
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): kotlin.collections.List<xdl.defaults.NamedRule>
+  public final fun copy(documentName: kotlin.String = ..., entries: kotlin.collections.List<xdl.defaults.NamedRule> = ...): xdl.defaults.PresetInput
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String

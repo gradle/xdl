@@ -1,0 +1,41 @@
+# A container that the `restrict` of a lower layer seals (`docs/specs/visual-editor-edits.md` §8.3, and
+# `docs/specs/visual-editor-model.md` §6).
+schemas:
+  - name: app.xdls
+    text: |
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          tags: [String]?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app {
+            tags { append ["a"], restrict ["a"] }
+          }
+        ]
+      }
+
+cases:
+  - name: adding to a restricted container is refused, naming the restriction
+    config: |
+      app {}
+    op: {op: addElement, node: tags, literal: "\"mine\""}
+    refused: "'tags' is restricted by the settings default in settings.xdl: what this document adds to it is clipped; change the restriction there"
+
+  - name: removing an element of a restricted container is refused the same way
+    config: |
+      app {}
+    op: {op: removeElement, node: "tags[0]"}
+    refused: "'tags' is restricted by the settings default in settings.xdl: what this document adds to it is clipped; change the restriction there"

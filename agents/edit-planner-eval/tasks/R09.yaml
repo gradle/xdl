@@ -1,0 +1,27 @@
+id: R09
+class: rules-presets
+title: 'the web front end leaves the fast preset'
+workspace: p-apply-presets
+source: 'apply-presets.yaml: a root preset''s values are written into the plain root'
+prompt: |
+  We're about to change the fast preset. The web front end must not change with it: stop using fast there but keep the settings it gets from it today.
+outcome: edit
+expected:
+  web/build.gradle.xdl: |
+    // The web front end.
+    app {
+      port 7070
+      res { cpu 2 }
+    }
+wrong:
+  - why: 'drops the preset and its port with it'
+    files:
+      web/build.gradle.xdl: |
+        // The web front end.
+        app {
+          res { cpu 2 }
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'fast: app { port 7070 }'
+      to: 'fast: app { port 7272 }'

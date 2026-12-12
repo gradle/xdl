@@ -1,0 +1,76 @@
+==================
+package only
+==================
+
+package org.foo
+
+---
+
+(source_file
+  (package_decl
+    name: (qualified_name
+      (identifier)
+      (identifier))))
+
+==================
+package with multiple imports
+==================
+
+package org.foo
+
+import org.bar
+import org.baz
+
+---
+
+(source_file
+  (package_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)))
+  (import_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)))
+  (import_decl
+    name: (qualified_name
+      (identifier)
+      (identifier))))
+
+==================
+package import and declaration
+==================
+
+package org.gradle.jvm.dependencies.dsl
+
+import org.gradle.jvm.dsl
+
+extension Dependencies for JavaComponent {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (package_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)))
+  (import_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)))
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))

@@ -1,0 +1,73 @@
+# A `[String: default]` slot of named rules, which the evaluation resolves as it resolves a `[default]` list
+# (`docs/specs/presets-spec.md` §2 and §4). The rule resolver reads the head of a named rule as it reads that of an
+# ambient one. Only the composition of the table restricts the head to a root, an extension or a record (§4).
+#
+# Deliberate: the file is in `:xdl-defaults`, and not in `:xdl-eval`, since it takes `DefaultsComposer.ruleResolver`,
+# which keeps each resolved entry in the tree. The default resolver of `:xdl-eval` resolves no rule
+# (`DefaultsRuleResolver`).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root Host {
+          host {
+            presets: [String: default]?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 11
+            debug: Bool = true
+          }
+        }
+
+valid:
+  - name: two named preset rules dump as the spec §7 map twin
+    # The two presets of the example of `docs/specs/presets-spec.md` §0.
+    config: |
+      host {
+        presets [
+          java17Lib: javaLib { javaVersion 17 }
+          java21Lib: javaLib { javaVersion 21 }
+        ]
+      }
+    definition: |
+      host (root Host)
+        presets: [String: default] (config)
+          "java17Lib": javaLib (root javaLib)
+            javaVersion: Int = 17 (config)
+          "java21Lib": javaLib (root javaLib)
+            javaVersion: Int = 21 (config)
+
+invalid:
+  - name: "a rule body assigning a '[String: default]'-typed property is the generalized closure error"
+    # An ambient rule assigns a `[String: default]` slot (`docs/specs/defaults-as-typed-data.md` §3.3,
+    # `docs/specs/presets-spec.md` §4), since the `defaults:` source of this harness gives only ambient rules. The
+    # check, `DefaultsEntryResolver.walkBody`, walks the body of a named rule in the same way.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+          root Container {
+            container {
+              slots: [String: default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          container {
+            slots [:]
+          }
+        ]
+      }
+    config: "host {}"
+    defaultsErrors: |
+      defaults:4:7:a defaults rule may not assign '[String: default]'-typed property 'slots' (no defaults-about-defaults)

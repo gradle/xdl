@@ -1,0 +1,63 @@
+# The poison of a scalar cell whose contributions disagree at one specificity (`docs/specs/composable-defaults-spec.md`
+# §2), in its two outcomes with no error. `defaults-resolution.yaml` holds the outcome with an error, and
+# `defaults-redundancy.yaml` the tie whose contributions agree. A poison has one warning, since only `JavaLibrary`
+# carries `Component`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        root JavaLibrary with Component {
+          javaLibrary {
+            name: String
+          }
+        }
+        root Plain {
+          plain {
+            title: String
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: config supplying the property dissolves a poisoned cell (no error; the assembly warning still fires)
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+          Component { publishJavadoc false }
+        ]
+      }
+    config: |
+      javaLibrary {
+        name "app"
+        publishJavadoc true
+      }
+    defaultsWarnings: |
+      defaults:4:17:conflicting defaults for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true and trait Component = false (defined at the same specificity)
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (config)
+
+  - name: a poisoned cell no project reaches is latent — warned at assembly, never an error
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+          Component { publishJavadoc false }
+        ]
+      }
+    config: |
+      plain { title "x" }
+    defaultsWarnings: |
+      defaults:4:17:conflicting defaults for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true and trait Component = false (defined at the same specificity)
+    definition: |
+      plain (root Plain)
+        title: String = "x" (config)

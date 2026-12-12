@@ -1,0 +1,4 @@
+// The build's convention plugin: it ships the application schema.
+plugin {
+  displayName "App conventions"
+}

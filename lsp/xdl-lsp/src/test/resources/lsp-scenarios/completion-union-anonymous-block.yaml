@@ -1,0 +1,284 @@
+# See `mergedScopeItems`, `agreedProperties` and `candidateRecords` in `Completions.kt` of `:xdl-lsp-core`.
+cases:
+  - name: Ambiguous anonymous block offers the merged properties of every candidate branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          record Remote {
+            url: String
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+              deps: [Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: "on"
+        kind: Property
+        detail: "Symbol"
+        insertTextFormat: Snippet
+        insertText: "on :${1:name}"
+        labelDetails:
+          detail: ": Symbol"
+          description: "Local, Remote"
+      - label: path
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "path ${1:\"\"}"
+        labelDetails:
+          detail: ": String"
+          description: "Local"
+      - label: url
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "url ${1:\"\"}"
+        labelDetails:
+          detail: ": String"
+          description: "Remote"
+
+  - name: A discriminating key narrows the block back to the one accepting branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          record Remote {
+            url: String
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep {
+              path "libs"
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: "on"
+        kind: Property
+        detail: "Symbol"
+        insertTextFormat: Snippet
+        insertText: "on :${1:name}"
+
+  - name: Ambiguous anonymous element inside a container property merges too
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          record Remote {
+            url: String
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              deps: [Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [
+              {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: "on"
+        kind: Property
+        detail: "Symbol"
+        insertTextFormat: Snippet
+        insertText: "on :${1:name}"
+        labelDetails:
+          description: "Local, Remote"
+      - label: path
+        kind: Property
+        detail: "String"
+        labelDetails:
+          description: "Local"
+      - label: url
+        kind: Property
+        detail: "String"
+        labelDetails:
+          description: "Remote"
+
+  - name: A supplied key no branch accepts leaves the merged set empty
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          record Remote {
+            url: String
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep {
+              nope 1
+              <CURSOR>
+            }
+          }
+    expectedCompletions: []
+
+  - name: Value position inside an ambiguous block offers the type every candidate agrees on
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          record Remote {
+            url: String
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              dep: Dep
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dep {
+              on <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: Symbol
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: ":${1:name}"
+
+  - name: Value position inside an ambiguous block offers nothing when candidates disagree on the type
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record NumHost {
+            host: Int
+            tag: Symbol
+          }
+          record StrHost {
+            host: String
+            tag: Symbol
+          }
+          type Host = NumHost | StrHost
+          root T {
+            t {
+              endpoint: Host
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            endpoint {
+              host <CURSOR>
+            }
+          }
+    expectedCompletions: []
+
+  - name: Value position inside an ambiguous anonymous element agrees across candidates too
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          record Remote {
+            url: String
+            on: Symbol
+          }
+          type Dep = Local | Remote
+          root T {
+            t {
+              deps: [Dep]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [
+              {
+                on <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: Symbol
+        kind: Value
+        insertTextFormat: Snippet
+        insertText: ":${1:name}"
+
+  - name: A union with exactly one record branch is unchanged by the merge
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Local {
+            path: String
+            on: Symbol
+          }
+          type MaybeLocal = String | Local
+          root T {
+            t {
+              single: MaybeLocal
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            single {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: "on"
+        kind: Property
+        detail: "Symbol"
+        insertTextFormat: Snippet
+        insertText: "on :${1:name}"
+      - label: path
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "path ${1:\"\"}"

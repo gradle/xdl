@@ -1,0 +1,83 @@
+# Container edits where the container or the edit has an error (`docs/specs/visual-editor-edits.md` §7), such as:
+#
+# - a key that the map has;
+# - a key that its type rejects;
+# - a literal written in the file with a duplicate key;
+# - a list with an element that its type rejects.
+#
+# Each scenario asserts a refusal that names the error, or a plan that leaves the container usable.
+schemas:
+  - name: app.xdls
+    text: |
+      type Port = Int where it in 8..25
+
+      root App {
+        app {
+          env: [String: String]?
+          ports: [Port: Bool]?
+          tags: [String]?
+        }
+      }
+
+cases:
+  - name: a duplicate numeric key is refused, naming it as written
+    config: |
+      app {
+        ports [14: true]
+      }
+    op: {op: addEntry, node: ports, key: "14", literal: "false"}
+    refused: "'ports' already has the key 14; set it instead"
+
+  - name: renaming a key to one the map has is refused
+    config: |
+      app {
+        ports [14: true, 15: false]
+      }
+    op: {op: renameKey, node: "ports[15]", key: "14"}
+    refused: "'ports' already has the key 14"
+
+  - name: a key the key type rejects is refused with the evaluator's message
+    config: |
+      app {
+        ports [14: true]
+      }
+    op: {op: addEntry, node: ports, key: "99", literal: "false"}
+    refused: "value does not satisfy refinement 'Port': expected it in 8..25; did you mean '25'?"
+
+  - name: an entry is still added after a key was refused, under another key
+    config: |
+      app {
+        ports [14: true]
+      }
+    op: {op: addEntry, node: ports, key: "15", literal: "false"}
+    result: |
+      app {
+        ports [14: true, 15: false]
+      }
+    select: ports[15]
+
+  - name: a map the file writes with a duplicate key still takes an entry under a new key
+    config: |
+      app {
+        env [a: "1", a: "2"]
+      }
+    op: {op: addEntry, node: env, key: "\"b\"", literal: "\"3\""}
+    result: |
+      app {
+        env [a: "1", a: "2", b: "3"]
+      }
+    select: env["b"]
+
+  - name: a list the file writes with an element its type rejects still takes an element
+    # See `docs/specs/visual-editor-edits.md` §2 for the model of such a list. The new element is the second in the
+    # model and the third in the text.
+    config: |
+      app {
+        tags ["a", 1]
+      }
+    op: {op: addElement, node: tags, literal: "\"b\""}
+    result: |
+      app {
+        tags ["a", 1, "b"]
+      }
+    select: tags[1]

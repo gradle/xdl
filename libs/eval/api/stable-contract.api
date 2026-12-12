@@ -1,0 +1,776 @@
+main
+
+package xdl.eval (PresetResolver.kt)
+  @StableContract public val NoPresets: xdl.eval.PresetResolver
+
+package xdl.eval (ResolvedType.kt)
+  @StableContract public const val DEFAULT_TYPE_NAME: kotlin.String = "default"
+  @StableContract public val xdl.eval.ExtensibleScope.declaredProperties: kotlin.collections.List<xdl.eval.ResolvedProperty>
+  @StableContract public fun xdl.eval.ResolvedType.containsDefaultRule(): kotlin.Boolean
+  @StableContract public fun renderTypeName(type: xdl.eval.ResolvedType): kotlin.String
+
+@StableContract public final data class xdl.eval.CleanMapEntry : xdl.eval.MapCompositionEntry
+  public constructor(key: xdl.eval.EffectiveValue, value: xdl.eval.EffectiveValue, provenance: xdl.eval.ElementProvenance?, overrides: kotlin.collections.List<xdl.eval.CompositionOrigin> = ..., agrees: kotlin.collections.List<xdl.eval.CompositionOrigin> = ...)
+  public final val agrees: kotlin.collections.List<xdl.eval.CompositionOrigin>
+  public open val key: xdl.eval.EffectiveValue
+  public final val overrides: kotlin.collections.List<xdl.eval.CompositionOrigin>
+  public final val provenance: xdl.eval.ElementProvenance?
+  public final val value: xdl.eval.EffectiveValue
+  public final operator fun component1(): xdl.eval.EffectiveValue
+  public final operator fun component2(): xdl.eval.EffectiveValue
+  public final operator fun component3(): xdl.eval.ElementProvenance?
+  public final operator fun component4(): kotlin.collections.List<xdl.eval.CompositionOrigin>
+  public final operator fun component5(): kotlin.collections.List<xdl.eval.CompositionOrigin>
+  public final fun copy(key: xdl.eval.EffectiveValue = ..., value: xdl.eval.EffectiveValue = ..., provenance: xdl.eval.ElementProvenance? = ..., overrides: kotlin.collections.List<xdl.eval.CompositionOrigin> = ..., agrees: kotlin.collections.List<xdl.eval.CompositionOrigin> = ...): xdl.eval.CleanMapEntry
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.CompositionElement
+  @StableContract public constructor(value: xdl.eval.EffectiveValue, provenance: xdl.eval.ElementProvenance)
+
+@StableContract public enum class xdl.eval.CompositionOp : kotlin.Enum<xdl.eval.CompositionOp>
+  enum entries: SEED, PREPEND, APPEND, PUT
+
+@StableContract public sealed interface xdl.eval.CompositionOrigin
+  sealed subclasses: xdl.eval.CompositionOrigin.Config, xdl.eval.CompositionOrigin.Contribution
+
+@StableContract public final data class xdl.eval.CompositionOrigin.Contribution : xdl.eval.CompositionOrigin
+  public constructor(documentName: kotlin.String, layer: kotlin.String, rank: kotlin.Int, scope: xdl.eval.ScopeKey? = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., preset: kotlin.String? = ...)
+  public final val documentName: kotlin.String
+  public final val endLoc: kotlin.Int
+  public final val layer: kotlin.String
+  public final val loc: kotlin.Int
+  public final val preset: kotlin.String?
+  public final val rank: kotlin.Int
+  public final val scope: xdl.eval.ScopeKey?
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): kotlin.String
+  public final operator fun component3(): kotlin.Int
+  public final operator fun component4(): xdl.eval.ScopeKey?
+  public final operator fun component5(): kotlin.Int
+  public final operator fun component6(): kotlin.Int
+  public final operator fun component7(): kotlin.String?
+  public final fun copy(documentName: kotlin.String = ..., layer: kotlin.String = ..., rank: kotlin.Int = ..., scope: xdl.eval.ScopeKey? = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., preset: kotlin.String? = ...): xdl.eval.CompositionOrigin.Contribution
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.ContainerContribution
+  sealed subclasses: xdl.eval.ContainerContribution.OfList, xdl.eval.ContainerContribution.OfMap
+  public abstract val type: xdl.eval.ResolvedType
+
+@StableContract public final data class xdl.eval.ContainerContribution.OfList : xdl.eval.ContainerContribution
+  public constructor(descriptor: xdl.eval.ListDescriptor, type: xdl.eval.ResolvedList)
+  public final val descriptor: xdl.eval.ListDescriptor
+  public open val type: xdl.eval.ResolvedList
+  public final operator fun component1(): xdl.eval.ListDescriptor
+  public final operator fun component2(): xdl.eval.ResolvedList
+  public final fun copy(descriptor: xdl.eval.ListDescriptor = ..., type: xdl.eval.ResolvedList = ...): xdl.eval.ContainerContribution.OfList
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.DefaultsEnvironment
+  @StableContract public final val errors: kotlin.collections.List<xdl.eval.EvalError>
+  @StableContract public final val warnings: kotlin.collections.List<xdl.eval.RegistryWarning>
+  companion object Companion
+    @StableContract public final val EMPTY: xdl.eval.DefaultsEnvironment
+
+@StableContract public fun interface xdl.eval.DefaultsRuleResolver
+  public abstract fun resolve(registry: xdl.eval.SchemaRegistry, rule: xdl.data.ast.NamedBlock): xdl.eval.EffectiveDefaultsEntry?
+
+object xdl.eval.DiagnosticCodes
+  @StableContract public final const val W_ROOT_BLOCK_NAME_SHARED: kotlin.String = "W-ROOT-BLOCK-NAME-SHARED"
+
+@StableContract public sealed interface xdl.eval.DiagnosticData
+  sealed subclasses: xdl.eval.DiagnosticData.AmbiguousBranches, xdl.eval.DiagnosticData.ConflictingDefaults, xdl.eval.DiagnosticData.MissingProperty, xdl.eval.DiagnosticData.Suggestions, xdl.eval.DiagnosticData.UnresolvedReference
+
+object xdl.eval.DidYouMean
+  @StableContract public final fun suggest(unknown: kotlin.String, candidates: kotlin.collections.Collection<kotlin.String>, maxDistance: kotlin.Int = ..., maxResults: kotlin.Int = ...): kotlin.String?
+
+@StableContract public enum class xdl.eval.DocDeclKind : kotlin.Enum<xdl.eval.DocDeclKind>
+  enum entries: Root, Record, Extension, Trait, Union, Refinement, TransparentAlias
+
+@StableContract public sealed interface xdl.eval.DocResolution
+  sealed subclasses: xdl.eval.DocResolution.Problem, xdl.eval.DocResolution.Resolved
+
+@StableContract public final data class xdl.eval.DocResolution.Resolved : xdl.eval.DocResolution
+  public constructor(target: xdl.eval.DocTarget)
+  public final val target: xdl.eval.DocTarget
+  public final operator fun component1(): xdl.eval.DocTarget
+  public final fun copy(target: xdl.eval.DocTarget = ...): xdl.eval.DocResolution.Resolved
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.DocScope
+  public constructor(packageParts: kotlin.collections.List<kotlin.String>, imports: kotlin.collections.List<kotlin.collections.List<kotlin.String>>, enclosingDecl: xdl.eval.QName? = ...)
+  public final val enclosingDecl: xdl.eval.QName?
+  public final val imports: kotlin.collections.List<kotlin.collections.List<kotlin.String>>
+  public final val packageParts: kotlin.collections.List<kotlin.String>
+  public final operator fun component1(): kotlin.collections.List<kotlin.String>
+  public final operator fun component2(): kotlin.collections.List<kotlin.collections.List<kotlin.String>>
+  public final operator fun component3(): xdl.eval.QName?
+  public final fun copy(packageParts: kotlin.collections.List<kotlin.String> = ..., imports: kotlin.collections.List<kotlin.collections.List<kotlin.String>> = ..., enclosingDecl: xdl.eval.QName? = ...): xdl.eval.DocScope
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+  public companion object Companion
+    public final fun of(file: xdl.schema.ast.SchemaFile, enclosingDecl: xdl.eval.QName? = ...): xdl.eval.DocScope
+
+@StableContract public sealed interface xdl.eval.DocTarget
+  sealed subclasses: xdl.eval.DocTarget.Branch, xdl.eval.DocTarget.Decl, xdl.eval.DocTarget.Property
+
+@StableContract public final data class xdl.eval.DocTarget.Branch : xdl.eval.DocTarget
+  public constructor(unionQName: xdl.eval.QName, index: kotlin.Int, branchType: xdl.eval.ResolvedType)
+  public final val branchType: xdl.eval.ResolvedType
+  public final val index: kotlin.Int
+  public final val unionQName: xdl.eval.QName
+  public final operator fun component1(): xdl.eval.QName
+  public final operator fun component2(): kotlin.Int
+  public final operator fun component3(): xdl.eval.ResolvedType
+  public final fun copy(unionQName: xdl.eval.QName = ..., index: kotlin.Int = ..., branchType: xdl.eval.ResolvedType = ...): xdl.eval.DocTarget.Branch
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.DocTarget.Decl : xdl.eval.DocTarget
+  public constructor(qname: xdl.eval.QName, kind: xdl.eval.DocDeclKind)
+  public final val kind: xdl.eval.DocDeclKind
+  public final val qname: xdl.eval.QName
+  public final operator fun component1(): xdl.eval.QName
+  public final operator fun component2(): xdl.eval.DocDeclKind
+  public final fun copy(qname: xdl.eval.QName = ..., kind: xdl.eval.DocDeclKind = ...): xdl.eval.DocTarget.Decl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.DocTarget.Property : xdl.eval.DocTarget
+  public constructor(ownerQName: xdl.eval.QName, ownerKind: xdl.eval.DocDeclKind, name: kotlin.String, declaringTrait: xdl.eval.QName?, type: xdl.eval.ResolvedType)
+  public final val declaringTrait: xdl.eval.QName?
+  public final val name: kotlin.String
+  public final val ownerKind: xdl.eval.DocDeclKind
+  public final val ownerQName: xdl.eval.QName
+  public final val type: xdl.eval.ResolvedType
+  public final operator fun component1(): xdl.eval.QName
+  public final operator fun component2(): xdl.eval.DocDeclKind
+  public final operator fun component3(): kotlin.String
+  public final operator fun component4(): xdl.eval.QName?
+  public final operator fun component5(): xdl.eval.ResolvedType
+  public final fun copy(ownerQName: xdl.eval.QName = ..., ownerKind: xdl.eval.DocDeclKind = ..., name: kotlin.String = ..., declaringTrait: xdl.eval.QName? = ..., type: xdl.eval.ResolvedType = ...): xdl.eval.DocTarget.Property
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.EffectiveAssociation : xdl.eval.EffectiveValue
+  sealed subclasses: xdl.eval.EffectiveComposedMap, xdl.eval.EffectiveMap
+  public abstract val keys: kotlin.collections.List<xdl.eval.EffectiveValue>
+  public abstract val origins: kotlin.collections.List<xdl.eval.CompositionOrigin?>
+  public abstract val values: kotlin.collections.List<xdl.eval.EffectiveValue?>
+
+@StableContract public final data class xdl.eval.EffectiveComposedList : xdl.eval.EffectiveComposition, xdl.eval.EffectiveSequence
+  public constructor(elements: kotlin.collections.List<xdl.eval.CompositionElement>, removed: kotlin.collections.List<xdl.eval.RemovedElement>, type: xdl.eval.ResolvedType, loc: kotlin.Int, endLoc: kotlin.Int, windowClip: xdl.eval.WindowClip? = ..., sealedBy: xdl.eval.CompositionOrigin? = ..., configWroteRemove: kotlin.Boolean = ..., configRemoveLoc: kotlin.Int = ..., configRemoveEndLoc: kotlin.Int = ..., unmatchedRemoves: kotlin.collections.List<xdl.eval.UnmatchedRemove> = ...)
+  public open val configRemoveEndLoc: kotlin.Int
+  public open val configRemoveLoc: kotlin.Int
+  public open val configWroteRemove: kotlin.Boolean
+  public final val elements: kotlin.collections.List<xdl.eval.CompositionElement>
+  public open val endLoc: kotlin.Int
+  public open val loc: kotlin.Int
+  public open val origins: kotlin.collections.List<xdl.eval.CompositionOrigin>
+  public final val removed: kotlin.collections.List<xdl.eval.RemovedElement>
+  public final val sealedBy: xdl.eval.CompositionOrigin?
+  public open val type: xdl.eval.ResolvedType
+  public final val unmatchedRemoves: kotlin.collections.List<xdl.eval.UnmatchedRemove>
+  public open val values: kotlin.collections.List<xdl.eval.EffectiveValue>
+  public open val windowClip: xdl.eval.WindowClip?
+  public final operator fun component1(): kotlin.collections.List<xdl.eval.CompositionElement>
+  public final operator fun component10(): kotlin.Int
+  public final operator fun component11(): kotlin.collections.List<xdl.eval.UnmatchedRemove>
+  public final operator fun component2(): kotlin.collections.List<xdl.eval.RemovedElement>
+  public final operator fun component3(): xdl.eval.ResolvedType
+  public final operator fun component4(): kotlin.Int
+  public final operator fun component5(): kotlin.Int
+  public final operator fun component6(): xdl.eval.WindowClip?
+  public final operator fun component7(): xdl.eval.CompositionOrigin?
+  public final operator fun component8(): kotlin.Boolean
+  public final operator fun component9(): kotlin.Int
+  public final fun copy(elements: kotlin.collections.List<xdl.eval.CompositionElement> = ..., removed: kotlin.collections.List<xdl.eval.RemovedElement> = ..., type: xdl.eval.ResolvedType = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., windowClip: xdl.eval.WindowClip? = ..., sealedBy: xdl.eval.CompositionOrigin? = ..., configWroteRemove: kotlin.Boolean = ..., configRemoveLoc: kotlin.Int = ..., configRemoveEndLoc: kotlin.Int = ..., unmatchedRemoves: kotlin.collections.List<xdl.eval.UnmatchedRemove> = ...): xdl.eval.EffectiveComposedList
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.EffectiveComposedMap : xdl.eval.EffectiveComposition, xdl.eval.EffectiveAssociation
+  public constructor(entries: kotlin.collections.List<xdl.eval.MapCompositionEntry>, removed: kotlin.collections.List<xdl.eval.RemovedEntry>, type: xdl.eval.ResolvedType, loc: kotlin.Int, endLoc: kotlin.Int, windowClip: xdl.eval.WindowClip? = ..., sealedBy: xdl.eval.CompositionOrigin? = ..., configWroteRemove: kotlin.Boolean = ..., configRemoveLoc: kotlin.Int = ..., configRemoveEndLoc: kotlin.Int = ..., unmatchedRemoves: kotlin.collections.List<xdl.eval.UnmatchedRemove> = ...)
+  public open val configRemoveEndLoc: kotlin.Int
+  public open val configRemoveLoc: kotlin.Int
+  public open val configWroteRemove: kotlin.Boolean
+  public open val endLoc: kotlin.Int
+  public final val entries: kotlin.collections.List<xdl.eval.MapCompositionEntry>
+  public open val keys: kotlin.collections.List<xdl.eval.EffectiveValue>
+  public open val loc: kotlin.Int
+  public open val origins: kotlin.collections.List<xdl.eval.CompositionOrigin?>
+  public final val removed: kotlin.collections.List<xdl.eval.RemovedEntry>
+  public final val sealedBy: xdl.eval.CompositionOrigin?
+  public open val type: xdl.eval.ResolvedType
+  public final val unmatchedRemoves: kotlin.collections.List<xdl.eval.UnmatchedRemove>
+  public open val values: kotlin.collections.List<xdl.eval.EffectiveValue?>
+  public open val windowClip: xdl.eval.WindowClip?
+  public final operator fun component1(): kotlin.collections.List<xdl.eval.MapCompositionEntry>
+  public final operator fun component10(): kotlin.Int
+  public final operator fun component11(): kotlin.collections.List<xdl.eval.UnmatchedRemove>
+  public final operator fun component2(): kotlin.collections.List<xdl.eval.RemovedEntry>
+  public final operator fun component3(): xdl.eval.ResolvedType
+  public final operator fun component4(): kotlin.Int
+  public final operator fun component5(): kotlin.Int
+  public final operator fun component6(): xdl.eval.WindowClip?
+  public final operator fun component7(): xdl.eval.CompositionOrigin?
+  public final operator fun component8(): kotlin.Boolean
+  public final operator fun component9(): kotlin.Int
+  public final fun copy(entries: kotlin.collections.List<xdl.eval.MapCompositionEntry> = ..., removed: kotlin.collections.List<xdl.eval.RemovedEntry> = ..., type: xdl.eval.ResolvedType = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., windowClip: xdl.eval.WindowClip? = ..., sealedBy: xdl.eval.CompositionOrigin? = ..., configWroteRemove: kotlin.Boolean = ..., configRemoveLoc: kotlin.Int = ..., configRemoveEndLoc: kotlin.Int = ..., unmatchedRemoves: kotlin.collections.List<xdl.eval.UnmatchedRemove> = ...): xdl.eval.EffectiveComposedMap
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.EffectiveContainerContribution : xdl.eval.EffectiveValue
+  public constructor(contribution: xdl.eval.ContainerContribution, loc: kotlin.Int, endLoc: kotlin.Int)
+  public final val contribution: xdl.eval.ContainerContribution
+  public open val endLoc: kotlin.Int
+  public open val loc: kotlin.Int
+  public open val type: xdl.eval.ResolvedType
+  public final operator fun component1(): xdl.eval.ContainerContribution
+  public final operator fun component2(): kotlin.Int
+  public final operator fun component3(): kotlin.Int
+  public final fun copy(contribution: xdl.eval.ContainerContribution = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ...): xdl.eval.EffectiveContainerContribution
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.EffectiveDefaultsEntry : xdl.eval.EffectiveValue
+  public constructor(scope: xdl.eval.ScopeKey, ownerScope: xdl.eval.ExtensibleScope?, head: kotlin.collections.List<xdl.data.ast.QualifiedName>, properties: kotlin.collections.List<xdl.eval.EffectiveProperty>, loc: kotlin.Int, endLoc: kotlin.Int, doc: kotlin.String? = ...)
+  public final val doc: kotlin.String?
+  public open val endLoc: kotlin.Int
+  public final val head: kotlin.collections.List<xdl.data.ast.QualifiedName>
+  public final val headEndLoc: kotlin.Int
+  public final val headLoc: kotlin.Int
+  public open val loc: kotlin.Int
+  public final val ownerScope: xdl.eval.ExtensibleScope?
+  public final val properties: kotlin.collections.List<xdl.eval.EffectiveProperty>
+  public final val scope: xdl.eval.ScopeKey
+  public open val type: xdl.eval.ResolvedType
+  public final operator fun component1(): xdl.eval.ScopeKey
+  public final operator fun component2(): xdl.eval.ExtensibleScope?
+  public final operator fun component3(): kotlin.collections.List<xdl.data.ast.QualifiedName>
+  public final operator fun component4(): kotlin.collections.List<xdl.eval.EffectiveProperty>
+  public final operator fun component5(): kotlin.Int
+  public final operator fun component6(): kotlin.Int
+  public final operator fun component7(): kotlin.String?
+  public final fun copy(scope: xdl.eval.ScopeKey = ..., ownerScope: xdl.eval.ExtensibleScope? = ..., head: kotlin.collections.List<xdl.data.ast.QualifiedName> = ..., properties: kotlin.collections.List<xdl.eval.EffectiveProperty> = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., doc: kotlin.String? = ...): xdl.eval.EffectiveDefaultsEntry
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.EffectiveDefinition
+  @StableContract public final val record: xdl.eval.EffectiveRecord
+
+@StableContract public object xdl.eval.EffectiveDefinitionDumper
+  public final fun dump(definition: xdl.eval.EffectiveDefinition): kotlin.String
+  public final fun dumpProperty(property: xdl.eval.EffectiveProperty): kotlin.String
+
+class xdl.eval.EffectiveExtension
+  @StableContract public final val record: xdl.eval.EffectiveRecord
+
+@StableContract public final data class xdl.eval.EffectiveMap : xdl.eval.EffectiveAssociation
+  public constructor(entries: kotlin.collections.List<xdl.eval.EffectiveMapEntry>, type: xdl.eval.ResolvedType, loc: kotlin.Int, endLoc: kotlin.Int)
+  public open val endLoc: kotlin.Int
+  public final val entries: kotlin.collections.List<xdl.eval.EffectiveMapEntry>
+  public open val keys: kotlin.collections.List<xdl.eval.EffectiveValue>
+  public open val loc: kotlin.Int
+  public open val origins: kotlin.collections.List<xdl.eval.CompositionOrigin?>
+  public open val type: xdl.eval.ResolvedType
+  public open val values: kotlin.collections.List<xdl.eval.EffectiveValue?>
+  public final operator fun component1(): kotlin.collections.List<xdl.eval.EffectiveMapEntry>
+  public final operator fun component2(): xdl.eval.ResolvedType
+  public final operator fun component3(): kotlin.Int
+  public final operator fun component4(): kotlin.Int
+  public final fun copy(entries: kotlin.collections.List<xdl.eval.EffectiveMapEntry> = ..., type: xdl.eval.ResolvedType = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ...): xdl.eval.EffectiveMap
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.EffectiveMapEntry
+  @StableContract public final val key: xdl.eval.EffectiveValue
+  @StableContract public final val value: xdl.eval.EffectiveValue
+
+@StableContract public final data class xdl.eval.EffectivePoison : xdl.eval.EffectiveValue
+  public constructor(contributors: kotlin.collections.List<xdl.eval.PoisonContributor>, detail: kotlin.String, type: xdl.eval.ResolvedType, loc: kotlin.Int, endLoc: kotlin.Int, kind: xdl.eval.PoisonKind = ..., escapes: kotlin.collections.List<kotlin.String> = ...)
+  public final val contributors: kotlin.collections.List<xdl.eval.PoisonContributor>
+  public final val detail: kotlin.String
+  public open val endLoc: kotlin.Int
+  public final val escapes: kotlin.collections.List<kotlin.String>
+  public final val kind: xdl.eval.PoisonKind
+  public open val loc: kotlin.Int
+  public open val type: xdl.eval.ResolvedType
+  public final operator fun component1(): kotlin.collections.List<xdl.eval.PoisonContributor>
+  public final operator fun component2(): kotlin.String
+  public final operator fun component3(): xdl.eval.ResolvedType
+  public final operator fun component4(): kotlin.Int
+  public final operator fun component5(): kotlin.Int
+  public final operator fun component6(): xdl.eval.PoisonKind
+  public final operator fun component7(): kotlin.collections.List<kotlin.String>
+  public final fun copy(contributors: kotlin.collections.List<xdl.eval.PoisonContributor> = ..., detail: kotlin.String = ..., type: xdl.eval.ResolvedType = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., kind: xdl.eval.PoisonKind = ..., escapes: kotlin.collections.List<kotlin.String> = ...): xdl.eval.EffectivePoison
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.EffectivePrimitive : xdl.eval.EffectiveValue
+  public constructor(value: xdl.eval.PrimitiveValue, type: xdl.eval.ResolvedType, loc: kotlin.Int, endLoc: kotlin.Int)
+  public open val endLoc: kotlin.Int
+  public open val loc: kotlin.Int
+  public open val type: xdl.eval.ResolvedType
+  public final val value: xdl.eval.PrimitiveValue
+  public final operator fun component1(): xdl.eval.PrimitiveValue
+  public final operator fun component2(): xdl.eval.ResolvedType
+  public final operator fun component3(): kotlin.Int
+  public final operator fun component4(): kotlin.Int
+  public final fun copy(value: xdl.eval.PrimitiveValue = ..., type: xdl.eval.ResolvedType = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ...): xdl.eval.EffectivePrimitive
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.EffectiveProperty
+  @StableContract public final val name: kotlin.String
+  @StableContract public final val value: xdl.eval.EffectiveValue
+
+@StableContract public final data class xdl.eval.EffectiveRecord : xdl.eval.EffectiveValue
+  public constructor(properties: kotlin.collections.List<xdl.eval.EffectiveProperty>, activeExtensions: kotlin.collections.List<xdl.eval.EffectiveExtension>, type: xdl.eval.ResolvedType, nameLoc: kotlin.Int, nameEndLoc: kotlin.Int, loc: kotlin.Int, endLoc: kotlin.Int)
+  public final val activeExtensions: kotlin.collections.List<xdl.eval.EffectiveExtension>
+  public open val endLoc: kotlin.Int
+  public open val loc: kotlin.Int
+  public final val nameEndLoc: kotlin.Int
+  public final val nameLoc: kotlin.Int
+  public final val properties: kotlin.collections.List<xdl.eval.EffectiveProperty>
+  public open val type: xdl.eval.ResolvedType
+  public final operator fun component1(): kotlin.collections.List<xdl.eval.EffectiveProperty>
+  public final operator fun component2(): kotlin.collections.List<xdl.eval.EffectiveExtension>
+  public final operator fun component3(): xdl.eval.ResolvedType
+  public final operator fun component4(): kotlin.Int
+  public final operator fun component5(): kotlin.Int
+  public final operator fun component6(): kotlin.Int
+  public final operator fun component7(): kotlin.Int
+  public final fun copy(properties: kotlin.collections.List<xdl.eval.EffectiveProperty> = ..., activeExtensions: kotlin.collections.List<xdl.eval.EffectiveExtension> = ..., type: xdl.eval.ResolvedType = ..., nameLoc: kotlin.Int = ..., nameEndLoc: kotlin.Int = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ...): xdl.eval.EffectiveRecord
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.EffectiveSequence : xdl.eval.EffectiveValue
+  sealed subclasses: xdl.eval.EffectiveComposedList, xdl.eval.EffectiveList
+  public abstract val origins: kotlin.collections.List<xdl.eval.CompositionOrigin>
+  public abstract val values: kotlin.collections.List<xdl.eval.EffectiveValue>
+
+@StableContract public sealed interface xdl.eval.EffectiveValue : xdl.eval.EffectiveNode
+  sealed subclasses: xdl.eval.EffectiveAssociation, xdl.eval.EffectiveComposition, xdl.eval.EffectiveContainerContribution, xdl.eval.EffectiveDefaultsEntry, xdl.eval.EffectivePoison, xdl.eval.EffectivePrimitive, xdl.eval.EffectiveRecord, xdl.eval.EffectiveSequence
+  public abstract val type: xdl.eval.ResolvedType
+
+class xdl.eval.ElementProvenance
+  @StableContract public constructor(origin: xdl.eval.CompositionOrigin, op: xdl.eval.CompositionOp)
+
+@StableContract public final data class xdl.eval.EvalError
+  public constructor(loc: kotlin.Int, documentName: kotlin.String, message: kotlin.String, endLoc: kotlin.Int = ..., code: kotlin.String? = ..., related: kotlin.collections.List<xdl.eval.RelatedLocation> = ..., data: xdl.eval.DiagnosticData? = ...)
+  public final val code: kotlin.String?
+  public final val data: xdl.eval.DiagnosticData?
+  public final val documentName: kotlin.String
+  public final val endLoc: kotlin.Int
+  public final val loc: kotlin.Int
+  public final val message: kotlin.String
+  public final val related: kotlin.collections.List<xdl.eval.RelatedLocation>
+  public final operator fun component1(): kotlin.Int
+  public final operator fun component2(): kotlin.String
+  public final operator fun component3(): kotlin.String
+  public final operator fun component4(): kotlin.Int
+  public final operator fun component5(): kotlin.String?
+  public final operator fun component6(): kotlin.collections.List<xdl.eval.RelatedLocation>
+  public final operator fun component7(): xdl.eval.DiagnosticData?
+  public final fun copy(loc: kotlin.Int = ..., documentName: kotlin.String = ..., message: kotlin.String = ..., endLoc: kotlin.Int = ..., code: kotlin.String? = ..., related: kotlin.collections.List<xdl.eval.RelatedLocation> = ..., data: xdl.eval.DiagnosticData? = ...): xdl.eval.EvalError
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+object xdl.eval.EvalErrorFormatter
+  @StableContract public final fun formatSchemaErrors(errors: kotlin.collections.List<xdl.eval.EvalError>, schemaSourceMaps: kotlin.collections.Map<kotlin.String, xdl.text.SourceMap>): kotlin.String
+
+@StableContract public final data class xdl.eval.EvaluationResult
+  public constructor(definition: xdl.eval.EffectiveDefinition?, errors: kotlin.collections.List<xdl.eval.EvalError>, warnings: kotlin.collections.List<xdl.eval.EvalWarning> = ...)
+  public final val definition: xdl.eval.EffectiveDefinition?
+  public final val errors: kotlin.collections.List<xdl.eval.EvalError>
+  public final val warnings: kotlin.collections.List<xdl.eval.EvalWarning>
+  public final operator fun component1(): xdl.eval.EffectiveDefinition?
+  public final operator fun component2(): kotlin.collections.List<xdl.eval.EvalError>
+  public final operator fun component3(): kotlin.collections.List<xdl.eval.EvalWarning>
+  public final fun copy(definition: xdl.eval.EffectiveDefinition? = ..., errors: kotlin.collections.List<xdl.eval.EvalError> = ..., warnings: kotlin.collections.List<xdl.eval.EvalWarning> = ...): xdl.eval.EvaluationResult
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public object xdl.eval.Evaluator
+  public final fun bodyEvaluator(registry: xdl.eval.SchemaRegistry, presetResolver: xdl.eval.PresetResolver = ...): xdl.eval.BodyEvaluator
+  public final fun evaluate(registry: xdl.eval.SchemaRegistry, configFile: xdl.data.ast.ConfigFile, sourceMap: xdl.text.SourceMap, defaults: xdl.eval.DefaultsEnvironment = ..., defaultsRuleResolver: xdl.eval.DefaultsRuleResolver? = ..., presetResolver: xdl.eval.PresetResolver = ...): xdl.eval.EvaluationResult
+  public final fun evaluateSelectingNested(registry: xdl.eval.SchemaRegistry, configFile: xdl.data.ast.ConfigFile, sourceMap: xdl.text.SourceMap, only: kotlin.collections.Set<kotlin.String>, defaults: xdl.eval.DefaultsEnvironment = ..., defaultsRuleResolver: xdl.eval.DefaultsRuleResolver? = ..., presetResolver: xdl.eval.PresetResolver = ...): xdl.eval.EvaluationResult
+
+@StableContract public sealed interface xdl.eval.ExtensibleScope
+  sealed subclasses: xdl.eval.ResolvedExtension, xdl.eval.ResolvedRecord, xdl.eval.ResolvedRoot
+  public abstract val closed: kotlin.Boolean
+  public abstract val qname: xdl.eval.QName
+  public abstract val traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>
+
+class xdl.eval.ListDescriptor
+  @StableContract public constructor(seed: xdl.eval.SeedOp? = ..., seedElements: kotlin.collections.List<xdl.eval.EffectiveValue> = ..., prepend: kotlin.collections.List<xdl.eval.EffectiveValue> = ..., append: kotlin.collections.List<xdl.eval.EffectiveValue> = ..., remove: kotlin.collections.List<xdl.eval.EffectiveValue> = ..., isConfigDescriptor: kotlin.Boolean = ...)
+
+@StableContract public sealed interface xdl.eval.MapCompositionEntry
+  sealed subclasses: xdl.eval.CleanMapEntry, xdl.eval.PoisonedMapEntry
+  public abstract val key: xdl.eval.EffectiveValue
+
+@StableContract public final data class xdl.eval.NamedSchema
+  public constructor(documentName: kotlin.String, source: kotlin.String)
+  public final val documentName: kotlin.String
+  public final val source: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): kotlin.String
+  public final fun copy(documentName: kotlin.String = ..., source: kotlin.String = ...): xdl.eval.NamedSchema
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.ParsedNamedSchema
+  @StableContract public constructor(documentName: kotlin.String, file: xdl.schema.ast.SchemaFile, sourceMap: xdl.text.SourceMap)
+  companion object Companion
+    @StableContract public final fun parse(schema: xdl.eval.NamedSchema): xdl.eval.ParsedNamedSchema?
+
+class xdl.eval.PoisonContributor
+  @StableContract public constructor(label: kotlin.String, documentName: kotlin.String? = ..., loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., valueLiteral: kotlin.String? = ...)
+  @StableContract public final val label: kotlin.String
+
+@StableContract public enum class xdl.eval.PoisonKind : kotlin.Enum<xdl.eval.PoisonKind>
+  enum entries: Precomputed, StructuralWindowInversion, StructuralRestrictCollision
+
+@StableContract public final data class xdl.eval.PoisonedMapEntry : xdl.eval.MapCompositionEntry
+  public constructor(key: xdl.eval.EffectiveValue, contributors: kotlin.collections.List<xdl.eval.PoisonContributor>, detail: kotlin.String, kind: xdl.eval.PoisonKind = ..., escapes: kotlin.collections.List<kotlin.String> = ...)
+  public final val contributors: kotlin.collections.List<xdl.eval.PoisonContributor>
+  public final val detail: kotlin.String
+  public final val escapes: kotlin.collections.List<kotlin.String>
+  public open val key: xdl.eval.EffectiveValue
+  public final val kind: xdl.eval.PoisonKind
+  public final operator fun component1(): xdl.eval.EffectiveValue
+  public final operator fun component2(): kotlin.collections.List<xdl.eval.PoisonContributor>
+  public final operator fun component3(): kotlin.String
+  public final operator fun component4(): xdl.eval.PoisonKind
+  public final operator fun component5(): kotlin.collections.List<kotlin.String>
+  public final fun copy(key: xdl.eval.EffectiveValue = ..., contributors: kotlin.collections.List<xdl.eval.PoisonContributor> = ..., detail: kotlin.String = ..., kind: xdl.eval.PoisonKind = ..., escapes: kotlin.collections.List<kotlin.String> = ...): xdl.eval.PoisonedMapEntry
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public interface xdl.eval.PresetResolver
+  public abstract fun activationNames(): kotlin.collections.List<kotlin.String>
+  public open fun presetsIncludedBy(name: kotlin.String): kotlin.collections.Set<kotlin.String>
+  public abstract fun resolveActivation(name: kotlin.String, current: xdl.eval.DefaultsEnvironment): xdl.eval.PresetResolution?
+  public open fun resolveRuleHead(name: kotlin.String): xdl.eval.PresetResolution?
+  public abstract fun resolveTopLevel(name: kotlin.String): xdl.eval.PresetResolution?
+  public abstract fun resolveValue(name: kotlin.String, current: xdl.eval.DefaultsEnvironment): xdl.eval.PresetResolution?
+  public abstract fun topLevelNames(): kotlin.collections.List<kotlin.String>
+  public open fun unavailableReason(name: kotlin.String): kotlin.String?
+  public abstract fun valueNames(): kotlin.collections.List<kotlin.String>
+
+@StableContract public enum class xdl.eval.PrimitiveKind : kotlin.Enum<xdl.eval.PrimitiveKind>
+  enum entries: Bool, Int, Float, String, Symbol
+
+@StableContract public sealed interface xdl.eval.PrimitiveValue
+  sealed subclasses: xdl.eval.PrimitiveValue.Bool, xdl.eval.PrimitiveValue.Float, xdl.eval.PrimitiveValue.Int, xdl.eval.PrimitiveValue.Str, xdl.eval.PrimitiveValue.Sym
+
+@StableContract public final data class xdl.eval.PrimitiveValue.Bool : xdl.eval.PrimitiveValue
+  public constructor(v: kotlin.Boolean)
+  public final val v: kotlin.Boolean
+  public final operator fun component1(): kotlin.Boolean
+  public final fun copy(v: kotlin.Boolean = ...): xdl.eval.PrimitiveValue.Bool
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.PrimitiveValue.Float : xdl.eval.PrimitiveValue
+  public constructor(v: kotlin.Double)
+  public final val v: kotlin.Double
+  public final operator fun component1(): kotlin.Double
+  public final fun copy(v: kotlin.Double = ...): xdl.eval.PrimitiveValue.Float
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.PrimitiveValue.Int : xdl.eval.PrimitiveValue
+  public constructor(v: kotlin.Long)
+  public final val v: kotlin.Long
+  public final operator fun component1(): kotlin.Long
+  public final fun copy(v: kotlin.Long = ...): xdl.eval.PrimitiveValue.Int
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.PrimitiveValue.Str : xdl.eval.PrimitiveValue
+  public constructor(v: kotlin.String)
+  public final val v: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final fun copy(v: kotlin.String = ...): xdl.eval.PrimitiveValue.Str
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.PrimitiveValue.Sym : xdl.eval.PrimitiveValue
+  public constructor(v: kotlin.String)
+  public final val v: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final fun copy(v: kotlin.String = ...): xdl.eval.PrimitiveValue.Sym
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.QName
+  public constructor(parts: kotlin.collections.List<kotlin.String>)
+  public final val last: kotlin.String
+  public final val parts: kotlin.collections.List<kotlin.String>
+  public final operator fun component1(): kotlin.collections.List<kotlin.String>
+  public final fun copy(parts: kotlin.collections.List<kotlin.String> = ...): xdl.eval.QName
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.RegistryBuildResult
+  sealed subclasses: xdl.eval.RegistryBuildResult.Built, xdl.eval.RegistryBuildResult.Errors
+  public abstract val schemaSourceMaps: kotlin.collections.Map<kotlin.String, xdl.text.SourceMap>
+
+@StableContract public final data class xdl.eval.RegistryBuildResult.Built : xdl.eval.RegistryBuildResult
+  public constructor(registry: xdl.eval.SchemaRegistry)
+  public final val registry: xdl.eval.SchemaRegistry
+  public open val schemaSourceMaps: kotlin.collections.Map<kotlin.String, xdl.text.SourceMap>
+  public final operator fun component1(): xdl.eval.SchemaRegistry
+  public final fun copy(registry: xdl.eval.SchemaRegistry = ...): xdl.eval.RegistryBuildResult.Built
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.RegistryBuildResult.Errors : xdl.eval.RegistryBuildResult
+  public constructor(errors: kotlin.collections.List<xdl.eval.EvalError>, schemaSourceMaps: kotlin.collections.Map<kotlin.String, xdl.text.SourceMap>)
+  public final val errors: kotlin.collections.List<xdl.eval.EvalError>
+  public open val schemaSourceMaps: kotlin.collections.Map<kotlin.String, xdl.text.SourceMap>
+  public final operator fun component1(): kotlin.collections.List<xdl.eval.EvalError>
+  public final operator fun component2(): kotlin.collections.Map<kotlin.String, xdl.text.SourceMap>
+  public final fun copy(errors: kotlin.collections.List<xdl.eval.EvalError> = ..., schemaSourceMaps: kotlin.collections.Map<kotlin.String, xdl.text.SourceMap> = ...): xdl.eval.RegistryBuildResult.Errors
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.RegistryWarning
+  public constructor(loc: kotlin.Int, documentName: kotlin.String, message: kotlin.String, endLoc: kotlin.Int = ..., code: kotlin.String? = ..., related: kotlin.collections.List<xdl.eval.RelatedLocation> = ...)
+  public final val code: kotlin.String?
+  public final val documentName: kotlin.String
+  public final val endLoc: kotlin.Int
+  public final val loc: kotlin.Int
+  public final val message: kotlin.String
+  public final val related: kotlin.collections.List<xdl.eval.RelatedLocation>
+  public final operator fun component1(): kotlin.Int
+  public final operator fun component2(): kotlin.String
+  public final operator fun component3(): kotlin.String
+  public final operator fun component4(): kotlin.Int
+  public final operator fun component5(): kotlin.String?
+  public final operator fun component6(): kotlin.collections.List<xdl.eval.RelatedLocation>
+  public final fun copy(loc: kotlin.Int = ..., documentName: kotlin.String = ..., message: kotlin.String = ..., endLoc: kotlin.Int = ..., code: kotlin.String? = ..., related: kotlin.collections.List<xdl.eval.RelatedLocation> = ...): xdl.eval.RegistryWarning
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.RemovedElement
+  @StableContract public constructor(value: xdl.eval.EffectiveValue, removedBy: xdl.eval.CompositionOrigin, addedBy: xdl.eval.CompositionOrigin)
+
+class xdl.eval.RemovedEntry
+  @StableContract public constructor(key: xdl.eval.EffectiveValue, removedBy: xdl.eval.CompositionOrigin, addedBy: xdl.eval.CompositionOrigin)
+
+@StableContract public final data class xdl.eval.ResolvedComparison : xdl.eval.ResolvedPredicate
+  public constructor(subject: xdl.eval.ResolvedPredicateSubject, op: xdl.eval.ResolvedComparisonOp, value: xdl.eval.ResolvedLiteral)
+  public final val op: xdl.eval.ResolvedComparisonOp
+  public final val subject: xdl.eval.ResolvedPredicateSubject
+  public final val value: xdl.eval.ResolvedLiteral
+  public final operator fun component1(): xdl.eval.ResolvedPredicateSubject
+  public final operator fun component2(): xdl.eval.ResolvedComparisonOp
+  public final operator fun component3(): xdl.eval.ResolvedLiteral
+  public final fun copy(subject: xdl.eval.ResolvedPredicateSubject = ..., op: xdl.eval.ResolvedComparisonOp = ..., value: xdl.eval.ResolvedLiteral = ...): xdl.eval.ResolvedComparison
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public enum class xdl.eval.ResolvedComparisonOp : kotlin.Enum<xdl.eval.ResolvedComparisonOp>
+  enum entries: EQ, NEQ, LT, LE, GT, GE
+
+class xdl.eval.ResolvedDocReference
+  @StableContract public constructor(site: xdl.text.DocReferenceSite, resolution: xdl.eval.DocResolution, documentName: kotlin.String, loc: kotlin.Int, endLoc: kotlin.Int, segments: kotlin.collections.List<xdl.text.DocSegment>)
+
+@StableContract public final class xdl.eval.ResolvedExtension : xdl.eval.ResolvedType, xdl.eval.ExtensibleScope
+  public constructor(qname: xdl.eval.QName, blockName: kotlin.String, rootProperties: kotlin.collections.List<xdl.eval.ResolvedProperty>, traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>, targetTraits: kotlin.collections.Set<xdl.eval.ResolvedTrait>, declaredAt: kotlin.Int, declaredIn: kotlin.String, declaredNameAt: kotlin.Int = ..., closed: kotlin.Boolean = ...)
+  public final val blockName: kotlin.String
+  public open val closed: kotlin.Boolean
+  public final val declaredAt: kotlin.Int
+  public final val declaredIn: kotlin.String
+  public final val declaredNameAt: kotlin.Int
+  public open val qname: xdl.eval.QName
+  public final val rootProperties: kotlin.collections.List<xdl.eval.ResolvedProperty>
+  public final lateinit var targetScopes: kotlin.collections.Set<xdl.eval.ExtensibleScope>; internal set
+  public final val targetTraits: kotlin.collections.Set<xdl.eval.ResolvedTrait>
+  public open val traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.ResolvedIntLiteral : xdl.eval.ResolvedLiteral
+  public constructor(value: kotlin.Long)
+  public final val value: kotlin.Long
+  public final operator fun component1(): kotlin.Long
+  public final fun copy(value: kotlin.Long = ...): xdl.eval.ResolvedIntLiteral
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.ResolvedList : xdl.eval.ResolvedType
+  public constructor(element: xdl.eval.ResolvedType)
+  public final val element: xdl.eval.ResolvedType
+  public final operator fun component1(): xdl.eval.ResolvedType
+  public final fun copy(element: xdl.eval.ResolvedType = ...): xdl.eval.ResolvedList
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.ResolvedLiteral
+  sealed subclasses: xdl.eval.ResolvedBoolLiteral, xdl.eval.ResolvedFloatLiteral, xdl.eval.ResolvedIntLiteral, xdl.eval.ResolvedStringLiteral, xdl.eval.ResolvedSymbolLiteral
+
+@StableContract public final data class xdl.eval.ResolvedMap : xdl.eval.ResolvedType
+  public constructor(key: xdl.eval.ResolvedType, value: xdl.eval.ResolvedType)
+  public final val key: xdl.eval.ResolvedType
+  public final val value: xdl.eval.ResolvedType
+  public final operator fun component1(): xdl.eval.ResolvedType
+  public final operator fun component2(): xdl.eval.ResolvedType
+  public final fun copy(key: xdl.eval.ResolvedType = ..., value: xdl.eval.ResolvedType = ...): xdl.eval.ResolvedMap
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.ResolvedPredicate
+  sealed subclasses: xdl.eval.ResolvedComparison, xdl.eval.ResolvedMatches, xdl.eval.ResolvedRangeMembership, xdl.eval.ResolvedSetMembership
+
+@StableContract public enum class xdl.eval.ResolvedPredicateSubject : kotlin.Enum<xdl.eval.ResolvedPredicateSubject>
+  enum entries: Value, Length
+
+@StableContract public final data class xdl.eval.ResolvedPrimitive : xdl.eval.ResolvedType
+  public constructor(kind: xdl.eval.PrimitiveKind)
+  public final val kind: xdl.eval.PrimitiveKind
+  public final operator fun component1(): xdl.eval.PrimitiveKind
+  public final fun copy(kind: xdl.eval.PrimitiveKind = ...): xdl.eval.ResolvedPrimitive
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.ResolvedProperty
+  @StableContract public final val name: kotlin.String
+
+@StableContract public final class xdl.eval.ResolvedRecord : xdl.eval.ResolvedType, xdl.eval.ExtensibleScope
+  public constructor(qname: xdl.eval.QName, closed: kotlin.Boolean = ...)
+  public constructor(qname: xdl.eval.QName, properties: kotlin.collections.List<xdl.eval.ResolvedProperty>, traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>, closed: kotlin.Boolean = ...)
+  public open val closed: kotlin.Boolean
+  public final lateinit var properties: kotlin.collections.List<xdl.eval.ResolvedProperty>; internal set
+  public open val qname: xdl.eval.QName
+  public open lateinit var traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>; internal set
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.eval.ResolvedRefinement : xdl.eval.ResolvedType
+  public constructor(aliasName: xdl.eval.QName, base: xdl.eval.ResolvedPrimitive, predicate: xdl.eval.ResolvedPredicate)
+  public final val aliasName: xdl.eval.QName
+  public final val base: xdl.eval.ResolvedPrimitive
+  public final val predicate: xdl.eval.ResolvedPredicate
+  public final operator fun component1(): xdl.eval.QName
+  public final operator fun component2(): xdl.eval.ResolvedPrimitive
+  public final operator fun component3(): xdl.eval.ResolvedPredicate
+  public final fun copy(aliasName: xdl.eval.QName = ..., base: xdl.eval.ResolvedPrimitive = ..., predicate: xdl.eval.ResolvedPredicate = ...): xdl.eval.ResolvedRefinement
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final class xdl.eval.ResolvedRoot : xdl.eval.ResolvedType, xdl.eval.ExtensibleScope
+  public constructor(qname: xdl.eval.QName, blockName: kotlin.String, rootProperties: kotlin.collections.List<xdl.eval.ResolvedProperty>, traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>, closed: kotlin.Boolean = ..., declaredIn: kotlin.String = ..., declaredAt: kotlin.Int = ...)
+  public final val blockName: kotlin.String
+  public open val closed: kotlin.Boolean
+  public final val declaredAt: kotlin.Int
+  public final val declaredIn: kotlin.String
+  public open val qname: xdl.eval.QName
+  public final val rootProperties: kotlin.collections.List<xdl.eval.ResolvedProperty>
+  public open val traits: kotlin.collections.Set<xdl.eval.ResolvedTrait>
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.eval.ResolvedType
+  sealed subclasses: xdl.eval.ResolvedDefaultRule, xdl.eval.ResolvedExtension, xdl.eval.ResolvedList, xdl.eval.ResolvedMap, xdl.eval.ResolvedPrimitive, xdl.eval.ResolvedRecord, xdl.eval.ResolvedRefinement, xdl.eval.ResolvedRoot, xdl.eval.ResolvedUnion
+
+@StableContract public final data class xdl.eval.ResolvedUnion : xdl.eval.ResolvedType
+  public constructor(aliasName: xdl.eval.QName, branches: kotlin.collections.List<xdl.eval.ResolvedType>, branchDocs: kotlin.collections.List<kotlin.collections.List<xdl.schema.ast.DocComment>> = ...)
+  public final val aliasName: xdl.eval.QName
+  public final val branchDocs: kotlin.collections.List<kotlin.collections.List<xdl.schema.ast.DocComment>>
+  public final val branches: kotlin.collections.List<xdl.eval.ResolvedType>
+  public final operator fun component1(): xdl.eval.QName
+  public final operator fun component2(): kotlin.collections.List<xdl.eval.ResolvedType>
+  public final operator fun component3(): kotlin.collections.List<kotlin.collections.List<xdl.schema.ast.DocComment>>
+  public final fun copy(aliasName: xdl.eval.QName = ..., branches: kotlin.collections.List<xdl.eval.ResolvedType> = ..., branchDocs: kotlin.collections.List<kotlin.collections.List<xdl.schema.ast.DocComment>> = ...): xdl.eval.ResolvedUnion
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.SchemaRegistry
+  @StableContract public final fun allExtensions(): kotlin.collections.List<xdl.eval.ResolvedExtension>
+  @StableContract public final fun allRecords(): kotlin.collections.List<xdl.eval.ResolvedRecord>
+  @StableContract public final fun allRoots(): kotlin.collections.List<xdl.eval.ResolvedRoot>
+  @StableContract public final fun defaultRuleProperty(body: xdl.data.ast.NamedBlock, host: xdl.eval.ResolvedRoot? = ...): xdl.data.ast.PropertyAssignment?
+  @StableContract public final fun extensionsFor(scope: xdl.eval.ExtensibleScope): kotlin.collections.List<xdl.eval.ResolvedExtension>
+  @StableContract public final fun presetRuleProperty(body: xdl.data.ast.NamedBlock, host: xdl.eval.ResolvedRoot? = ...): xdl.data.ast.PropertyAssignment?
+  @StableContract public final fun resolveRoot(blockName: kotlin.String): xdl.eval.ResolvedRoot?
+  @StableContract public final fun rootAtTopLevel(text: kotlin.String): xdl.eval.ResolvedRoot?
+  @StableContract public final fun rootsWithBlockName(blockName: kotlin.String): kotlin.collections.List<xdl.eval.ResolvedRoot>
+  @StableContract public final fun typeAliases(): kotlin.collections.Map<xdl.eval.QName, xdl.eval.ResolvedType>
+  @StableContract public final fun warnings(): kotlin.collections.List<xdl.eval.RegistryWarning>
+  companion object Companion
+    @StableContract public final fun build(schemas: kotlin.collections.List<xdl.eval.NamedSchema>): xdl.eval.RegistryBuildResult
+    @StableContract public final fun buildFromParsed(schemas: kotlin.collections.List<xdl.eval.ParsedNamedSchema>): xdl.eval.RegistryBuildResult
+
+@StableContract public sealed interface xdl.eval.ScopeKey
+  sealed subclasses: xdl.eval.ScopeKey.Extension, xdl.eval.ScopeKey.Record, xdl.eval.ScopeKey.Root, xdl.eval.ScopeKey.Trait
+
+@StableContract public enum class xdl.eval.SeedOp : kotlin.Enum<xdl.eval.SeedOp>
+  enum entries: SEED, RESET, RESTRICT
+
+@StableContract public final data class xdl.eval.WindowClip
+  public constructor(floorOrigin: xdl.eval.CompositionOrigin?, unobservedBelow: kotlin.Int, lockOrigin: xdl.eval.CompositionOrigin?, unobservedAbove: kotlin.Int)
+  public final val floorOrigin: xdl.eval.CompositionOrigin?
+  public final val lockOrigin: xdl.eval.CompositionOrigin?
+  public final val unobservedAbove: kotlin.Int
+  public final val unobservedBelow: kotlin.Int
+  public final operator fun component1(): xdl.eval.CompositionOrigin?
+  public final operator fun component2(): kotlin.Int
+  public final operator fun component3(): xdl.eval.CompositionOrigin?
+  public final operator fun component4(): kotlin.Int
+  public final fun copy(floorOrigin: xdl.eval.CompositionOrigin? = ..., unobservedBelow: kotlin.Int = ..., lockOrigin: xdl.eval.CompositionOrigin? = ..., unobservedAbove: kotlin.Int = ...): xdl.eval.WindowClip
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.eval.XdlsDocResolver
+  @StableContract public constructor(registry: xdl.eval.SchemaRegistry, suggest: kotlin.Boolean = ...)
+  @StableContract public final fun resolve(site: xdl.text.DocReferenceSite, scope: xdl.eval.DocScope): xdl.eval.DocResolution
+  @StableContract public final fun warnings(references: kotlin.collections.List<xdl.eval.ResolvedDocReference>): kotlin.collections.List<xdl.eval.RegistryWarning>
+  @StableContract public final fun warningsFor(documentName: kotlin.String, file: xdl.schema.ast.SchemaFile, sourceMap: xdl.text.SourceMap): kotlin.collections.List<xdl.eval.RegistryWarning>
+  companion object Companion
+    @StableContract public final fun branchName(type: xdl.eval.ResolvedType): kotlin.String?

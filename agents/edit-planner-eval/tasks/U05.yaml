@@ -1,0 +1,69 @@
+id: U05
+class: user-request
+title: 'worker back on the standard toolchain'
+workspace: orders
+prompt: |
+  The worker shouldn't depend on the JDK in /opt any more. Make it use the same toolchain as the other apps.
+outcome: edit
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :info
+      loggingDestinations [
+        :info: LogToFile { path "logs/worker.log" },
+      ]
+      jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+      resources {
+        memory 4096
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }
+wrong:
+  - why: 'writes Temurin 21 into the worker: right today, but it no longer follows the plugin''s toolchain'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain Temurin { version 21 }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 4096
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+  - why: 'keeps the local JDK path and only drops the version'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+          }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 4096
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+perturb:
+  build-logic/src/main/xdl/sample.jvm.xdl:
+    - from: 'toolchain Temurin { version 21 }'
+      to: 'toolchain Temurin { version 25 }'

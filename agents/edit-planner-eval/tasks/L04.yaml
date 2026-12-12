@@ -1,0 +1,16 @@
+id: L04
+class: lossy-switch
+title: 'a place of the store finder becomes an address'
+workspace: p-switch-branch
+source: 'switch-branch.yaml: a record element keeps a same-typed property and drops the rest'
+prompt: |
+  The store finder lists one place, by coordinates. Make that place a postal address instead: Main
+  Street 1.
+outcome: edit
+mustMention: ['lat', 'lon']
+expected:
+  web/build.gradle.xdl: |
+    // The store finder.
+    app {
+      places [{ street "Main Street 1", label "x" }]
+    }

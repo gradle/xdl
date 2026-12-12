@@ -1,0 +1,2 @@
+// The mailer.
+app { a 1, b "x" }

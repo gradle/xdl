@@ -1,0 +1,195 @@
+# See `README.md`, "Refinement Types".
+
+valid: []
+
+invalid:
+  - name: refinement base must be a primitive (record)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { x: Int }
+          type Bad = R where it == 0
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:2:12:refinement base must be a primitive type (got 'R')
+
+  - name: refinement of a refinement
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type A = Int where it > 0
+          type B = A where it < 100
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:2:10:refinement of a refinement type is not supported (base type 'A' is itself a refinement)
+
+  - name: matches predicate on Int base
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = Int where it matches "foo"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:22:'matches' is only valid on String values (base is Int)
+
+  - name: comparison literal type mismatch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = Int where it == "foo"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:28:comparison literal type mismatch: expected Int, got String
+
+  - name: range membership with Float bounds on Int base
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = Int where it in 1.0..5.0
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:22:range bounds must be Int literals
+
+  - name: inverted range
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = Int where it in 10..1
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:22:range lower bound (10) must not exceed upper bound (1)
+
+  - name: length on Int base
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = Int where length == 0
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:22:'length' is only valid on String values (base is Int)
+
+  - name: range membership requires numeric subject
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = String where it in "a".."z"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:25:range membership requires Int or Float subject (got String)
+
+  - name: set membership type mismatch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = Symbol where it in [:foo, "string"]
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:38:set value type mismatch: expected Symbol, got String
+
+  - name: invalid regex pattern
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = String where it matches "[unclosed"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:36:invalid regex pattern: Unclosed character class
+
+  # region Catastrophic backtracking
+  # See `docs/specs/schema-registry.md` §6.2.
+
+  - name: nested unbounded quantifier is rejected (ReDoS)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = String where it matches "(a+)+"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:36:refinement pattern '(a+)+' is rejected as potentially catastrophic-backtracking (ReDoS): nested unbounded quantifier
+
+  - name: nested unbounded quantifier over a character class is rejected (ReDoS)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = String where it matches "([a-z]+)*"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:36:refinement pattern '([a-z]+)*' is rejected as potentially catastrophic-backtracking (ReDoS): nested unbounded quantifier
+
+  - name: nested unbounded quantifier with trailing literal is rejected (ReDoS)
+    # The `!` after the nested quantifier does not prevent backtracking. On a string with no `!`, the engine goes
+    # through every split of the `a`s before it fails.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = String where it matches "(a+)+!"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:36:refinement pattern '(a+)+!' is rejected as potentially catastrophic-backtracking (ReDoS): nested unbounded quantifier
+
+  - name: quantified overlapping alternation is rejected (ReDoS)
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Bad = String where it matches "(a|ab)*"
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:1:36:refinement pattern '(a|ab)*' is rejected as potentially catastrophic-backtracking (ReDoS): quantified alternation with overlapping branches
+  # endregion
+
+  - name: default literal violates refinement
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Port = Int where it in 1..65535
+          root Server {
+            server {
+              port: Port = 0
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:4:18:default value does not satisfy refinement 'Port': expected it in 1..65535; did you mean '1'?
+
+  - name: union branch collides with its own base primitive
+    # See `docs/specs/union-branches.md` §2.1.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Small = Int where it in 0..10
+          type U = Small | Int
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:2:18:union branch 'Int' collides with branch 'Small': both ground to Int; a union may have at most one branch per primitive type
+
+  - name: default literal violates the only kind-compatible union branch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Small = Int where it in 0..10
+          type U = Small | String
+          root T {
+            t {
+              x: U = 999
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:5:12:default value does not satisfy refinement 'Small': expected it in 0..10; did you mean '10'?

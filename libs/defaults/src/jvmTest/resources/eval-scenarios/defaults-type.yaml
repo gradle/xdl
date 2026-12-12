@@ -1,0 +1,68 @@
+# A `[default]`-typed property, whose list of rules the evaluator embeds in the effective tree
+# (`docs/specs/defaults-as-typed-data.md` §3.2).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        root JavaLibrary with Component {
+          javaLibrary {
+            name: String
+            javaVersion: Int = 8
+          }
+        }
+        root Build {
+          build {
+            defaults: [default]?
+            label: String?
+          }
+        }
+
+valid:
+  - name: a [default]-typed slot resolves its rule list into the effective tree
+    config: |
+      build {
+        defaults [
+          javaLibrary { javaVersion 17 }
+        ]
+        label "x"
+      }
+    definition: |
+      build (root Build)
+        defaults: [default] (config)
+          [0]: javaLibrary (root javaLibrary)
+            javaVersion: Int = 17 (config)
+        label: String = "x" (config)
+
+  - name: an empty rule list in a [default] slot evaluates cleanly and contributes nothing
+    config: |
+      build {
+        defaults []
+        label "x"
+      }
+    definition: |
+      build (root Build)
+        defaults: [default] (config)
+        label: String = "x" (config)
+
+invalid:
+  - name: a defaults list in a scope without a [default] slot is unknown
+    config: |
+      javaLibrary {
+        name "app"
+        defaults [
+          javaLibrary { javaVersion 17 }
+        ]
+      }
+    evalErrors: |
+      config:3:3:unknown property 'defaults'
+
+  - name: a non-list value for a [default] slot is a type error
+    config: |
+      build {
+        defaults 5
+      }
+    evalErrors: |
+      config:2:12:type mismatch: expected [default], got Int

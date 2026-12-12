@@ -1,0 +1,362 @@
+# See `docs/specs/visual-editor-edits.md` §7. `env` and `pools` get entries from the plugin, and `extra` gets
+# nothing.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          env: [String: String]?
+          extra: [String: Int]?
+          pools: [String: Res]?
+          flags: [Symbol: Bool]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            env { put ["A": "1", "B": "2"] }
+            pools { put ["main": { memory 1024 }] }
+          }
+        ]
+      }
+
+cases:
+  # region addEntry
+
+  - name: adding the map itself writes it empty, for the entry the user then enters
+    config: |
+      app {}
+    op: {op: add, node: extra}
+    result: |
+      app {
+        extra [:]
+      }
+
+  - name: add an entry to a map with nothing inherited writes a literal
+    config: |
+      app {}
+    op: {op: addEntry, node: extra, key: '"k"', literal: "1"}
+    label: AddEntry extra
+    select: 'extra["k"]'
+    result: |
+      app {
+        extra [k: 1]
+      }
+
+  - name: add an entry that would pass the client's line width wraps the literal, one entry per line
+    config: |
+      app {
+        extra [k: 1, l: 2]
+      }
+    op: {op: addEntry, node: extra, key: '"mmmmmmmm"', literal: "3", lineWidth: 24}
+    select: 'extra["mmmmmmmm"]'
+    result: |
+      app {
+        extra [
+          k: 1
+          l: 2
+          mmmmmmmm: 3
+        ]
+      }
+
+  - name: add an entry to a map that inherits entries puts it
+    config: |
+      app {}
+    op: {op: addEntry, node: env, key: '"C"', literal: '"3"'}
+    select: 'env["C"]'
+    result: |
+      app {
+        env { put [C: "3"] }
+      }
+
+  - name: add the map itself while it inherits entries is refused, naming addEntry
+    config: |
+      app {}
+    op: {op: add, node: env}
+    refused: "'env' is inherited; add to it with addEntry, which keeps the inherited entries"
+
+  - name: add an entry to an empty op record writes a put into it
+    config: |
+      app {
+        env {}
+      }
+    op: {op: addEntry, node: env, key: '"C"', literal: '"3"'}
+    select: 'env["C"]'
+    result: |
+      app {
+        env { put [C: "3"] }
+      }
+
+  - name: add an entry to a written literal
+    config: |
+      app {
+        env ["C": "3"]
+      }
+    op: {op: addEntry, node: env, key: '"D"', literal: '"4"'}
+    select: 'env["D"]'
+    result: |
+      app {
+        env ["C": "3", D: "4"]
+      }
+
+  - name: add an entry to an op record joins its put
+    config: |
+      app {
+        env { put ["C": "3"], remove ["A"] }
+      }
+    op: {op: addEntry, node: env, key: '"D"', literal: '"4"'}
+    select: 'env["D"]'
+    result: |
+      app {
+        env { put ["C": "3", D: "4"], remove ["A"] }
+      }
+
+  - name: add an entry to an op record without a put adds one
+    config: |
+      app {
+        env { remove ["A"] }
+      }
+    op: {op: addEntry, node: env, key: '"D"', literal: '"4"'}
+    select: 'env["D"]'
+    result: |
+      app {
+        env { remove ["A"], put [D: "4"] }
+      }
+
+  - name: add an entry with a scaffolded record value
+    config: |
+      app {}
+    op: {op: addEntry, node: pools, key: '"spare"'}
+    select: 'pools["spare"]'
+    result: |
+      app {
+        pools { put [spare: {}] }
+      }
+
+  - name: add an entry with a symbol key
+    config: |
+      app {}
+    op: {op: addEntry, node: flags, key: ":fast", literal: "true"}
+    select: "flags[:fast]"
+    result: |
+      app {
+        flags [:fast: true]
+      }
+
+  - name: a duplicate key is refused
+    config: |
+      app {}
+    op: {op: addEntry, node: env, key: '"A"', literal: '"9"'}
+    refused: "'env' already has the key \"A\"; set it instead"
+
+  - name: a removed key is refused
+    config: |
+      app {
+        env { remove ["A"] }
+      }
+    op: {op: addEntry, node: env, key: '"A"', literal: '"9"'}
+    refused: "the key \"A\" of 'env' is removed; restore it instead"
+
+  - name: a key of the wrong type is refused
+    config: |
+      app {}
+    op: {op: addEntry, node: env, key: "1", literal: '"9"'}
+    refused: "type mismatch: expected String, got Int"
+  # endregion
+
+  # region set, override and reset on entries
+
+  - name: set an inherited entry writes it through put
+    config: |
+      app {}
+    op: {op: set, node: 'env["A"]', literal: '"9"'}
+    result: |
+      app {
+        env { put ["A": "9"] }
+      }
+
+  - name: override an inherited entry writes its value
+    config: |
+      app {
+        env { put ["C": "3"] }
+      }
+    op: {op: override, node: 'env["B"]'}
+    result: |
+      app {
+        env { put ["C": "3", "B": "2"] }
+      }
+
+  - name: set an own entry replaces its value
+    config: |
+      app {
+        env { put ["A": "9"] }
+      }
+    op: {op: set, node: 'env["A"]', literal: '"8"'}
+    result: |
+      app {
+        env { put ["A": "8"] }
+      }
+
+  - name: reset an own entry that overrides an inherited one brings the inherited value back
+    config: |
+      app {
+        env { put ["A": "9", "C": "3"] }
+      }
+    op: {op: reset, node: 'env["A"]'}
+    result: |
+      app {
+        env { put ["C": "3"] }
+      }
+
+  - name: reset an own entry with nothing under it is refused
+    config: |
+      app {
+        env { put ["C": "3"] }
+      }
+    op: {op: reset, node: 'env["C"]'}
+    refused: "'env[\"C\"]' has no inherited value to go back to; remove it instead"
+
+  - name: set a leaf of an inherited record entry writes the entry through put
+    config: |
+      app {}
+    op: {op: set, node: 'pools["main"].cpu', literal: "4"}
+    result: |
+      app {
+        pools { put ["main": { cpu 4 }] }
+      }
+
+  - name: set a leaf of an inherited record entry under a written literal
+    config: |
+      app {
+        pools ["spare": { cpu 2 }]
+      }
+    op: {op: set, node: 'pools["main"].cpu', literal: "4"}
+    result: |
+      app {
+        pools ["spare": { cpu 2 }, "main": { cpu 4 }]
+      }
+  # endregion
+
+  # region removeElement and restoreElement on entries
+
+  - name: remove an inherited entry removes its key
+    config: |
+      app {}
+    op: {op: removeElement, node: 'env["A"]'}
+    select: 'env["B"]'
+    result: |
+      app {
+        env { remove ["A"] }
+      }
+
+  - name: remove an own entry deletes it
+    config: |
+      app {
+        env { put ["C": "3", "D": "4"] }
+      }
+    op: {op: removeElement, node: 'env["C"]'}
+    select: 'env["D"]'
+    result: |
+      app {
+        env { put ["D": "4"] }
+      }
+
+  - name: remove an own entry that overrides an inherited one also removes the key
+    config: |
+      app {
+        env { put ["A": "9", "C": "3"] }
+      }
+    op: {op: removeElement, node: 'env["A"]'}
+    select: 'env["B"]'
+    result: |
+      app {
+        env { put ["C": "3"], remove ["A"] }
+      }
+
+  - name: remove the only own entry that overrides turns the put into the remove
+    config: |
+      app {
+        env { put ["A": "9"] }
+      }
+    op: {op: removeElement, node: 'env["A"]'}
+    select: 'env["B"]'
+    result: |
+      app {
+        env { remove ["A"] }
+      }
+
+  - name: remove an own record entry that merges an inherited one from a literal
+    config: |
+      app {
+        pools ["main": { cpu 4 }, "spare": { cpu 2 }]
+      }
+    op: {op: removeElement, node: 'pools["main"]'}
+    select: 'pools["spare"]'
+    result: |
+      app {
+        pools { seed ["spare": { cpu 2 }], remove ["main"] }
+      }
+
+  - name: restore a removed entry
+    config: |
+      app {
+        env { put ["C": "3"], remove ["A", "B"] }
+      }
+    op: {op: restoreElement, node: 'env[removed:"B"]'}
+    select: env
+    result: |
+      app {
+        env { put ["C": "3"], remove ["A"] }
+      }
+  # endregion
+
+  # region own
+
+  - name: own a map writes its entries as a reset
+    config: |
+      app {
+        env { put ["C": "3"], remove ["A"] }
+      }
+    op: {op: own, node: env}
+    select: env
+    result: |
+      app {
+        env { reset ["B": "2", "C": "3"] }
+      }
+
+  - name: own a map of records writes the merged values
+    config: |
+      app {
+        pools ["main": { cpu 4 }]
+      }
+    op: {op: own, node: pools}
+    select: pools
+    result: |
+      app {
+        pools { reset ["main": { cpu 4, memory 1024 }] }
+      }
+
+  - name: moving a map entry is refused
+    config: |
+      app {
+        env ["C": "3", "D": "4"]
+      }
+    op: {op: moveElement, node: 'env["C"]', index: 1}
+    refused: "moveElement applies to a list element; 'env[\"C\"]' is a map entry"
+  # endregion

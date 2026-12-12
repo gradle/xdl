@@ -1,0 +1,174 @@
+# A preset's `remove` means remove-if-present (presets-spec §6.4): it drops what it meets where the
+# preset is invoked, and where it meets nothing it drops nothing, with no warning at the invocation
+# and none at composition. The effective definition records such a `remove` as an `unmatched
+# remove:` row (composable-defaults-spec §8). An ambient rule's no-op `remove` still warns, once,
+# at composition, and is recorded the same way.
+
+environment:
+  schemas:
+    - documentName: climate.xdls
+      schema: |
+        root ClimateControl {
+          climateControl {
+            day: Zone?
+            evening: Zone?
+          }
+        }
+        record Zone {
+          rooms: [String]?
+        }
+        extension Night for ClimateControl {
+          night {
+            rooms: [String]?
+            schedule: [String: Int]?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- 1. Nothing appends "kitchen", so `quiet`'s `remove` drops nothing where it is invoked.
+  - name: "a preset's remove that matches nothing does not warn and is recorded"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quiet: night { rooms { remove ["kitchen"], append ["bedroom"] } }
+            ]
+          }
+    config: |
+      climateControl {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          rooms: [String] (composed)
+            [0]: "bedroom" (settings.xdl, settings preset 'quiet')
+            unmatched remove: "kitchen" (settings.xdl, settings preset 'quiet')
+    configWarnings: ""
+  # ---- 2. One preset, two sites: an ambient rule appends "kitchen" to `day` only, so `noKitchen` strikes it
+  # there and drops nothing at `evening`. Only `evening` records it.
+  - name: "the same preset records its remove only at the site where it matches nothing"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              climateControl { day { rooms { append ["kitchen"] } } }
+            ]
+            presets [
+              noKitchen: Zone { rooms { remove ["kitchen"] } }
+            ]
+          }
+    config: |
+      climateControl {
+        day noKitchen {}
+        evening noKitchen {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        day: Zone (config)
+          rooms: [String] (composed)
+            removed: "kitchen" (removed by settings.xdl, settings preset 'noKitchen'; added by settings.xdl, settings)
+        evening: Zone (config)
+          rooms: [String] (composed)
+            unmatched remove: "kitchen" (settings.xdl, settings preset 'noKitchen')
+    configWarnings: ""
+  # ---- 3. A map key: `weekdays` removes the key "sat", which nothing puts.
+  - name: "a preset's remove of a map key that is absent is recorded"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              weekdays: night { schedule { put [mon: 22], remove ["sat"] } }
+            ]
+          }
+    config: |
+      climateControl {
+        weekdays {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          schedule: [String: Int] (composed)
+            "mon": 22 (settings.xdl, settings preset 'weekdays')
+            unmatched remove: "sat" (settings.xdl, settings preset 'weekdays')
+    configWarnings: ""
+  # ---- 4. The control: an ambient rule appends "kitchen", and `quiet`'s `remove` strikes it.
+  - name: "a preset's remove that strikes is in the removed rows"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { rooms { append ["kitchen"] } }
+            ]
+            presets [
+              quiet: night { rooms { remove ["kitchen"] } }
+            ]
+          }
+    config: |
+      climateControl {
+        quiet {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          rooms: [String] (composed)
+            removed: "kitchen" (removed by settings.xdl, settings preset 'quiet'; added by settings.xdl, settings)
+    configWarnings: ""
+  # ---- 5. A bundle's `remove`: `comfort` activates `night` itself and removes a room nothing adds.
+  - name: "a bundle's remove that matches nothing is recorded where the bundle is invoked"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              comfort: climateControl { night { rooms { remove ["attic"] } } }
+            ]
+          }
+    config: |
+      comfort {
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          rooms: [String] (composed)
+            unmatched remove: "attic" (settings.xdl, settings preset 'comfort')
+    configWarnings: ""
+  # ---- 6. An ambient rule's `remove` that strikes nothing is reported once, at composition, not again
+  # where the extension is used, and is recorded there.
+  - name: "an ambient rule's no-op remove is reported at composition only"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Night { rooms { remove ["attic"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings.xdl:3:13:'remove' "attic" in property 'rooms' on extension 'Night' (settings.xdl, settings) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+    config: |
+      climateControl {
+        night {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          rooms: [String] (composed)
+            unmatched remove: "attic" (settings.xdl, settings)
+    configWarnings: ""

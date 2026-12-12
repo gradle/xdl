@@ -1,0 +1,119 @@
+# A record of 17 properties, one more than `LINEAR_SCAN_MAX` in `EvaluatorImpl.kt`.
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Wide {
+          wide {
+            p01: Int
+            p02: Int
+            p03: Int
+            p04: Int
+            p05: Int
+            p06: Int
+            p07: Int
+            p08: Int
+            p09: Int
+            p10: Int
+            p11: Int
+            p12: Int
+            p13: Int
+            p14: Int
+            p15: Int
+            p16: Int
+            p17: Int
+          }
+        }
+
+valid:
+  - name: 17 properties resolve through the hash-index path
+    config: |
+      wide {
+        p01 1
+        p02 2
+        p03 3
+        p04 4
+        p05 5
+        p06 6
+        p07 7
+        p08 8
+        p09 9
+        p10 10
+        p11 11
+        p12 12
+        p13 13
+        p14 14
+        p15 15
+        p16 16
+        p17 17
+      }
+    definition: |
+      wide (root Wide)
+        p01: Int = 1 (config)
+        p02: Int = 2 (config)
+        p03: Int = 3 (config)
+        p04: Int = 4 (config)
+        p05: Int = 5 (config)
+        p06: Int = 6 (config)
+        p07: Int = 7 (config)
+        p08: Int = 8 (config)
+        p09: Int = 9 (config)
+        p10: Int = 10 (config)
+        p11: Int = 11 (config)
+        p12: Int = 12 (config)
+        p13: Int = 13 (config)
+        p14: Int = 14 (config)
+        p15: Int = 15 (config)
+        p16: Int = 16 (config)
+        p17: Int = 17 (config)
+
+invalid:
+  - name: duplicate assignment in a wide record (C5 via hash index)
+    config: |
+      wide {
+        p01 1
+        p02 2
+        p03 3
+        p04 4
+        p05 5
+        p06 6
+        p07 7
+        p08 8
+        p09 9
+        p10 10
+        p11 11
+        p12 12
+        p13 13
+        p14 14
+        p15 15
+        p16 16
+        p17 17
+        p01 99
+      }
+    evalErrors: |
+      config:19:3:property 'p01' is assigned more than once
+
+  - name: unknown property in a wide record (C6 via hash index)
+    config: |
+      wide {
+        p01 1
+        p02 2
+        p03 3
+        p04 4
+        p05 5
+        p06 6
+        p07 7
+        p08 8
+        p09 9
+        p10 10
+        p11 11
+        p12 12
+        p13 13
+        p14 14
+        p15 15
+        p16 16
+        p17 17
+        bogus 99
+      }
+    evalErrors: |
+      config:19:3:unknown property 'bogus'

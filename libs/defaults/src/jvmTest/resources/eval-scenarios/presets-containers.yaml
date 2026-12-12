@@ -1,0 +1,311 @@
+# The merge of an invoked preset's cells with the ambient cells (`docs/specs/presets-spec.md` §6.3), for container
+# cells, an extension that the preset activates, and union cells.
+#
+# The configuration invokes at the `project` layer (`CONFIG_LAYER` in `DefaultsGoldenSpec.kt`), between `settings`
+# and `init` (`HARNESS_LAYERS`). The contributors are named for their roles. `settings.gradle.xdl` writes ambient
+# rules below the invoking layer, and `init.xdl` above it. `plugin-lib` declares the presets at the plugin layer.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Tags { tags: [String]? }
+        trait Deps { deps: [String: String]? }
+        type Channel = Int | String
+        root Lib with Tags & Deps {
+          lib {
+            name: String = "widget"
+            channel: Channel?
+          }
+        }
+        extension Audit for Lib {
+          audit {
+            level: String = "low"
+            detail: String = "none"
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  - name: "container fold-together: settings seeds, a root-headed preset appends"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags ["base"] }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                tags { append ["extra"] }
+              }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        tags: [String] (composed)
+          [0]: "base" (settings.gradle.xdl, settings)
+          [1]: "extra" (plugin-lib, plugin preset 'toolLib')
+
+  - name: "container fold-together: an init-layer contributor orders ABOVE the invoked preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags ["base"] }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                tags { append ["extra"] }
+              }
+            ]
+          }
+      - documentName: init.xdl
+        layer: init
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["fromInit"] } }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        tags: [String] (composed)
+          [0]: "base" (settings.gradle.xdl, settings)
+          [1]: "extra" (plugin-lib, plugin preset 'toolLib')
+          [2]: "fromInit" (init.xdl, init)
+
+  - name: "container fold-together: a config op-record in the invocation body is present and last"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags ["base"] }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                tags { append ["extra"] }
+              }
+            ]
+          }
+    config: |
+      toolLib {
+        tags { append ["cfg"] }
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        tags: [String] (composed)
+          [0]: "base" (settings.gradle.xdl, settings)
+          [1]: "extra" (plugin-lib, plugin preset 'toolLib')
+          [2]: "cfg" (config)
+
+  - name: "container fold-together: a preset put wins the key over a settings put"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [k: "v1"] } }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                deps { put [k: "v2"] }
+              }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        deps: [String: String] (composed)
+          "k": "v2" (plugin-lib, plugin preset 'toolLib'; overrides settings.gradle.xdl, settings)
+
+  - name: "container fold-together: an init put wins the key over the invoked preset"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [k: "v1"] } }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                deps { put [k: "v2"] }
+              }
+            ]
+          }
+      - documentName: init.xdl
+        layer: init
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [k: "v3"] } }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        deps: [String: String] (composed)
+          "k": "v3" (init.xdl, init; overrides settings.gradle.xdl, settings, plugin-lib, plugin preset 'toolLib')
+
+  - name: "container fold-together: a preset reset floors ambient points strictly below it"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["from-settings"] } }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib2: lib {
+                tags { reset ["from-preset"] }
+              }
+            ]
+          }
+      - documentName: init.xdl
+        layer: init
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["from-init"] } }
+            ]
+          }
+    config: "toolLib2 {}"
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        tags: [String] (composed)
+          [0]: "from-preset" (plugin-lib, plugin preset 'toolLib2')
+          [1]: "from-init" (init.xdl, init)
+
+  - name: "per-target overlay: an ambient per-target rule survives beneath a preset-activated extension"
+    # The ambient cell of `level` is at the path from `Lib` into `audit`, and the preset's cell of `detail` at the
+    # extension `Audit` (`docs/specs/composable-defaults-spec.md` §7.2).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              lib { audit { level "high" } }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              auditPlus: audit {
+                detail "extra"
+              }
+            ]
+          }
+    config: |
+      lib {
+        auditPlus {}
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        audit (extension Audit)
+          level: String = "high" (settings default for root lib)
+          detail: String = "extra" (plugin preset 'auditPlus' for extension audit)
+
+  - name: "union stamping: a preset layer supplies the union-typed property"
+    # The preset stamps a `UnionCell` as it stamps a scalar cell (`stampPreset` in `PresetActivation.kt`).
+    contributors:
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                channel 7
+              }
+            ]
+          }
+    config: "toolLib {}"
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        channel: Channel = Int 7 (plugin preset 'toolLib' for root lib)
+
+  - name: "container fold-together: a config reset floors both the ambient default and the preset's own points"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags ["base"] }
+            ]
+          }
+      - documentName: plugin-lib
+        layer: plugin
+        source: |
+          host {
+            presets [
+              toolLib: lib {
+                tags { append ["extra"] }
+              }
+            ]
+          }
+    config: |
+      toolLib {
+        tags { reset ["only"] }
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "widget" (default)
+        tags: [String] (composed)
+          [0]: "only" (config)

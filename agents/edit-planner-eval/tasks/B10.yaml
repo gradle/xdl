@@ -1,0 +1,92 @@
+id: B10
+class: planner-boundary
+title: an argument file and a time zone for the worker
+workspace: orders
+prompt: |
+  The worker should read its JVM flags from config/worker.args instead of listing them in the build,
+  and run in the Europe/Berlin time zone.
+outcome: edit
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :info
+      loggingDestinations [
+        :info: LogToFile { path "logs/worker.log" },
+      ]
+      toolchain LocalJdk {
+        path "/opt/jdk-21"
+        version 21
+      }
+      jvmArgs "config/worker.args"
+      environment { put [TZ: "Europe/Berlin"] }
+      resources {
+        memory 4096
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }
+wrong:
+  - why: writes the environment as a literal map, which replaces any environment seeded below instead of overriding one key
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          jvmArgs "config/worker.args"
+          environment [TZ: "Europe/Berlin"]
+          resources {
+            memory 4096
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+perturb:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "orders"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "sample.jvm" }]
+      dependencyResolutionManagement {
+        repositories [:mavenCentral]
+      }
+      include ["api", "service", "worker", "client"]
+
+      /// Conventions every Java project in this build starts from.
+      defaults [
+        JavaComponent { javaVersion 21 },
+        javaApp {
+          logLevel :warn
+          environment [TZ: "UTC", LANG: "en_US.UTF-8"]
+        },
+        javaLib { publishJavadoc true },
+      ]
+
+      presets [
+        /// # HTTP service
+        /// A long-running service behind the load balancer.
+        httpService: javaApp {
+          port 8443
+          resources {
+            cpu 2
+            memory 2048
+          }
+          jvmArgs ["-XX:+UseZGC"]
+        },
+      ]
+    }

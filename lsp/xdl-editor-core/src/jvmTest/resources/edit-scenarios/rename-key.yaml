@@ -1,0 +1,185 @@
+# See `docs/specs/visual-editor-edits.md` §7.2 and §7.5. `env` gets entries from the plugin, and `extra` and
+# `flags` get nothing.
+schemas:
+  - name: app.xdls
+    text: |
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          env: [String: String]?
+          extra: [String: Int]?
+          flags: [Symbol: Bool]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            env { put ["A": "1", "B": "2"] }
+          }
+        ]
+      }
+
+cases:
+  - name: rename a key in a one-line literal
+    config: |
+      app {
+        extra ["k": 1, "m": 2]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: '"n"'}
+    label: RenameKey ["k"]
+    select: 'extra["n"]'
+    result: |
+      app {
+        extra [n: 1, "m": 2]
+      }
+
+  - name: rename a key in a multi-line literal keeps the value and the comments
+    config: |
+      app {
+        extra [
+          // the count
+          "k": 1, // one
+          "m": 2
+        ]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: '"n"'}
+    select: 'extra["n"]'
+    result: |
+      app {
+        extra [
+          // the count
+          n: 1, // one
+          "m": 2
+        ]
+      }
+
+  - name: rename a key in an op record's put payload
+    config: |
+      app {
+        env { put ["C": "3", "D": "4"] }
+      }
+    op: {op: renameKey, node: 'env["D"]', key: '"E"'}
+    select: 'env["E"]'
+    result: |
+      app {
+        env { put ["C": "3", E: "4"] }
+      }
+
+  - name: rename a key in an op record's reset payload
+    config: |
+      app {
+        env { reset ["C": "3"] }
+      }
+    op: {op: renameKey, node: 'env["C"]', key: '"Z"'}
+    select: 'env["Z"]'
+    result: |
+      app {
+        env { reset [Z: "3"] }
+      }
+
+  - name: a new key with quotes and escapes is written as sent
+    config: |
+      app {
+        extra ["k": 1]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: '"say \"hi\"\t"'}
+    select: 'extra["say \"hi\"\t"]'
+    result: |
+      app {
+        extra ["say \"hi\"\t": 1]
+      }
+
+  - name: rename a symbol key
+    config: |
+      app {
+        flags [:fast: true]
+      }
+    op: {op: renameKey, node: 'flags[:fast]', key: ":slow"}
+    select: 'flags[:slow]'
+    result: |
+      app {
+        flags [:slow: true]
+      }
+
+  # region refusals
+
+  - name: an inherited entry is refused
+    config: |
+      app {}
+    op: {op: renameKey, node: 'env["A"]', key: '"Z"'}
+    refused: "'env[\"A\"]' is inherited; only this document's entries can be renamed"
+
+  - name: an own entry that overrides an inherited one is refused
+    config: |
+      app {
+        env { put ["A": "9"] }
+      }
+    op: {op: renameKey, node: 'env["A"]', key: '"Z"'}
+    refused: "'env[\"A\"]' overrides an inherited entry; renaming it would bring the inherited one back"
+
+  - name: the entry's own key is refused
+    config: |
+      app {
+        extra ["k": 1]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: '"k"'}
+    refused: "'extra[\"k\"]' is already under the key \"k\""
+
+  - name: another live key is refused
+    config: |
+      app {
+        env { put ["C": "3"] }
+      }
+    op: {op: renameKey, node: 'env["C"]', key: '"A"'}
+    refused: "'env' already has the key \"A\""
+
+  - name: a removed key is refused
+    config: |
+      app {
+        env { put ["C": "3"], remove ["A"] }
+      }
+    op: {op: renameKey, node: 'env["C"]', key: '"A"'}
+    refused: "'env' already has a removed entry under the key \"A\"; restore it instead"
+
+  - name: an empty key is refused
+    config: |
+      app {
+        extra ["k": 1]
+      }
+    op: {op: renameKey, node: 'extra["k"]', key: "  "}
+    refused: "renameKey needs a new key for 'extra[\"k\"]'"
+
+  - name: a key of the wrong type is refused with the evaluator's message
+    config: |
+      app {
+        flags [:fast: true]
+      }
+    op: {op: renameKey, node: 'flags[:fast]', key: '"x"'}
+    refused: "type mismatch: expected Symbol, got String"
+
+  - name: a node that is not a map entry is refused
+    config: |
+      app {
+        extra ["k": 1]
+      }
+    op: {op: renameKey, node: extra, key: '"n"'}
+    refused: "renameKey applies to a map entry; 'extra' is a property"
+
+  - name: a removed entry is refused
+    config: |
+      app {
+        env { remove ["A"] }
+      }
+    op: {op: renameKey, node: 'env[removed:"A"]', key: '"Z"'}
+    refused: "'env[removed:\"A\"]' is removed; restore it before renaming it"
+  # endregion

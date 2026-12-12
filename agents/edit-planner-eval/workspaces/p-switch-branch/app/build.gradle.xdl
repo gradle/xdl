@@ -1,0 +1,11 @@
+// The Berlin store.
+app {
+  place {
+    street "Main"
+    label "home"
+    meta {
+      // keep me
+      note "n"
+    }
+  }
+}

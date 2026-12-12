@@ -1,0 +1,65 @@
+# See `README.md`, "Traits" and "Trait Intersections".
+
+- name: trait without block
+  schema: |
+    trait HotReloadable
+  ast: |
+    SchemaFile @1:1
+      Trait "HotReloadable" @1:1
+
+- name: trait with empty block
+  schema: |
+    trait HotReloadable {
+    }
+  ast: |
+    SchemaFile @1:1
+      Trait "HotReloadable" @1:1
+
+- name: trait with property
+  schema: |
+    trait JavaComponent {
+      javaVersion: Int
+    }
+  ast: |
+    SchemaFile @1:1
+      Trait "JavaComponent" @1:1
+        Property "javaVersion" @2:3
+          Primitive Int @2:16
+
+- name: root with single trait
+  schema: |
+    root JavaLibrary with JavaComponent {
+      javaLib {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "JavaLibrary" @1:1
+        traits:
+          Ref "JavaComponent" @1:23
+        Body "javaLib" @2:3
+
+- name: root with trait intersection
+  schema: |
+    root WebApp with JavaComponent & HotReloadable {
+      webApp {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "WebApp" @1:1
+        traits:
+          Ref "JavaComponent" @1:18
+          Ref "HotReloadable" @1:34
+        Body "webApp" @2:3
+
+- name: trait with inline comma-separated properties
+  schema: |
+    trait JavaComponent { javaVersion: Int, vendor: String }
+  ast: |
+    SchemaFile @1:1
+      Trait "JavaComponent" @1:1
+        Property "javaVersion" @1:23
+          Primitive Int @1:36
+        Property "vendor" @1:41
+          Primitive String @1:49

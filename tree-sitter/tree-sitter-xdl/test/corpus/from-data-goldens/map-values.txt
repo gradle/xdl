@@ -1,0 +1,629 @@
+==================
+empty map
+==================
+
+foo {
+  m [:]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value))))
+
+==================
+empty map with surrounding whitespace
+==================
+
+foo {
+  m [ : ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value))))
+
+==================
+empty map with surrounding newlines
+==================
+
+foo {
+  m [
+    :
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value))))
+
+==================
+map with quoted string keys
+==================
+
+foo {
+  m ["a": 1, "b": 2]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (string_literal)
+          value: (int_literal))
+        (map_entry
+          key: (string_literal)
+          value: (int_literal))))))
+
+==================
+map with bare ident keys
+==================
+
+foo {
+  m [a: 1, b: 2]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+map with hyphenated key
+==================
+
+foo {
+  m [groovy-core: "v"]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (string_literal))))))
+
+==================
+map with int keys
+==================
+
+foo {
+  m [0: :cold, 100: :hot]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (int_literal)
+          value: (symbol_literal))
+        (map_entry
+          key: (int_literal)
+          value: (symbol_literal))))))
+
+==================
+map with symbol keys
+==================
+
+foo {
+  m [:cold: 1, :warm: 2]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (symbol_literal)
+          value: (int_literal))
+        (map_entry
+          key: (symbol_literal)
+          value: (int_literal))))))
+
+==================
+map trailing comma
+==================
+
+foo {
+  m [a: 1,]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+map with record values
+==================
+
+foo {
+  libs [acme: {group "a"}]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (anonymous_block
+            (property_assignment
+              name: (identifier)
+              value: (string_literal))))))))
+
+==================
+map with bool keys
+==================
+
+foo {
+  m [true: "t", false: "f"]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (bool_literal)
+          value: (string_literal))
+        (map_entry
+          key: (bool_literal)
+          value: (string_literal))))))
+
+==================
+map with float keys
+==================
+
+foo {
+  m [1.5: "half", 2.25: "more", 3.0: "three"]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (float_literal)
+          value: (string_literal))
+        (map_entry
+          key: (float_literal)
+          value: (string_literal))
+        (map_entry
+          key: (float_literal)
+          value: (string_literal))))))
+
+==================
+map with a bool key in first, middle and last position
+==================
+
+foo {
+  m [
+    true: 1
+    false: 2
+    true: 3
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (bool_literal)
+          value: (int_literal))
+        (map_entry
+          key: (bool_literal)
+          value: (int_literal))
+        (map_entry
+          key: (bool_literal)
+          value: (int_literal))))))
+
+==================
+map with doc comments on bool- and float-keyed entries
+==================
+
+foo {
+  m [
+    /// the on case
+    true: 1,
+    /// the off case
+    false: 0
+  ]
+  n [
+    /// half
+    0.5: "h",
+    /// whole
+    1.0: "w"
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          (doc_comment)
+          key: (bool_literal)
+          value: (int_literal))
+        (map_entry
+          (doc_comment)
+          key: (bool_literal)
+          value: (int_literal))))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          (doc_comment)
+          key: (float_literal)
+          value: (string_literal))
+        (map_entry
+          (doc_comment)
+          key: (float_literal)
+          value: (string_literal))))))
+
+==================
+nested map keyed by bool and float
+==================
+
+foo {
+  m [true: [1.5: :a, 2.5: :b], false: [0.5: :c]]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (bool_literal)
+          value: (map_value
+            (map_entry
+              key: (float_literal)
+              value: (symbol_literal))
+            (map_entry
+              key: (float_literal)
+              value: (symbol_literal))))
+        (map_entry
+          key: (bool_literal)
+          value: (map_value
+            (map_entry
+              key: (float_literal)
+              value: (symbol_literal))))))))
+
+==================
+map mixing every non-compound key kind with comma and newline separators
+==================
+
+foo {
+  m [
+    ident: 1, "str": 2
+    :sym: 3,
+    4: 4
+    true: 5, 5.5: 6
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (string_literal)
+          value: (int_literal))
+        (map_entry
+          key: (symbol_literal)
+          value: (int_literal))
+        (map_entry
+          key: (int_literal)
+          value: (int_literal))
+        (map_entry
+          key: (bool_literal)
+          value: (int_literal))
+        (map_entry
+          key: (float_literal)
+          value: (int_literal))))))
+
+==================
+map with raw string keys
+==================
+
+foo {
+  m [r"a\b": 1, r"c": 2]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (raw_string_literal)
+          value: (int_literal))
+        (map_entry
+          key: (raw_string_literal)
+          value: (int_literal))))))
+
+==================
+compound keys at first middle and last position
+==================
+
+foo {
+  m [{a 1}: 10, [2]: 20, [3: 4]: 30]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (anonymous_block
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))
+        (map_entry
+          key: (list_value
+            (int_literal))
+          value: (int_literal))
+        (map_entry
+          key: (map_value
+            (map_entry
+              key: (int_literal)
+              value: (int_literal)))
+          value: (int_literal))))))
+
+==================
+typed-record and compound-head keys
+==================
+
+foo {
+  m [Rec {a 1}: 10, A & B {b 2}: 20]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (named_block
+            name: (scope_expr
+              (identifier))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))
+        (map_entry
+          key: (named_block
+            name: (scope_expr
+              (identifier)
+              (identifier))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))))))
+
+==================
+compound keys mixed with literal keys
+==================
+
+foo {
+  m [
+    plain: 1
+    {a 1}: 2
+    "quoted": 3
+    [4]: 5
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (anonymous_block
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))
+        (map_entry
+          key: (string_literal)
+          value: (int_literal))
+        (map_entry
+          key: (list_value
+            (int_literal))
+          value: (int_literal))))))
+
+==================
+doc comments on compound-keyed entries
+==================
+
+foo {
+  m [
+    /// the record key
+    {a 1}: 10,
+    /// the list key
+    [2]: 20
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          (doc_comment)
+          key: (anonymous_block
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))
+        (map_entry
+          (doc_comment)
+          key: (list_value
+            (int_literal))
+          value: (int_literal))))))
+
+==================
+multi-line block key with newline separators inside it
+==================
+
+foo {
+  m [
+    Rec {
+      a 1
+      b 2
+    }: 10
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (named_block
+            name: (scope_expr
+              (identifier))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal))
+            (property_assignment
+              name: (identifier)
+              value: (int_literal)))
+          value: (int_literal))))))

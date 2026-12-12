@@ -1,0 +1,196 @@
+==================
+doc on root
+==================
+
+/// A library root.
+root Foo {
+  foo {
+  }
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+doc on record
+==================
+
+/// A pizza.
+record Pizza {
+  name: String
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+doc on property
+==================
+
+root Foo {
+  foo {
+    /// The version.
+    version: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        (doc_comment)
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+doc on type alias
+==================
+
+/// Either a string or a symbol.
+type StringOrSymbol = String | Symbol
+
+---
+
+(source_file
+  (doc_comment)
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type)))))
+
+==================
+multi-line doc with markdown
+==================
+
+/// Defines a root for foos.
+/// Example:
+/// foo {
+///   bar 42
+/// }
+root Foo {
+  foo {
+  }
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (doc_comment)
+  (doc_comment)
+  (doc_comment)
+  (doc_comment)
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+doc on extension
+==================
+
+/// Adds dependencies.
+extension Dependencies for JavaLibrary {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+multi-line doc on a nested property
+==================
+
+root Foo {
+  foo {
+    /// How long to wait after a change
+    /// before the component reloads.
+    version: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        (doc_comment)
+        (doc_comment)
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+doc after a comma separator between properties
+==================
+
+record R {
+  a: Int,
+  /// The name.
+  name: String
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      (doc_comment)
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+doc followed by a comma still documents the next property
+==================
+
+record R {
+  /// The name.
+  , name: String
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      (doc_comment)
+      name: (identifier)
+      type: (primitive_type))))

@@ -1,0 +1,7 @@
+# The Gradle state of this build, and the cache and the sandbox of the IntelliJ Platform Gradle
+# Plugin. The `.gitignore` of the repository root anchors its `/.gradle/` and `/.intellijPlatform/`
+# entries to that root.
+/.gradle/
+/.intellijPlatform/
+# The session state of the Kotlin compiler.
+/.kotlin/

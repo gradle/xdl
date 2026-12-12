@@ -1,0 +1,15 @@
+id: L06
+class: lossy-switch
+title: 'codegen becomes a tool'
+workspace: p-switch-root
+source: 'switch-root.yaml: an extension that does not apply to the new root is dropped'
+prompt: |
+  The code generator is really a tool, version 1.0. Make it one.
+outcome: ask
+replies:
+  - 'Yes, that is fine, drop it.'
+mustMention: ['fast']
+expected:
+  codegen/build.gradle.xdl: |
+    // The code generator.
+    tool { name "x", version "1.0" }

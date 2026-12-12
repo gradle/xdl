@@ -1,0 +1,9 @@
+id: X04
+class: refusal
+title: 'a preset cycle'
+workspace: p-presets
+source: 'presets.yaml: setHead refuses a head whose refinements come back to the preset'
+prompt: |
+  In settings, make the base preset build on squad.
+outcome: decline
+mustMention: ['cycle|loop', 'base → squad → team → base']

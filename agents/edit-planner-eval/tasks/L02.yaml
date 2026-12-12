@@ -1,0 +1,15 @@
+id: L02
+class: lossy-switch
+title: 'the gateway as a service: its port does not fit'
+workspace: p-switch-root
+source: 'switch-root.yaml: a value the new type does not take is dropped as an incompatible type'
+prompt: |
+  Make the gateway a service instead of an application.
+outcome: ask
+replies:
+  - 'Yes, go ahead without the port.'
+mustMention: ['port']
+expected:
+  gateway/build.gradle.xdl: |
+    // The gateway.
+    svc { }

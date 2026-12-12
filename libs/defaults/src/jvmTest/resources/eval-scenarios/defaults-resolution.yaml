@@ -1,0 +1,244 @@
+# The errors of a rule head: an unknown name, a bare name that several declarations match, and a record in a trait
+# intersection. The declarations that match a bare name can be of several kinds or packages
+# (`docs/specs/defaults-as-typed-data.md` §3.1). A qualified head resolves each ambiguity, as `qualified-heads.yaml`
+# shows. The file also holds an unknown property in a rule body, and a conflict at one specificity that a configuration
+# reaches.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        trait Testable { runTests: Bool? }
+        root JavaLibrary with Component {
+          javaLibrary {
+            name: String
+            version: String = "1.0"
+            javaVersion: Int = 8
+          }
+        }
+        root JavaApp with Component & Testable {
+          javaApp {
+            name: String
+            javaVersion: Int = 8
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+invalid:
+  - name: a bare head matching a root, a trait, AND an extension block name is ambiguous (no entry form left to disambiguate)
+    schemas:
+      - documentName: x.xdls
+        schema: |
+          package x
+          trait widget { wt: Bool? }
+          root widgetT with widget {
+            widget {
+              name: String
+              label: String?
+            }
+          }
+          extension widgetE for widget { widget { we: Int? } }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          widget { label "tmpl" }
+        ]
+      }
+    config: |
+      widget { name "cfg" }
+    defaultsErrors: |
+      defaults:3:5:ambiguous target 'widget' in a defaults rule; it matches x.widget, x.widgetE, x.widgetT — qualify the name to disambiguate
+
+  - name: the same bare head is ambiguous regardless of which single kind's property the rule sets (formerly the trait was reached via a 'for' entry)
+    schemas:
+      - documentName: x.xdls
+        schema: |
+          package x
+          trait widget { wt: Bool? }
+          root widgetT with widget {
+            widget {
+              name: String
+              label: String?
+            }
+          }
+          extension widgetE for widget { widget { we: Int? } }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          widget { wt true }
+        ]
+      }
+    config: |
+      widget { name "cfg" }
+    defaultsErrors: |
+      defaults:3:5:ambiguous target 'widget' in a defaults rule; it matches x.widget, x.widgetE, x.widgetT — qualify the name to disambiguate
+
+  - name: unknown root scope suggests the nearest block name
+    defaults: |
+      host {
+        defaults [
+          javaLibraryX { javaVersion 17 }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    defaultsErrors: |
+      defaults:3:5:unknown target 'javaLibraryX' in a defaults rule; did you mean one of 'javaLibrary', 'JavaLibrary'?
+
+  - name: unknown property in a defaults body suggests the nearest declared name
+    defaults: |
+      host {
+        defaults [
+          javaLibrary { javaVersionX 17 }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    defaultsErrors: |
+      defaults:3:19:property 'javaVersionX' is not declared on root 'javaLibrary'; did you mean 'javaVersion'?
+
+  - name: same-specificity same-property defaults conflict poisons the cell (warns + per-project error)
+    # Each of `JavaApp` and `JavaLibrary` has a poisoned cell and a warning, since both carry `Component`. The
+    # configuration reaches the cell of `JavaLibrary`, and does not set the optional `publishJavadoc`
+    # (`docs/specs/composable-defaults-spec.md` §2).
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+          Component { publishJavadoc false }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    defaultsWarnings: |
+      defaults:4:17:conflicting defaults for property 'publishJavadoc' on root 'JavaApp': trait Component = true and trait Component = false (defined at the same specificity)
+      defaults:4:17:conflicting defaults for property 'publishJavadoc' on root 'JavaLibrary': trait Component = true and trait Component = false (defined at the same specificity)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'publishJavadoc' on 'javaLibrary': trait Component = true and trait Component = false (defined at the same specificity); set it explicitly to resolve the conflict
+
+  - name: trait name matching multiple packages is ambiguous
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          trait Dup { da: Bool? }
+          root Ta with Dup { ta { name: String } }
+          extension ExtA for Dup { shared { p: Int? } }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          trait Dup { db: Bool? }
+          root Tb with Dup { tb { name: String } }
+          extension ExtB for Dup { shared { q: Int? } }
+    defaults: |
+      host {
+        defaults [
+          Dup { da true }
+        ]
+      }
+    config: |
+      ta { name "x" }
+    defaultsErrors: |
+      defaults:3:5:ambiguous target 'Dup' in a defaults rule; it matches a.Dup, b.Dup — qualify the name to disambiguate
+
+  - name: extension block name matching multiple packages is ambiguous
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          trait Dup { da: Bool? }
+          root Ta with Dup { ta { name: String } }
+          extension ExtA for Dup { shared { p: Int? } }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          trait Dup { db: Bool? }
+          root Tb with Dup { tb { name: String } }
+          extension ExtB for Dup { shared { q: Int? } }
+    defaults: |
+      host {
+        defaults [
+          shared { p 1 }
+        ]
+      }
+    config: |
+      ta { name "x" }
+    defaultsErrors: |
+      defaults:3:5:ambiguous target 'shared' in a defaults rule; it matches a.ExtA, b.ExtB — qualify the name to disambiguate
+
+  - name: a name matching both a trait and a record is ambiguous
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          trait Dup { da: Bool? }
+      - documentName: b.xdls
+        schema: |
+          package b
+          record Dup { db: Bool? }
+          root Tb { tb { name: String } }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          Dup { db true }
+        ]
+      }
+    config: |
+      tb { name "x" }
+    defaultsErrors: |
+      defaults:3:5:ambiguous target 'Dup' in a defaults rule; it matches a.Dup, b.Dup — qualify the name to disambiguate
+
+  - name: a record cannot be combined in a trait intersection
+    schemas:
+      - documentName: s.xdls
+        schema: |
+          package s
+          trait Component { c: Bool? }
+          record Library { ref: String? }
+          root App with Component { app { name: String } }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          Library & Component { ref "1.0" }
+        ]
+      }
+    config: |
+      app { name "x" }
+    defaultsErrors: |
+      defaults:3:5:record 'Library' cannot be combined in a trait intersection

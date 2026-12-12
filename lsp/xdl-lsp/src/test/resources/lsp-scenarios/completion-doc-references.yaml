@@ -1,0 +1,380 @@
+# See `docs/specs/xdls-doc-references.md` §5.
+cases:
+  - name: Cursor after `[` in a doc offers the enclosing decl's members then the decls in scope
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [<CURSOR>
+          record Cake {
+            /// How many centimetres.
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedCompletions:
+      - label: size
+        kind: Property
+        detail: "Int — Cake"
+        sortText: "0size"
+        documentation: "How many centimetres."
+      - label: Bakery
+        kind: Class
+        detail: "root"
+        sortText: "1Bakery"
+        documentation: "The place."
+      - label: Cake
+        kind: Struct
+        detail: "record"
+        sortText: "1Cake"
+
+  - name: Cursor after `[Decl.` in a doc offers that declaration's members
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Cake {
+            /// How many centimetres.
+            size: Int
+            flavour: String
+          }
+
+          /// As wide as [Cake.<CURSOR>
+          record Tray {
+            width: Int
+          }
+    expectedCompletions:
+      - label: flavour
+        kind: Property
+        detail: "String — Cake"
+        sortText: "0flavour"
+        noDocumentation: true
+      - label: size
+        kind: Property
+        detail: "Int — Cake"
+        sortText: "0size"
+        documentation: "How many centimetres."
+
+  - name: Cursor after `[Decl.` offers trait-supplied properties too
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Sized {
+            /// The measured size.
+            size: Int
+          }
+
+          record Cake with Sized {
+            flavour: String
+          }
+
+          /// As wide as [Cake.<CURSOR>
+          record Tray {
+            width: Int
+          }
+    expectedCompletions:
+      - label: flavour
+        kind: Property
+        detail: "String — Cake"
+        sortText: "0flavour"
+      - label: size
+        kind: Property
+        detail: "Int — Cake (from Sized)"
+        sortText: "0size"
+        documentation: "The measured size."
+
+  - name: Cursor after `[Union.` offers the union's named branches
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            Int |
+            /// A named size.
+            Label
+
+          record Label { text: String }
+
+          /// One of [Size.<CURSOR>
+          record Cake { size: Size }
+    expectedCompletions:
+      - label: Int
+        kind: Field
+        detail: "branch of Size"
+        sortText: "0Int"
+      - label: Label
+        kind: Field
+        detail: "branch of Size"
+        sortText: "0Label"
+        documentation: "A named size."
+
+  - name: Cursor after `[Union.` offers the shapes of its structural branches
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            /// Several centimetres.
+            [Int] |
+            /// Centimetres by name.
+            [String: Int] |
+            Label
+
+          record Label { text: String }
+
+          /// One of [Size.<CURSOR>
+          record Cake { size: Size }
+    expectedCompletions:
+      - label: "Label"
+        kind: Field
+        detail: "branch of Size"
+        sortText: "0Label"
+      - label: "[:]"
+        kind: Field
+        detail: "[String: Int] — branch of Size"
+        sortText: "0[:]"
+        documentation: "Centimetres by name."
+      - label: "[]"
+        kind: Field
+        detail: "[Int] — branch of Size"
+        sortText: "0[]"
+        documentation: "Several centimetres."
+
+  - name: Cursor inside a half-typed shape offers only the shapes
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            [Int] |
+            [String: Int] |
+            Label
+
+          record Label { text: String }
+
+          /// One of [Size.[<CURSOR>
+          record Cake { size: Size }
+    expectedCompletions:
+      - label: "[:]"
+        kind: Field
+        detail: "[String: Int] — branch of Size"
+        sortText: "0[:]"
+      - label: "[]"
+        kind: Field
+        detail: "[Int] — branch of Size"
+        sortText: "0[]"
+
+  - name: Cursor after `[extension:` offers extensions and their block names
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Reloadable { marker: Bool }
+
+          /// Reloads on change.
+          extension HotReload for Reloadable {
+            hotReload {
+              enabled: Bool
+            }
+          }
+
+          /// Toggle with [extension:<CURSOR>
+          root App with Reloadable {
+            app {
+              name: String
+            }
+          }
+    expectedCompletions:
+      - label: HotReload
+        kind: Class
+        detail: "extension"
+        sortText: "1HotReload"
+      - label: hotReload
+        kind: Class
+        detail: "extension blockName of HotReload"
+        sortText: "1hotReload"
+
+  - name: Cursor after `[root:` offers roots and their block names
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [root:<CURSOR>
+          record Cake {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedCompletions:
+      - label: Bakery
+        kind: Class
+        detail: "root"
+        sortText: "1Bakery"
+      - label: bakery
+        kind: Class
+        detail: "root blockName of Bakery"
+        sortText: "1bakery"
+
+  - name: A partial name inside a doc reference filters the candidates
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [Bak<CURSOR>
+          record Cake {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedCompletions:
+      - label: Bakery
+        kind: Class
+        detail: "root"
+        sortText: "1Bakery"
+
+  - name: The target half of a two-part doc reference completes like a shortcut one
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [the shop][Bak<CURSOR>
+          record Cake {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedCompletions:
+      - label: Bakery
+        kind: Class
+        detail: "root"
+        sortText: "1Bakery"
+
+  - name: An imported package's declarations are offered inside a doc reference
+    docs:
+      - uri: file:///lib.xdls
+        text: |
+          package lib
+
+          /// A dependency.
+          record Dep {
+            name: String
+          }
+      - uri: file:///app.xdls
+        text: |
+          package app
+
+          import lib
+
+          /// Holds a [<CURSOR>
+          record Box {
+            dep: Dep
+          }
+    expectedCompletions:
+      - label: dep
+        kind: Property
+        detail: "Dep — app.Box"
+        sortText: "0dep"
+      - label: Box
+        kind: Struct
+        detail: "record (app)"
+        sortText: "1Box"
+      - label: Dep
+        kind: Struct
+        detail: "record (lib)"
+        sortText: "1Dep"
+        documentation: "A dependency."
+
+  - name: A name two imported packages both declare is not offered
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+
+          record Shared { x: Int }
+      - uri: file:///b.xdls
+        text: |
+          package b
+
+          record Shared { y: Int }
+      - uri: file:///app.xdls
+        text: |
+          package app
+
+          import a
+          import b
+
+          /// Holds a [<CURSOR>
+          record Box {
+            n: Int
+          }
+    expectedCompletions:
+      - label: n
+        kind: Property
+        detail: "Int — app.Box"
+        sortText: "0n"
+      - label: Box
+        kind: Struct
+        detail: "record (app)"
+        sortText: "1Box"
+
+  - name: Plain doc-comment prose offers nothing, snippets included
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by <CURSOR>
+          record Cake {
+            size: Int
+          }
+    expectedCompletions: []
+
+  - name: An escaped bracket in a doc comment opens no reference
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by \[<CURSOR>
+          record Cake {
+            size: Int
+          }
+    expectedCompletions: []
+
+  - name: Cursor after `[Union.` offers branches composed in from a nested alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Small =
+            /// A plain number.
+            Int |
+            /// Words.
+            String
+
+          type Size = Small | Bool
+
+          /// One of [Size.<CURSOR>
+          record Cake { size: Size }
+    expectedCompletions:
+      - label: Bool
+        kind: Field
+        detail: "branch of Size"
+        sortText: "0Bool"
+        noDocumentation: true
+      - label: Int
+        kind: Field
+        detail: "branch of Size"
+        sortText: "0Int"
+        documentation: "A plain number."
+      - label: String
+        kind: Field
+        detail: "branch of Size"
+        sortText: "0String"
+        documentation: "Words."

@@ -1,0 +1,104 @@
+# See `docs/specs/visual-editor-model.md` §11.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      /// # Named things
+      trait Named {
+        name: String?
+      }
+
+      trait Versioned {
+        version: String?
+      }
+
+      /// # Application
+      /// An application.
+      root App with Named & Versioned {
+        app {
+          port: Int = 8080
+          res: Res?
+          tags: [String]?
+          env: [String: String]?
+        }
+      }
+
+      /// # Fast mode
+      extension Fast for App {
+        fast {
+          level: Int = 1
+        }
+      }
+
+      root Host {
+        host {
+          title: String?
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+cases:
+  - name: a repeated rule's duplicate property carries the redundant-default warning
+    config: |
+      host {
+        defaults [
+          app { port 1 }
+          app { port 1 }
+        ]
+      }
+    model: |
+      host  root Host  ACTIVE
+        title: String?  NOT_SET
+        defaults: [default]?  SET_HERE  (config)  {slot}
+          [0]  rule app → root App "Application"  SET_HERE  (config)
+            port: Int  SET_HERE  = 1  (config)
+            res: Res?  NOT_SET
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+          [1]  rule app → root App "Application"  SET_HERE  (config)
+            port: Int  SET_HERE  = 1  (config)
+              ? redundant default for property 'port' on root 'App': root app = 1 repeats an identical contribution at the same specificity (W-DEFAULT-REDUNDANT)
+            res: Res?  NOT_SET
+            tags: [String]?  NOT_SET  ops: seed, prepend, append, remove, reset, restrict
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+        presets: [String: default]?  NOT_SET  {slot}
+      heads defaults: app root "Application", host root, fast extension "Fast mode", Res record, Named trait "Named things", Versioned trait
+      heads presets: app root "Application", host root, fast extension "Fast mode", Res record
+      roots: app "Application", host
+  - name: a rule's remove that matches nothing carries the no-op warning on its op
+    config: |
+      host {
+        defaults [
+          app { tags { remove ["x"] } }
+        ]
+      }
+    model: |
+      host  root Host  ACTIVE
+        title: String?  NOT_SET
+        defaults: [default]?  SET_HERE  (config)  {slot}
+          [0]  rule app → root App "Application"  SET_HERE  (config)
+            port: Int  NOT_SET
+            res: Res?  NOT_SET
+            tags: [String]?  SET_HERE  (config)  ops: seed, prepend, append, remove, reset, restrict
+              ? 'remove' "x" in property 'tags' on root 'App' (config.xdl, project) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+              remove  op  SET_HERE  (config)  {removable}
+                [0]: String  SET_HERE  = "x"  (config)  {removable}
+            env: [String: String]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            name: String?  NOT_SET
+            version: String?  NOT_SET
+            +fast "Fast mode"  extension Fast  AVAILABLE
+        presets: [String: default]?  NOT_SET  {slot}
+      heads defaults: app root "Application", host root, fast extension "Fast mode", Res record, Named trait "Named things", Versioned trait
+      heads presets: app root "Application", host root, fast extension "Fast mode", Res record
+      roots: app "Application", host

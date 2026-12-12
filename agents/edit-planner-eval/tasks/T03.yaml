@@ -1,0 +1,60 @@
+id: T03
+class: concurrent-edit
+title: the user edits the worker between two requests
+workspace: orders
+prompt: |
+  Give the worker 8 GB of heap.
+outcome: edit
+replies:
+  - "Also run it on port 9091."
+beforeReply:
+  - worker/build.gradle.xdl:
+      - from: "  logLevel :info\n"
+        to: "  logLevel :info\n  encoding \"UTF-8\"\n"
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :info
+      encoding "UTF-8"
+      loggingDestinations [
+        :info: LogToFile { path "logs/worker.log" },
+      ]
+      toolchain LocalJdk {
+        path "/opt/jdk-21"
+        version 21
+      }
+      port 9091
+      jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+      resources {
+        memory 8192
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }
+wrong:
+  - why: writes the second change from its own copy of the file, losing the encoding the user added in between
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          port 9091
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 8192
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }

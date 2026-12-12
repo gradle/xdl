@@ -1,0 +1,469 @@
+# See `docs/specs/composable-defaults-spec.md` §7.2.
+#
+# `Outer` names its three carriers in its `for` clause, and not through the trait `Svc`, which `Solo` does not carry.
+# A rule headed by `Svc` then reaches only some of the carriers of `Outer`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Svc { placeholder: Bool? }
+        record Dep {
+          version: String = "0"
+        }
+        root SvcA with Svc {
+          svcA {
+            name: String
+            dep: Dep?
+          }
+        }
+        root SvcB with Svc {
+          svcB {
+            name: String
+            dep: Dep?
+          }
+        }
+        root Solo {
+          solo {
+            name: String
+          }
+        }
+        extension Outer for SvcA & SvcB & Solo {
+          outer {
+          }
+        }
+        extension Inner for Outer {
+          inner {
+            x: Int = 0
+          }
+        }
+        extension Other for Outer {
+          other {
+            y: Int = 0
+          }
+        }
+        extension Deeper for Inner {
+          deeper {
+            z: Int = 0
+          }
+        }
+        extension DepExt for Dep {
+          depExt {
+            w: Int = 0
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # region The worked example
+  # The extension half of the worked example of `docs/specs/composable-defaults-spec.md` §7.2, three rules at three
+  # lengths of path over one leaf, read by three configurations.
+
+  - name: "the worked example: the longest matching path supplies the leaf"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+              outer { inner { x 3 } }
+              inner { x 5 }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 1 (settings default for root svcA)
+
+  - name: "the worked example: a sibling carrier falls through to the extension-headed rule"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+              outer { inner { x 3 } }
+              inner { x 5 }
+            ]
+          }
+    config: |
+      svcB { name "b" outer { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 3 (settings default for extension outer)
+
+  - name: "the worked example: no intermediate activation means no nested activation"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+              outer { inner { x 3 } }
+              inner { x 5 }
+            ]
+          }
+    config: |
+      svcB { name "b" }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+  # endregion
+
+  # region Path length and head rank
+  # A longer path written by a trait head, of the least specific rank, and a shorter one by an extension head
+  # (`docs/specs/composable-defaults-spec.md` §7.2).
+
+  - name: "a longer path outranks a shorter one whatever the two heads' ranks"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Svc { outer { inner { x 1 } } }
+              outer { inner { x 3 } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 1 (settings default for trait Svc)
+
+  - name: "the shorter path still rules where the longer one does not reach"
+    # `Solo` carries no trait, and `Outer` applies to it.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Svc { outer { inner { x 1 } } }
+              outer { inner { x 3 } }
+            ]
+          }
+    config: |
+      solo { name "s" outer { } }
+    definition: |
+      solo (root Solo)
+        name: String = "s" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 3 (settings default for extension outer)
+  # endregion
+
+  # region Paths of one length
+  # The same path on `svcA` is written in a rule with a root head and in a rule with a trait head.
+
+  - name: "equal-length paths are separated by head rank"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+              Svc { outer { inner { x 2 } } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 1 (settings default for root svcA)
+
+  - name: "the sibling carrier reads the trait head's own path"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+              Svc { outer { inner { x 2 } } }
+            ]
+          }
+    config: |
+      svcB { name "b" }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 2 (settings default for trait Svc)
+  # endregion
+
+  # region Activation presence
+  # Two rules activate two extensions at two lengths of path (`docs/specs/composable-defaults-spec.md` §7.2).
+
+  - name: "activation presence unions every matching suffix"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { } } }
+              outer { other { } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 0 (default)
+          other (extension Other)
+            y: Int = 0 (default)
+
+  - name: "the sibling carrier sees only the suffix that matches it"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { } } }
+              outer { other { } }
+            ]
+          }
+    config: |
+      svcB { name "b" outer { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          other (extension Other)
+            y: Int = 0 (default)
+  # endregion
+
+  # region A path of three steps
+  # The path `(SvcA, [outer:Outer, inner:Inner, deeper:Deeper])` is written in one rule.
+
+  - name: "a depth-3 path materializes the whole chain from defaults"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { deeper { z 1 } } } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 0 (default)
+            deeper (extension Deeper)
+              z: Int = 1 (settings default for root svcA)
+
+  - name: "a depth-3 path does not reach a sibling that spells the same two activations"
+    # The configuration of `svcB` writes the two activations, and its chain starts at `SvcB`.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { deeper { z 1 } } } }
+            ]
+          }
+    config: |
+      svcB { name "b" outer { inner { } } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 0 (default)
+  # endregion
+
+  # region An activation in a record body
+  # A rule activates `depExt` in the body of `dep`, at the path `(SvcA, [dep:Dep, depExt:DepExt])`.
+  # `rule-paths.yaml` has the rule headed by `Dep`.
+
+  - name: "a record body is a step, so the activation does not reach a sibling root's record"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { depExt { w 1 } } }
+            ]
+          }
+    config: |
+      svcB { name "b" dep { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        dep: Dep (config)
+          version: String = "0" (default)
+
+  - name: "the rule's own carrier materializes the record and its named activation together"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { dep { depExt { w 1 } } }
+            ]
+          }
+    config: |
+      svcA { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        dep: Dep (settings default for root svcA)
+          version: String = "0" (default)
+          depExt (extension DepExt)
+            w: Int = 1 (settings default for root svcA)
+  # endregion
+
+  # region Presets
+  # The paths of the layer of an extension-headed preset start at the extension
+  # (`docs/specs/composable-defaults-spec.md` §7.2). The layer reaches only the activation that invokes the preset
+  # (`docs/specs/presets-spec.md` §6.4).
+
+  - name: "an extension-headed preset's layer is keyed from the extension and matches by suffix"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              fast: outer { inner { x 9 } }
+            ]
+          }
+    config: |
+      svcB { name "b" fast { } }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 9 (settings preset 'fast' for extension outer)
+
+  - name: "a preset layer does not reach an activation that did not invoke it"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              fast: outer { inner { x 9 } }
+            ]
+          }
+    config: |
+      svcA { name "a" outer { } }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          (empty)
+
+  - name: "a preset layer wins over a longer ambient path at the same leaf"
+    # The leaf is written in an ambient rule with a longer path than the layer of the preset
+    # (`docs/specs/presets-spec.md` §6.3).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcA { outer { inner { x 1 } } }
+            ]
+            presets [
+              fast: outer { inner { x 9 } }
+            ]
+          }
+    config: |
+      svcA { name "a" fast { } }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 9 (settings preset 'fast' for extension outer)
+  # endregion
+
+  # region An activation-position reference
+  # `svcPack` references `fast` at an activation position, and the paths of the layer of `fast` start at the carrier
+  # (`docs/specs/composable-defaults-spec.md` §7.2).
+
+  - name: "an activation-position reference re-roots the referenced layer under its carrier"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcB { outer { } }
+            ]
+            presets [
+              fast: outer { inner { x 9 } }
+              svcPack: svcA { fast { } }
+            ]
+          }
+    config: |
+      svcPack { name "a" }
+    definition: |
+      svcA (root SvcA)
+        name: String = "a" (config)
+        outer (extension Outer)
+          inner (extension Inner)
+            x: Int = 9 (settings preset 'fast' for extension outer)
+
+  - name: "a re-rooted reference layer does not leak onto another carrier's ambient activation"
+    # An activation of `outer` on another carrier, which the path of the layer would reach if its root stayed `Outer`.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              svcB { outer { } }
+            ]
+            presets [
+              fast: outer { inner { x 9 } }
+              svcPack: svcA { fast { } }
+            ]
+          }
+    config: |
+      svcB { name "b" }
+    definition: |
+      svcB (root SvcB)
+        name: String = "b" (config)
+        outer (extension Outer)
+          (empty)
+  # endregion

@@ -1,0 +1,10 @@
+settings {
+  rootProject {
+    name "platform"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["core", "gateway", "codegen", "util"]
+}

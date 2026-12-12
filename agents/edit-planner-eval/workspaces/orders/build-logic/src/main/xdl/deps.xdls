@@ -1,0 +1,38 @@
+package sample.deps
+
+import sample.jvm
+
+/// # Dependencies
+/// Libraries this component compiles and runs against.
+extension Dependencies for JavaComponent {
+  dependencies {
+    /// # API
+    /// Dependencies exposed to consumers.
+    api: [DependencyNotation]?
+    /// # Implementation
+    /// Dependencies used internally only.
+    implementation: [DependencyNotation]?
+  }
+}
+
+/// # Dependency
+type DependencyNotation =
+  /// # Catalog reference
+  /// A version catalog entry such as `:libs.guava`.
+  Symbol |
+  /// # Coordinates
+  /// A `group:name:version` string.
+  String |
+  /// # Rich dependency
+  /// A dependency with options: whether it is transitive, and why it is needed.
+  Dependency
+
+/// # Rich dependency
+record Dependency {
+  /// # Notation
+  on: String
+  /// # Transitive
+  transitive: Bool = true
+  /// # Reason
+  because: String?
+}

@@ -1,0 +1,721 @@
+# Rules in a `[default]` slot (`docs/specs/visual-editor-edits.md` §8), with the regions of §8.3a and §8.3b. The
+# document hosts rules for itself, as a settings file does.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      trait Named {
+        name: String?
+      }
+
+      trait Versioned {
+        version: String?
+      }
+
+      root App with Named & Versioned {
+        app {
+          port: Int = 8080
+          res: Res?
+          tags: [String]?
+          env: [String: String]?
+          defaults: [default]?
+        }
+      }
+
+      extension Fast for App {
+        fast {
+          level: Int = 1
+        }
+      }
+
+cases:
+  - name: addRule appends a rule to a multi-line list
+    config: |
+      app {
+        defaults [
+          app { port 9 }
+        ]
+      }
+    op: {op: addRule, node: defaults, head: Res}
+    result: |
+      app {
+        defaults [
+          app { port 9 }
+          Res {}
+        ]
+      }
+    label: Add rule Res
+    select: defaults[1]
+
+  - name: addRule at the start goes above the first rule's comments
+    config: |
+      app {
+        defaults [
+          // ports
+          app { port 9 }
+        ]
+      }
+    op: {op: addRule, node: defaults, head: Res, at: start}
+    result: |
+      app {
+        defaults [
+          Res {}
+          // ports
+          app { port 9 }
+        ]
+      }
+    select: defaults[0]
+
+  - name: addRule after an index in a one-line list
+    config: |
+      app {
+        defaults [app { port 9 }, Res { cpu 2 }]
+      }
+    op: {op: addRule, node: defaults, head: "Named & Versioned", index: 0}
+    result: |
+      app {
+        defaults [app { port 9 }, Named & Versioned {}, Res { cpu 2 }]
+      }
+    select: defaults[1]
+
+  - name: addRule writes an unwritten slot
+    config: |
+      app {
+        port 1
+      }
+    op: {op: addRule, node: defaults, head: app}
+    result: |
+      app {
+        port 1
+        defaults [app {}]
+      }
+    select: defaults[0]
+
+  - name: addRule into an empty list
+    config: |
+      app {
+        defaults []
+      }
+    op: {op: addRule, node: defaults, head: fast}
+    result: |
+      app {
+        defaults [fast {}]
+      }
+    select: defaults[0]
+
+  - name: addRule refuses a head that does not resolve
+    config: |
+      app {
+        defaults []
+      }
+    op: {op: addRule, node: defaults, head: nope}
+    refused: unknown target 'nope' in a defaults rule
+
+  - name: addRule refuses a repeated trait
+    config: |
+      app {
+        defaults []
+      }
+    op: {op: addRule, node: defaults, head: "Named & Named"}
+    refused: "'Named & Named' repeats 'Named'; '&' is idempotent, so each trait may appear once"
+
+  - name: addRule refuses an index with no rule
+    config: |
+      app {
+        defaults [app { port 9 }]
+      }
+    op: {op: addRule, node: defaults, head: Res, index: 3}
+    refused: "'defaults' has no rule 3 to add after; its rules are 0..0"
+
+  - name: addRule refuses a node that is no slot
+    config: |
+      app {
+        port 1
+      }
+    op: {op: addRule, node: port, head: Res}
+    refused: "addRule applies to a [default] slot; 'port' is a property"
+
+  - name: removeRule deletes the rule's lines with its doc comment
+    config: |
+      app {
+        defaults [
+          /// Faster.
+          app { port 9 }
+          Res { cpu 2 } // two
+        ]
+      }
+    op: {op: removeRule, node: "defaults[0]"}
+    result: |
+      app {
+        defaults [
+          Res { cpu 2 } // two
+        ]
+      }
+    select: 'defaults[0]'
+
+  - name: removeRule of the last rule leaves an empty list
+    config: |
+      app {
+        defaults [app { port 9 }]
+      }
+    op: {op: removeRule, node: "defaults[0]"}
+    result: |
+      app {
+        defaults []
+      }
+    select: defaults
+
+  - name: removeRule in a one-line list removes one separator
+    config: |
+      app {
+        defaults [app { port 9 }, Res { cpu 2 }]
+      }
+    op: {op: removeRule, node: "defaults[1]"}
+    result: |
+      app {
+        defaults [app { port 9 }]
+      }
+    select: defaults
+
+  - name: moveRule moves whole lines with their comments
+    config: |
+      app {
+        defaults [
+          app { port 9 }
+          // the record
+          Res { cpu 2 }
+        ]
+      }
+    op: {op: moveRule, node: "defaults[1]", index: 0}
+    result: |
+      app {
+        defaults [
+          // the record
+          Res { cpu 2 }
+          app { port 9 }
+        ]
+      }
+    select: defaults[0]
+
+  - name: moveRule in a one-line list
+    config: |
+      app {
+        defaults [app { port 9 }, Res { cpu 2 }, fast { level 2 }]
+      }
+    op: {op: moveRule, node: "defaults[0]", index: 2}
+    result: |
+      app {
+        defaults [Res { cpu 2 }, fast { level 2 }, app { port 9 }]
+      }
+    select: defaults[2]
+
+  - name: moveRule refuses its own index
+    config: |
+      app {
+        defaults [app { port 9 }, Res { cpu 2 }]
+      }
+    op: {op: moveRule, node: "defaults[1]", index: 1}
+    refused: "'defaults[1]' is already at 1"
+
+  - name: setHead keeps what the new scope declares and drops the rest
+    config: |
+      app {
+        defaults [
+          app {
+            port 9
+            name "n"
+            fast { level 2 }
+          }
+        ]
+      }
+    op: {op: setHead, node: "defaults[0]", head: Named}
+    result: |
+      app {
+        defaults [
+          Named {
+            name "n"
+          }
+        ]
+      }
+    dropped: [port, fast]
+    added: []
+    label: Set the head of [0] to Named
+
+  - name: setHead refuses the current head
+    config: |
+      app {
+        defaults [app { port 9 }]
+      }
+    op: {op: setHead, node: "defaults[0]", head: app}
+    refused: "'defaults[0]' already has the head 'app'"
+
+  - name: a set in a rule body changes the document's own value, which the rule reaches
+    config: |
+      app {
+        defaults [
+          app { port 9 }
+        ]
+      }
+    op: {op: set, node: "defaults[0].port", literal: "10"}
+    result: |
+      app {
+        defaults [
+          app { port 10 }
+        ]
+      }
+
+  - name: an add in a rule body inserts into the rule
+    config: |
+      app {
+        defaults [
+          app {
+            port 9
+          }
+        ]
+      }
+    op: {op: add, node: "defaults[0].res"}
+    result: |
+      app {
+        defaults [
+          app {
+            port 9
+            res {}
+          }
+        ]
+      }
+
+  - name: a reset in a rule body deletes the assignment and the document's value goes back
+    config: |
+      app {
+        defaults [app { port 9, name "n" }]
+      }
+    op: {op: reset, node: "defaults[0].port"}
+    result: |
+      app {
+        defaults [app { name "n" }]
+      }
+
+  - name: activate in a rule body writes the extension into the rule
+    config: |
+      app {
+        defaults [app {}]
+      }
+    op: {op: activate, node: "defaults[0].fast"}
+    result: |
+      app {
+        defaults [app {
+          fast {}
+        }]
+      }
+
+  # region Container op payloads
+  - name: a payload element of a container op in a rule is set
+    config: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    op: {op: set, node: "defaults[0].tags{0}[0]", literal: "\"q\""}
+    result: |
+      app {
+        defaults [app { tags { append ["q"] } }]
+      }
+    select: defaults[0].tags{0}[0]
+
+  - name: a payload element the element type rejects is refused
+    config: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    op: {op: set, node: "defaults[0].tags{0}[0]", literal: "1"}
+    refused: "type mismatch: expected String, got Int"
+
+  - name: an element is added after one of a payload
+    config: |
+      app {
+        defaults [app { tags { append ["p", "r"] } }]
+      }
+    op: {op: addElement, node: "defaults[0].tags{0}[0]", literal: "\"q\"", index: 0}
+    result: |
+      app {
+        defaults [app { tags { append ["p", "q", "r"] } }]
+      }
+    select: defaults[0].tags{0}[1]
+
+  - name: an element is added to the end of a rule's seed literal with its starting value
+    config: |
+      app {
+        defaults [app { tags ["p"] }]
+      }
+    op: {op: addElement, node: "defaults[0].tags{0}"}
+    result: |
+      app {
+        defaults [app { tags ["p", ""] }]
+      }
+    select: defaults[0].tags{0}[1]
+
+  - name: a payload element is removed, the last one leaving the literal empty
+    config: |
+      app {
+        defaults [app { tags { append ["p", "q"] } }]
+      }
+    op: {op: removeElement, node: "defaults[0].tags{0}[1]"}
+    result: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    select: defaults[0].tags{0}
+
+  - name: the only payload element removed leaves the payload empty
+    config: |
+      app {
+        defaults [app { tags ["p"] }]
+      }
+    op: {op: removeElement, node: "defaults[0].tags{0}[0]"}
+    result: |
+      app {
+        defaults [app { tags [] }]
+      }
+    select: defaults[0].tags{0}
+
+  - name: a payload element is moved
+    config: |
+      app {
+        defaults [app { tags ["p", "q", "r"] }]
+      }
+    op: {op: moveElement, node: "defaults[0].tags{0}[0]", index: 2}
+    result: |
+      app {
+        defaults [app { tags ["q", "r", "p"] }]
+      }
+    select: defaults[0].tags{0}[2]
+
+  - name: a payload element on its own line is moved with its line
+    config: |
+      app {
+        defaults [app {
+          tags [
+            "p"
+            "q"
+          ]
+        }]
+      }
+    op: {op: moveElement, node: "defaults[0].tags{0}[1]", index: 0}
+    result: |
+      app {
+        defaults [app {
+          tags [
+            "q"
+            "p"
+          ]
+        }]
+      }
+    select: defaults[0].tags{0}[0]
+
+  - name: a payload entry of a map op in a rule is set
+    config: |
+      app {
+        defaults [app { env { put [a: "1"] } }]
+      }
+    op: {op: set, node: "defaults[0].env{0}[\"a\"]", literal: "\"2\""}
+    result: |
+      app {
+        defaults [app { env { put [a: "2"] } }]
+      }
+
+  - name: an entry is added to a map op in a rule
+    config: |
+      app {
+        defaults [app { env { put [a: "1"] } }]
+      }
+    op: {op: addEntry, node: "defaults[0].env{0}", key: "\"b\"", literal: "\"2\""}
+    result: |
+      app {
+        defaults [app { env { put [a: "1", b: "2"] } }]
+      }
+    select: defaults[0].env{0}["b"]
+
+  - name: a key a map op already has is refused
+    config: |
+      app {
+        defaults [app { env { put [a: "1"] } }]
+      }
+    op: {op: addEntry, node: "defaults[0].env{0}", key: "\"a\"", literal: "\"2\""}
+    refused: "'defaults[0].env{0}' already has the key \"a\"; set it instead"
+
+  - name: a payload entry's key is renamed
+    config: |
+      app {
+        defaults [app { env { put [a: "1"] } }]
+      }
+    op: {op: renameKey, node: "defaults[0].env{0}[\"a\"]", key: "\"b\""}
+    result: |
+      app {
+        defaults [app { env { put [b: "1"] } }]
+      }
+    select: defaults[0].env{0}["b"]
+
+  - name: a payload entry is removed, the only one leaving the map empty
+    config: |
+      app {
+        defaults [app { env [a: "1"] }]
+      }
+    op: {op: removeElement, node: "defaults[0].env{0}[\"a\"]"}
+    result: |
+      app {
+        defaults [app { env [:] }]
+      }
+    select: defaults[0].env{0}
+
+  - name: an element cannot be added to a map op, nor an entry to a list op
+    config: |
+      app {
+        defaults [app { env { put [a: "1"] } }]
+      }
+    op: {op: addElement, node: "defaults[0].env{0}"}
+    refused: "the op 'put' of 'defaults[0].env' is a map; add an entry instead"
+
+  - name: an entry added from a rule's map row goes into its one op
+    config: |
+      app {
+        defaults [app {
+          env [:]
+        }]
+      }
+    op: {op: addEntry, node: "defaults[0].env", key: "\"A\"", literal: "\"1\""}
+    result: |
+      app {
+        defaults [app {
+          env [A: "1"]
+        }]
+      }
+    select: defaults[0].env{0}["A"]
+
+  - name: an element added from a rule's list row goes into its single op record op
+    config: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    op: {op: addElement, node: "defaults[0].tags", literal: "\"q\""}
+    result: |
+      app {
+        defaults [app { tags { append ["p", "q"] } }]
+      }
+    select: defaults[0].tags{0}[1]
+
+  - name: an add on a rule's container with several ops needs the op named
+    config: |
+      app {
+        defaults [app { tags { append ["p"], remove ["r"] } }]
+      }
+    op: {op: addElement, node: "defaults[0].tags", literal: "\"q\""}
+    refused: "'defaults[0].tags' has several ops (append, remove); add to one of them"
+
+  - name: an add on a rule's unwritten container writes it as a literal
+    config: |
+      app {
+        defaults [app {
+          port 1
+        }]
+      }
+    op: {op: addElement, node: "defaults[0].tags", literal: "\"q\""}
+    result: |
+      app {
+        defaults [app {
+          port 1
+          tags ["q"]
+        }]
+      }
+    select: defaults[0].tags{0}[0]
+
+  - name: an entry added to a rule's unwritten map writes it as a literal
+    config: |
+      app {
+        defaults [app {
+          port 1
+        }]
+      }
+    op: {op: addEntry, node: "defaults[0].env", key: "\"A\""}
+    result: |
+      app {
+        defaults [app {
+          port 1
+          env [A: ""]
+        }]
+      }
+    select: defaults[0].env{0}["A"]
+  # endregion
+
+  # region Container ops as items
+  - name: addOp on a rule's literal container keeps it as the seed and adds the op
+    config: |
+      app {
+        defaults [app { tags ["p"] }]
+      }
+    op: {op: addOp, node: "defaults[0].tags", opName: append}
+    result: |
+      app {
+        defaults [app { tags { seed ["p"], append [] } }]
+      }
+    select: defaults[0].tags{1}
+
+  - name: addOp on an unwritten container writes the op record
+    config: |
+      app {
+        defaults [app {
+          port 1
+        }]
+      }
+    op: {op: addOp, node: "defaults[0].env", opName: put}
+    result: |
+      app {
+        defaults [app {
+          port 1
+          env { put [:] }
+        }]
+      }
+    select: defaults[0].env{0}
+
+  - name: addOp after an op of an op record
+    config: |
+      app {
+        defaults [app { tags { append ["p"], remove ["r"] } }]
+      }
+    op: {op: addOp, node: "defaults[0].tags", opName: prepend, index: 0}
+    result: |
+      app {
+        defaults [app { tags { append ["p"], prepend [], remove ["r"] } }]
+      }
+    select: defaults[0].tags{1}
+
+  - name: a map's remove op lists keys, so it starts as a list
+    config: |
+      app {
+        defaults [app { env { put [a: "1"] } }]
+      }
+    op: {op: addOp, node: "defaults[0].env", opName: remove}
+    result: |
+      app {
+        defaults [app { env { put [a: "1"], remove [] } }]
+      }
+    select: defaults[0].env{1}
+
+  - name: a second seal op is refused, while any other op may repeat
+    config: |
+      app {
+        defaults [app { tags { append ["p"], reset ["r"] } }]
+      }
+    op: {op: addOp, node: "defaults[0].tags", opName: restrict}
+    refused: "'defaults[0].tags' cannot take 'restrict' now; it can take prepend, append, remove"
+
+  - name: an op the container has may be added again
+    config: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    op: {op: addOp, node: "defaults[0].tags", opName: append}
+    result: |
+      app {
+        defaults [app { tags { append ["p"], append [] } }]
+      }
+    select: defaults[0].tags{1}
+
+  - name: an op that is not the type's is refused
+    config: |
+      app {
+        defaults [app { tags ["p"] }]
+      }
+    op: {op: addOp, node: "defaults[0].tags", opName: put}
+    refused: "'put' is not an op of 'defaults[0].tags'; its ops are seed, prepend, append, remove, reset, restrict"
+
+  - name: removeOp removes the op; the only one takes the container with it
+    config: |
+      app {
+        defaults [app { tags { append ["p"], remove ["r"] } }]
+      }
+    op: {op: removeOp, node: "defaults[0].tags{1}"}
+    result: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    select: defaults[0].tags
+
+  - name: removeOp on a container's only op removes the container from the rule
+    config: |
+      app {
+        defaults [app {
+          port 1
+          tags ["p"]
+        }]
+      }
+    op: {op: removeOp, node: "defaults[0].tags{0}"}
+    result: |
+      app {
+        defaults [app {
+          port 1
+        }]
+      }
+    select: defaults[0].tags
+
+  - name: moveOp reorders the ops
+    config: |
+      app {
+        defaults [app { tags { append ["p"], remove ["r"], prepend ["q"] } }]
+      }
+    op: {op: moveOp, node: "defaults[0].tags{2}", index: 0}
+    result: |
+      app {
+        defaults [app { tags { prepend ["q"], append ["p"], remove ["r"] } }]
+      }
+    select: defaults[0].tags{0}
+
+  - name: a container op itself is still set as a whole
+    config: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    op: {op: set, node: "defaults[0].tags{0}", literal: "[\"q\"]"}
+    refused: "'defaults[0].tags{0}' is a container op of a rule; add to it, or set or reset 'defaults[0].tags' as a whole"
+
+  - name: a container in a rule body is set as a whole
+    config: |
+      app {
+        defaults [app { tags { append ["p"] } }]
+      }
+    op: {op: set, node: "defaults[0].tags", literal: "[\"q\"]"}
+    result: |
+      app {
+        defaults [app { tags ["q"] }]
+      }
+
+  - name: a remove on a rule-body container applies to its items, not the container
+    config: |
+      app {
+        defaults [app { tags ["p"] }]
+      }
+    op: {op: removeElement, node: "defaults[0].tags"}
+    refused: "'defaults[0].tags' is in a rule body; its container is set or reset as a whole"
+  # endregion
+
+  - name: a slot takes rules, not a literal
+    config: |
+      app {
+        defaults []
+      }
+    op: {op: set, node: defaults, literal: "[]"}
+    refused: "'defaults' holds rules; add them with addRule"
+
+  - name: a reset of the slot removes every rule and what they gave
+    config: |
+      app {
+        port 1
+        defaults [app { tags ["p"] }]
+      }
+    op: {op: reset, node: defaults}
+    result: |
+      app {
+        port 1
+      }

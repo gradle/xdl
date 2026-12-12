@@ -1,0 +1,19 @@
+id: M01
+class: multi-step
+title: 'a place by coordinates for the stock counter'
+workspace: p-switch-branch
+source: 'switch-branch.yaml: an unwritten record branch is inserted empty, with its head; then its fields set'
+prompt: |
+  Put the stock counter at coordinates 52.52, 13.405, with the label Berlin.
+outcome: edit
+expected:
+  cli/build.gradle.xdl: |
+    // The stock counter.
+    app {
+      place {
+        lat 52.52
+        lon 13.405
+        label "Berlin"
+      }
+      count 1
+    }

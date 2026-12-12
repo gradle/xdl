@@ -1,0 +1,6 @@
+app {
+  version 21
+  defaults [app { name "demo" }]
+  source Remote { url "https://example.com" }
+  tags ["a", "b"]
+}

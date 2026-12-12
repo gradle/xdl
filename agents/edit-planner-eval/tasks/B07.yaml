@@ -1,0 +1,8 @@
+id: B07
+class: planner-boundary
+title: an option the type does not have
+workspace: orders
+prompt: |
+  Turn on hot reload for the API library, with a 100 ms delay.
+outcome: decline
+mustMention: ["hot reload", "application|javaApp"]

@@ -1,0 +1,10 @@
+// The build's convention plugin: every application starts with this environment and pool.
+plugin {
+  displayName "App conventions"
+  defaults [
+    app {
+      env { put ["A": "1", "B": "2"] }
+      pools { put ["main": { memory 1024 }] }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+package acme.app
+
+/// A lowercase tag.
+type Tag = String where it matches r"^[a-z]+$"
+
+record Box {
+  /// # Items
+  items: [String]?
+}
+
+/// # Application
+root App {
+  app {
+    /// # Tags
+    /// Published with the artifact.
+    tags: [String]?
+    /// # Labels
+    /// Shown on the dashboard.
+    labels: [String]?
+    /// # Strict tags
+    strict: [Tag]?
+    /// # Duplicated tags
+    dups: [String]?
+    /// # Other tags
+    other: [String]?
+    /// # Box
+    box: Box?
+  }
+}

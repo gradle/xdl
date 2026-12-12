@@ -1,0 +1,7 @@
+root M {
+  m {
+    switches: [Bool: String]
+    ratios: [Float: Symbol]
+    mixed: [String: Int]
+  }
+}

@@ -1,0 +1,226 @@
+# The source of a composed container (`docs/specs/visual-editor-model.md` §6). The properties get these
+# contributions:
+#
+# - `tags` and `env` get a seed from the plugin, which the seed of the config replaces;
+# - `extra` and `flags` get elements from the plugin, which are kept;
+# - `pools` gets a leaf from the plugin, which is merged into an entry written in the config.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          port: Int?
+          tags: [String]?
+          labels: [String]?
+          extra: [String]?
+          env: [String: String]?
+          flags: [String: Bool]?
+          pools: [String: Res]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            port 9090
+            tags ["p"]
+            extra { append ["e"] }
+            env ["A": "1"]
+            flags { put ["fast": true] }
+            pools { put ["main": { memory 1024 }] }
+          }
+        ]
+      }
+
+cases:
+  - name: a seed that replaces the plugin seed is written here
+    config: |
+      app {
+        tags ["c"]
+        env ["B": "2"]
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  SET_HERE  (config)
+          [0]: String  SET_HERE  = "c"  (config)  {seed removable}
+        labels: [String]?  NOT_SET
+        extra: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "e"  (plugin default)  {append removable}
+        env: [String: String]?  SET_HERE  (config)
+          ["B"]: String  SET_HERE  = "2"  (config)  {removable}
+        flags: [String: Bool]?  INHERITED  (plugin default)
+          ["fast"]: Bool  INHERITED  = true  (plugin default)  {removable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: an op record nobody else contributes to is written here
+    config: |
+      app {
+        labels { append ["x"] }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {seed removable}
+        labels: [String]?  SET_HERE  (config)
+          [0]: String  SET_HERE  = "x"  (config)  {append removable}
+        extra: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "e"  (plugin default)  {append removable}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+        flags: [String: Bool]?  INHERITED  (plugin default)
+          ["fast"]: Bool  INHERITED  = true  (plugin default)  {removable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: surviving plugin elements and entries keep the container composed
+    config: |
+      app {
+        extra ["c"]
+        flags ["slow": false]
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {seed removable}
+        labels: [String]?  NOT_SET
+        extra: [String]?  SET_HERE  (composed)
+          [0]: String  SET_HERE  = "c"  (config)  {seed removable}
+          [1]: String  INHERITED  = "e"  (plugin default)  {append removable}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+        flags: [String: Bool]?  SET_HERE  (composed)
+          ["fast"]: Bool  INHERITED  = true  (plugin default)  {removable}
+          ["slow"]: Bool  SET_HERE  = false  (config)  {removable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: a removed plugin element keeps the container composed
+    config: |
+      app {
+        extra {
+          append ["c"]
+          remove ["e"]
+        }
+        flags {
+          put ["slow": false]
+          remove ["fast"]
+        }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {seed removable}
+        labels: [String]?  NOT_SET
+        extra: [String]?  SET_HERE  (composed)
+          [0]: String  SET_HERE  = "c"  (config)  {append removable}
+          [removed]: String  REMOVED  = "e"  (plugin default)  {restorable}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+        flags: [String: Bool]?  SET_HERE  (composed)
+          ["slow"]: Bool  SET_HERE  = false  (config)  {removable}
+          "fast": Bool  REMOVED  (plugin default)  {restorable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: a reset that discards the plugin elements is written here
+    config: |
+      app {
+        extra { reset [] }
+        flags { reset ["slow": false] }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {seed removable}
+        labels: [String]?  NOT_SET
+        extra: [String]?  SET_HERE  (config)
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+        flags: [String: Bool]?  SET_HERE  (config)
+          ["slow"]: Bool  SET_HERE  = false  (config)  {removable}
+        pools: [String: Res]?  INHERITED  (plugin default)
+          ["main"]: Res  INHERITED  (plugin default)  {removable}
+            cpu: Int  INHERITED  = 1  (schema default)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: a map entry whose record merges a plugin leaf keeps the map composed
+    config: |
+      app {
+        pools ["main": { cpu 4 }]
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {seed removable}
+        labels: [String]?  NOT_SET
+        extra: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "e"  (plugin default)  {append removable}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+        flags: [String: Bool]?  INHERITED  (plugin default)
+          ["fast"]: Bool  INHERITED  = true  (plugin default)  {removable}
+        pools: [String: Res]?  SET_HERE  (composed)
+          ["main"]: Res  SET_HERE  (config)  {removable}
+            cpu: Int  SET_HERE  = 4  (config)
+            memory: Int  INHERITED  = 1024  (plugin default)
+      roots: app, host
+
+  - name: a map entry whose record only config and the schema fill is written here
+    config: |
+      app {
+        pools {
+          reset ["spare": { cpu 2 }]
+        }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int?  INHERITED  = 9090  (plugin default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {seed removable}
+        labels: [String]?  NOT_SET
+        extra: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "e"  (plugin default)  {append removable}
+        env: [String: String]?  INHERITED  (plugin default)
+          ["A"]: String  INHERITED  = "1"  (plugin default)  {removable}
+        flags: [String: Bool]?  INHERITED  (plugin default)
+          ["fast"]: Bool  INHERITED  = true  (plugin default)  {removable}
+        pools: [String: Res]?  SET_HERE  (config)
+          ["spare"]: Res  SET_HERE  (config)  {removable}
+            cpu: Int  SET_HERE  = 2  (config)
+            memory: Int  INHERITED  = 512  (schema default)
+      roots: app, host

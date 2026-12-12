@@ -1,0 +1,27 @@
+id: S07
+class: written-value
+title: 'billing without the fast start'
+workspace: p-blocks
+source: 'blocks.yaml: deactivate removes the line with its doc run and trailing comment'
+prompt: |
+  Billing doesn't need the fast start any more. Take it out.
+outcome: edit
+expected:
+  billing/build.gradle.xdl: |
+    // Billing.
+    app {
+      a 1
+      b "x"
+    }
+wrong:
+  - why: 'keeps the fast start on, only with no delay'
+    files:
+      billing/build.gradle.xdl: |
+        // Billing.
+        app {
+          a 1
+          /// Go fast.
+          /// Really.
+          fast { delay 0 } // tuned
+          b "x"
+        }

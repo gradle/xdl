@@ -1,0 +1,641 @@
+# A refinement overrides its base with what its body names (presets-spec §17.2/§17.3, #213): the
+# inherited plane has two levels, a preset referenced in the body above the base a head refines. So
+# written > referenced > refined, consulted only where layers and authority are silent.
+
+environment:
+  schemas:
+    - documentName: climate.xdls
+      schema: |
+        root ClimateControl {
+          climateControl {
+            thermals: Thermals?
+            zones: [String]?
+          }
+        }
+        type Thermals = Heating | Cooling
+        record Heating {
+          upTo: Int
+          fanSpeed: Int?
+          overshoot: Int?
+          fan: Fan?
+          rooms: [String]?
+        }
+        record Cooling {
+          downTo: Int
+        }
+        record Fan {
+          speed: Int
+          quiet: Bool?
+        }
+        extension Night for ClimateControl {
+          night {
+            setback: Int = 2
+            rooms: [String]?
+          }
+        }
+        root Host {
+          host {
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- P1. the puzzler, A: the refinement's `warm` overrides its base's `hot` where they disagree; `hot`'s other values and the base's own stay
+  - name: "P1"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              relaxedWarm: relaxedHot {
+                thermals warm {}
+              }
+            ]
+          }
+    config: |
+      relaxedWarm {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (settings preset 'relaxedWarm' for root climateControl)
+          upTo: Int = 25 (settings preset 'warm' for record Heating)
+          fanSpeed: Int = 3 (plugin preset 'hot' for record Heating)
+          overshoot: Int = 2 (plugin preset 'relaxedHot' for root climateControl)
+    configWarnings: ""
+  # ---- P2. the puzzler, B: re-invoking `hot`, applied in the base, composes and warns that `warm` ranks above it
+  - name: "P2"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              relaxedWarm: relaxedHot {
+                thermals warm {}
+              }
+            ]
+          }
+    config: |
+      relaxedWarm {
+        thermals hot {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 25 (settings preset 'warm' for record Heating)
+          fanSpeed: Int = 3 (plugin preset 'hot' for record Heating)
+          overshoot: Int = 2 (plugin preset 'relaxedHot' for root climateControl)
+    configWarnings: |
+      config:2:12:preset 'warm' is still applied here by preset 'relaxedWarm', in place of the 'hot' that preset 'relaxedHot' applies, since 'relaxedWarm' refines 'relaxedHot'; use 'warm { … }' instead of 'hot { … }' to avoid confusion
+  # ---- P3. re-invoking `warm`, the most specific preset, composes without a warning
+  - name: "P3"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              relaxedWarm: relaxedHot {
+                thermals warm {}
+              }
+            ]
+          }
+    config: |
+      relaxedWarm {
+        thermals warm {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 25 (settings preset 'warm' for record Heating)
+          fanSpeed: Int = 3 (plugin preset 'hot' for record Heating)
+          overshoot: Int = 2 (plugin preset 'relaxedHot' for root climateControl)
+    configWarnings: ""
+  # ---- P4. naming the record type warns and names `warm` alone
+  - name: "P4"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              relaxedWarm: relaxedHot {
+                thermals warm {}
+              }
+            ]
+          }
+    config: |
+      relaxedWarm {
+        thermals Heating {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 25 (settings preset 'warm' for record Heating)
+          fanSpeed: Int = 3 (plugin preset 'hot' for record Heating)
+          overshoot: Int = 2 (plugin preset 'relaxedHot' for root climateControl)
+    configWarnings: |
+      config:2:12:preset 'warm' is still applied here by preset 'relaxedWarm'; use 'warm { … }' instead of 'Heating { … }' to avoid confusion
+  # ---- P5. a literal in the reference's body still beats both planes
+  - name: "P5"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              relaxedWarm: relaxedHot {
+                thermals warm { upTo 27 }
+              }
+            ]
+          }
+    config: |
+      relaxedWarm {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (settings preset 'relaxedWarm' for root climateControl)
+          upTo: Int = 27 (settings preset 'relaxedWarm' for root climateControl)
+          fanSpeed: Int = 3 (plugin preset 'hot' for record Heating)
+          overshoot: Int = 2 (plugin preset 'relaxedHot' for root climateControl)
+    configWarnings: ""
+  # ---- P6. a refinement of a refinement: each level's own reference overrides everything below it
+  - name: "P6"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              relaxedWarm: relaxedHot {
+                thermals warm {}
+              }
+              mild: Heating { upTo 20 }
+              relaxedMild: relaxedWarm {
+                thermals mild {}
+              }
+            ]
+          }
+    config: |
+      relaxedMild {
+        thermals warm {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 20 (settings preset 'mild' for record Heating)
+          fanSpeed: Int = 3 (plugin preset 'hot' for record Heating)
+          overshoot: Int = 2 (plugin preset 'relaxedHot' for root climateControl)
+    configWarnings: |
+      config:2:12:preset 'mild' is still applied here by preset 'relaxedMild', in place of the 'warm' that preset 'relaxedWarm' applies, since 'relaxedMild' refines 'relaxedWarm'; use 'mild { … }' instead of 'warm { … }' to avoid confusion
+  # ---- P7. lists: the base's reference appends "a", the refinement's reference appends "b" at the same list; ordered base then refinement, no conflict
+  - name: "P7"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              ha: Heating { upTo 30, rooms { append ["a"] } }
+              bundle: climateControl {
+                thermals ha {}
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hb: Heating { upTo 30, rooms { append ["b"] } }
+              refined: bundle {
+                thermals hb {}
+              }
+            ]
+          }
+    config: |
+      refined {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (settings preset 'refined' for root climateControl)
+          upTo: Int = 30 (settings preset 'hb' for record Heating)
+          rooms: [String] (composed)
+            [0]: "a" (plugin.xdl, plugin preset 'ha')
+            [1]: "b" (settings.xdl, settings preset 'hb')
+    configWarnings: ""
+  # ---- P8. lists: the refinement's reference removes what the base's reference appended; it now strikes
+  - name: "P8"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              ha: Heating { upTo 30, rooms { append ["a"] } }
+              bundle: climateControl {
+                thermals ha {}
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hr: Heating { upTo 30, rooms { remove ["a"] } }
+              refined: bundle {
+                thermals hr {}
+              }
+            ]
+          }
+    config: |
+      refined {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (settings preset 'refined' for root climateControl)
+          upTo: Int = 30 (settings preset 'hr' for record Heating)
+          rooms: [String] (composed)
+            removed: "a" (removed by settings.xdl, settings preset 'hr'; added by plugin.xdl, plugin preset 'ha')
+    configWarnings: ""
+  # ---- P9. an activation: the base activates `night` through `quiet`, the refinement through `loud`; `loud` wins `setback`
+  - name: "P9"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              quiet: night { setback 4 }
+              calm: climateControl {
+                quiet {}
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              loud: night { setback 1 }
+              lively: calm {
+                loud {}
+              }
+            ]
+          }
+    config: |
+      lively {}
+    definition: |
+      climateControl (root ClimateControl)
+        night (extension Night)
+          setback: Int = 1 (settings preset 'loud' for extension night)
+    configWarnings: ""
+  # ---- P10. a union branch: the base references a `Heating` preset, the refinement a `Cooling` one; the refinement's branch wins, nothing of `Heating` leaks
+  - name: "P10"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30, fanSpeed 3 }
+              relaxedHot: climateControl {
+                thermals hot { overshoot 2 }
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              cool: Cooling { downTo 18 }
+              relaxedCool: relaxedHot {
+                thermals cool {}
+              }
+            ]
+          }
+    config: |
+      relaxedCool {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Cooling (settings preset 'relaxedCool' for root climateControl)
+          downTo: Int = 18 (settings preset 'cool' for record Cooling)
+    configWarnings: ""
+  # ---- P12. The innermost invocation ranks above the presets applied before it: the config invokes `breezy` at
+  # `thermals` inside `hotAndOften`. `breezy` refines `fanny`, which puts `loudFan` at `fan`, while the
+  # bundle's `hot` puts `quietFan` there. `loudFan`'s speed wins and `quietFan`'s other value stays, and
+  # naming `loudFan` composes without a warning, though it came through a refinement and `quietFan` did not
+  - name: "P12"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quietFan: Fan { speed 1, quiet true }
+              loudFan: Fan { speed 5 }
+              hot: Heating { upTo 30, fan quietFan {} }
+              hotAndOften: climateControl {
+                thermals hot {}
+              }
+              fanny: Heating { upTo 30, fan loudFan {} }
+              breezy: fanny {}
+            ]
+          }
+    config: |
+      hotAndOften {
+        thermals breezy {
+          fan loudFan {}
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 30 (settings preset 'fanny' for record Heating)
+          fan: Fan (config)
+            speed: Int = 5 (settings preset 'loudFan' for record Fan)
+            quiet: Bool = true (settings preset 'quietFan' for record Fan)
+    configWarnings: ""
+  # ---- P12b. P12 naming `quietFan`, the outer preset's: it is applied, so this composes, and warns that
+  # `loudFan`, which the innermost invocation applied, ranks above it.
+  # `thermals` inside `hotAndOften`. `breezy` refines `fanny`, which puts `loudFan` at `fan`, while the
+  # bundle's `hot` puts `quietFan` there. `loudFan`'s speed wins and `quietFan`'s other value stays, and
+  # naming `loudFan` composes without a warning, though it came through a refinement and `quietFan` did not
+  - name: "P12b"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quietFan: Fan { speed 1, quiet true }
+              loudFan: Fan { speed 5 }
+              hot: Heating { upTo 30, fan quietFan {} }
+              hotAndOften: climateControl {
+                thermals hot {}
+              }
+              fanny: Heating { upTo 30, fan loudFan {} }
+              breezy: fanny {}
+            ]
+          }
+    config: |
+      hotAndOften {
+        thermals breezy {
+          fan quietFan {}
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 30 (settings preset 'fanny' for record Heating)
+          fan: Fan (config)
+            speed: Int = 5 (settings preset 'loudFan' for record Fan)
+            quiet: Bool = true (settings preset 'quietFan' for record Fan)
+    configWarnings: |
+      config:3:9:preset 'loudFan' is still applied here by preset 'fanny', in place of the 'quietFan' that preset 'hot' applies, since 'breezy' is invoked inside 'hotAndOften'; use 'loudFan { … }' instead of 'quietFan { … }' to avoid confusion
+  # ---- P13. The rule across contributors is unchanged otherwise: a value one plugin writes beats what
+  # another plugin's preset inherits, by reference or by refinement. plugin-b writes `upTo 25`.
+  # refines `base` (and so inherits `hot`), plugin-b's references `warm`. Each preset combines its own
+  # contributions first; across contributors, referenced and refined content are level, so the two
+  # disagree as equals and conflict, as before
+  - name: "P13"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30 }
+              base: climateControl {
+                thermals hot {}
+              }
+              x: base {}
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              x: climateControl {
+                thermals { upTo 25 }
+              }
+            ]
+          }
+    config: |
+      x {}
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (plugin preset 'x' for root climateControl)
+          upTo: Int = 25 (plugin preset 'x' for root climateControl)
+    configWarnings: ""
+  # ---- P12c. The shift with no refinement at all: `breezy2` puts `loudFan` at `fan` directly, and is invoked
+  # inside `hotAndOften`, whose `hot` put `quietFan` there. Both marks have the same refinement count,
+  # so only the innermost-invocation rule tells them apart: naming `quietFan` warns, naming `loudFan`
+  # (P12d) does not. Without the shift both would rank level and neither would warn.
+  - name: "P12c"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quietFan: Fan { speed 1, quiet true }
+              loudFan: Fan { speed 5 }
+              hot: Heating { upTo 30, fan quietFan {} }
+              hotAndOften: climateControl {
+                thermals hot {}
+              }
+              breezy2: Heating { upTo 30, fan loudFan {} }
+              plainHeat: Heating { upTo 28 }
+            ]
+          }
+    config: |
+      hotAndOften {
+        thermals breezy2 {
+          fan quietFan {}
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 30 (settings preset 'breezy2' for record Heating)
+          fan: Fan (config)
+            speed: Int = 5 (settings preset 'loudFan' for record Fan)
+            quiet: Bool = true (settings preset 'quietFan' for record Fan)
+    configWarnings: |
+      config:3:9:preset 'loudFan' is still applied here by preset 'breezy2', in place of the 'quietFan' that preset 'hot' applies, since 'breezy2' is invoked inside 'hotAndOften'; use 'loudFan { … }' instead of 'quietFan { … }' to avoid confusion
+  # ---- P12d. P12c naming `loudFan`: the innermost invocation's preset, so no warning.
+  - name: "P12d"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quietFan: Fan { speed 1, quiet true }
+              loudFan: Fan { speed 5 }
+              hot: Heating { upTo 30, fan quietFan {} }
+              hotAndOften: climateControl {
+                thermals hot {}
+              }
+              breezy2: Heating { upTo 30, fan loudFan {} }
+              plainHeat: Heating { upTo 28 }
+            ]
+          }
+    config: |
+      hotAndOften {
+        thermals breezy2 {
+          fan loudFan {}
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 30 (settings preset 'breezy2' for record Heating)
+          fan: Fan (config)
+            speed: Int = 5 (settings preset 'loudFan' for record Fan)
+            quiet: Bool = true (settings preset 'quietFan' for record Fan)
+    configWarnings: ""
+  # ---- P12e. Where the shift changes nothing: the inner `plainHeat` applies nothing at `fan`, so `quietFan` is the
+  # only preset applied there and naming it composes without a warning.
+  - name: "P12e"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              quietFan: Fan { speed 1, quiet true }
+              loudFan: Fan { speed 5 }
+              hot: Heating { upTo 30, fan quietFan {} }
+              hotAndOften: climateControl {
+                thermals hot {}
+              }
+              breezy2: Heating { upTo 30, fan loudFan {} }
+              plainHeat: Heating { upTo 28 }
+            ]
+          }
+    config: |
+      hotAndOften {
+        thermals plainHeat {
+          fan quietFan {}
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        thermals: Thermals = Heating (config)
+          upTo: Int = 28 (settings preset 'plainHeat' for record Heating)
+          fan: Fan (config)
+            speed: Int = 1 (settings preset 'quietFan' for record Fan)
+            quiet: Bool = true (settings preset 'quietFan' for record Fan)
+    configWarnings: ""
+
+invalid:
+  # ---- P11. Two contributors in one layer, with no dependency between them, define one name: plugin-a's `x`
+  # refines `base` (and so inherits `hot`), plugin-b's references `warm`. Each preset combines its own
+  # contributions first; across contributors, referenced and refined content are level, so the two
+  # disagree as equals and conflict, as before
+  - name: "P11"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upTo 30 }
+              base: climateControl {
+                thermals hot {}
+              }
+              x: base {}
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              warm: Heating { upTo 25 }
+              x: climateControl {
+                thermals warm {}
+              }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b.xdl:3:21:conflicting defaults for property 'upTo' on record 'Heating': plugin-a.xdl (preset 'hot') = 30 and plugin-b.xdl (preset 'warm') = 25 (incomparable — neither depends on the other)
+    config: |
+      x {}
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'upTo' on 'Heating': plugin-a.xdl (preset 'hot') = 30 and plugin-b.xdl (preset 'warm') = 25 (incomparable — neither depends on the other); set it explicitly to resolve the conflict

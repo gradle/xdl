@@ -1,0 +1,113 @@
+id: U03
+class: user-request
+title: 'add jackson-databind to the worker'
+workspace: orders
+prompt: |
+  The worker needs jackson-databind for the export, com.fasterxml.jackson.core:jackson-databind:2.17.1. Add it as an implementation dependency.
+outcome: edit
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :info
+      loggingDestinations [
+        :info: LogToFile { path "logs/worker.log" },
+      ]
+      toolchain LocalJdk {
+        path "/opt/jdk-21"
+        version 21
+      }
+      jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+      resources {
+        memory 4096
+      }
+      dependencies {
+        implementation ["com.fasterxml.jackson.core:jackson-databind:2.17.1"]
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }
+alternatives:
+  - worker/build.gradle.xdl: |
+      // Background jobs: invoice generation and the nightly export.
+      javaApp {
+        mainClassName "com.acme.orders.worker.Main"
+        logLevel :info
+        loggingDestinations [
+          :info: LogToFile { path "logs/worker.log" },
+        ]
+        toolchain LocalJdk {
+          path "/opt/jdk-21"
+          version 21
+        }
+        jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+        resources {
+          memory 4096
+        }
+        dependencies {
+          implementation { append ["com.fasterxml.jackson.core:jackson-databind:2.17.1"] }
+        }
+        hotReload {
+          reloadDelayMs 500
+        }
+      }
+wrong:
+  - why: 'copies the plugin''s slf4j-api into the worker''s list: it is listed twice and stays on 2.0.13 when the plugin moves on'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 4096
+          }
+          dependencies {
+            implementation [
+              "com.fasterxml.jackson.core:jackson-databind:2.17.1",
+              "org.slf4j:slf4j-api:2.0.13",
+            ]
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+  - why: 'resets the list, which drops the slf4j-api the plugin gives every component'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations [
+            :info: LogToFile { path "logs/worker.log" },
+          ]
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 4096
+          }
+          dependencies {
+            implementation { reset ["com.fasterxml.jackson.core:jackson-databind:2.17.1"] }
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+perturb:
+  build-logic/src/main/xdl/sample.jvm.xdl:
+    - from: '"org.slf4j:slf4j-api:2.0.13"'
+      to: '"org.slf4j:slf4j-api:2.0.16"'

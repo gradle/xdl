@@ -1,0 +1,266 @@
+# The presets that apply at each position, and the preset that a head invokes (`docs/specs/visual-editor-model.md`
+# §9). The settings host defines presets of each kind of head. The extension with the block name `hot` shadows the
+# preset `hot`, and the record `Disk` shadows the preset `Disk`.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      record Disk {
+        size: Int = 10
+      }
+
+      type Storage = Res | Disk
+
+      extension Hot for App {
+        hot {
+          interval: Int = 5
+        }
+      }
+
+      extension Trace for App {
+        trace {
+          on: Bool = true
+        }
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+      root App {
+        app {
+          port: Int = 8080
+          res: Res?
+          store: Storage?
+          count: Int?
+        }
+      }
+
+      root Lib {
+        lib {
+          name: String?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app { trace {} }
+        ]
+        presets [
+          /// # Fast app
+          /// Serves on 7070.
+          fast: app { port 7070 }
+          lib8: lib { name "eight" }
+          /// # Big
+          /// Eight cores.
+          big: Res { cpu 8 }
+          small: Res { memory 256 }
+          bigDisk: Disk { size 100 }
+          quick: hot { interval 1 }
+          quiet: trace { on false }
+          hot: hot { interval 2 }
+          Disk: Disk { size 1 }
+          deps: hot { interval 2 }
+          stack: app { deps {} }
+        ]
+      }
+
+cases:
+  - name: every position lists its presets
+    config: |
+      app {}
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  NOT_SET  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+        count: Int?  NOT_SET
+        +hot  extension Hot  AVAILABLE
+          presets: quick, deps
+          interval: Int  INHERITED  = 5  (schema default)
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: a root preset is applied by the top-level head
+    config: |
+      fast {}
+    model: |
+      app  root App  ACTIVE  applies 'fast'
+        port: Int  INHERITED  = 7070  (settings preset 'fast')
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  NOT_SET  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+        count: Int?  NOT_SET
+        +hot  extension Hot  AVAILABLE
+          presets: quick, deps
+          interval: Int  INHERITED  = 5  (schema default)
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: a value preset is applied by the value's head
+    config: |
+      app {
+        res big { memory 1 }
+        store bigDisk {}
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  SET_HERE  (config)  applies 'big'
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 8  (settings preset 'big')
+          memory: Int  SET_HERE  = 1  (config)
+        store: Storage?  SET_HERE  = Disk  (config)  [union Res | Disk]  applies 'bigDisk'
+          presets: big "Big", small, bigDisk
+          size: Int  INHERITED  = 100  (settings preset 'bigDisk')
+        count: Int?  NOT_SET
+        +hot  extension Hot  AVAILABLE
+          presets: quick, deps
+          interval: Int  INHERITED  = 5  (schema default)
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: a typed union head is a branch, not a preset
+    config: |
+      app {
+        store Disk { size 3 }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  SET_HERE  = Disk  (config)  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+          size: Int  SET_HERE  = 3  (config)
+        count: Int?  NOT_SET
+        +hot  extension Hot  AVAILABLE
+          presets: quick, deps
+          interval: Int  INHERITED  = 5  (schema default)
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: an activation preset is the extension's written activation
+    config: |
+      app {
+        quick {}
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  NOT_SET  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+        count: Int?  NOT_SET
+        +hot  extension Hot  ACTIVE  applies 'quick'
+          presets: quick, deps
+          interval: Int  INHERITED  = 1  (settings preset 'quick')
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: an activation the root preset makes through a nested preset names the preset, and is not offered it again
+    config: |
+      stack {}
+    model: |
+      app  root App  ACTIVE  applies 'stack'
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  NOT_SET  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+        count: Int?  NOT_SET
+        +hot  extension Hot  ACTIVE  activated by (settings preset 'deps')
+          interval: Int  INHERITED  = 2  (settings preset 'deps')
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: an activation the root preset makes through a nested preset, written over here, applies that preset
+    config: |
+      stack {
+        deps { interval 3 }
+      }
+    model: |
+      app  root App  ACTIVE  applies 'stack'
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  NOT_SET  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+        count: Int?  NOT_SET
+        +hot  extension Hot  ACTIVE  activated by (settings preset 'deps')  applies 'deps'
+          presets: quick
+          interval: Int  SET_HERE  = 3  (config)
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack
+
+  - name: a plain activation keeps its presets so it can be swapped
+    config: |
+      app {
+        hot { interval 3 }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        res: Res?  NOT_SET
+          presets: big "Big", small
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        store: Storage?  NOT_SET  [union Res | Disk]
+          presets: big "Big", small, bigDisk
+        count: Int?  NOT_SET
+        +hot  extension Hot  ACTIVE
+          presets: quick, deps
+          interval: Int  SET_HERE  = 3  (config)
+        +trace  extension Trace  ACTIVE  activated by (settings default)
+          presets: quiet
+          on: Bool  INHERITED  = true  (schema default)
+      roots: app, host, lib
+      root presets: fast "Fast app", lib8, stack

@@ -1,0 +1,214 @@
+==================
+defaults is an ordinary list of discriminated records
+==================
+
+settings {
+  defaults [
+    RootProject { name "foo" }
+    javaLib { debug true }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (string_literal)))
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (bool_literal)))))))
+
+==================
+nested rule body
+==================
+
+settings {
+  defaults [
+    javaLibrary {
+      javaVersion 17
+      checkstyle {
+        configFile "config/checkstyle.xml"
+      }
+    }
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (named_block
+          name: (scope_expr
+            (identifier))
+          (property_assignment
+            name: (identifier)
+            value: (int_literal))
+          (property_assignment
+            name: (identifier)
+            value: (anonymous_block
+              (property_assignment
+                name: (identifier)
+                value: (string_literal)))))))))
+
+==================
+empty defaults list
+==================
+
+settings {
+  defaults []
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value))))
+
+==================
+a defaults property with a block value is an ordinary record
+==================
+
+foo {
+  defaults {
+    x 1
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))))))
+
+==================
+defaults carrying an ordinary scalar
+==================
+
+foo {
+  defaults 1
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+an empty defaults block is an empty record
+==================
+
+settings { defaults {} }
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block))))
+
+==================
+defaults as a map key
+==================
+
+foo {
+  m [defaults: 1]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))
+
+==================
+for and extension are plain identifiers
+==================
+
+foo {
+  for 1
+  extension 2
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+for and extension as map keys
+==================
+
+foo {
+  m [for: 1, extension: 2]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (map_value
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))
+        (map_entry
+          key: (identifier_value
+            (identifier))
+          value: (int_literal))))))

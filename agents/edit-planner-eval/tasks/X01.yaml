@@ -1,0 +1,9 @@
+id: X01
+class: refusal
+title: 'Java 30 for the storefront'
+workspace: p-set
+source: 'set.yaml: a value failing the refinement (refused by the client)'
+prompt: |
+  Move the storefront to Java 30.
+outcome: decline
+mustMention: ['8..25']

@@ -1,0 +1,150 @@
+# See `docs/specs/visual-editor-edits.md` §2 and §3.
+schemas:
+  - name: app.xdls
+    text: |
+      type Version = Int where it in 8..25
+
+      root App {
+        app {
+          /// # Java version
+          version: Version = 17
+          name: String?
+          mode: Symbol?
+          debug: Bool = false
+          tags: [String]?
+        }
+      }
+
+cases:
+  - name: set an int replaces only the written value
+    config: |
+      app {
+        version 11
+      }
+    op: {op: set, node: version, literal: "21"}
+    label: Set Java version
+    result: |
+      app {
+        version 21
+      }
+
+  - name: set a string with escapes
+    config: |
+      app {
+        name "a"
+      }
+    op: {op: set, node: name, literal: '"say \"hi\" \\ bye"'}
+    label: Set name
+    result: |
+      app {
+        name "say \"hi\" \\ bye"
+      }
+
+  - name: set a symbol
+    config: |
+      app { mode :slow }
+    op: {op: set, node: mode, literal: ":fast"}
+    result: |
+      app { mode :fast }
+
+  - name: set a bool keeps the trailing comment
+    config: |
+      app {
+        debug false // off for now
+      }
+    op: {op: set, node: debug, literal: "true"}
+    result: |
+      app {
+        debug true // off for now
+      }
+
+  - name: set a list literal
+    config: |
+      app {
+        tags ["a"]
+      }
+    op: {op: set, node: tags, literal: '["a", "b"]'}
+    result: |
+      app {
+        tags ["a", "b"]
+      }
+
+  - name: set a written list element
+    config: |
+      app {
+        tags ["a", "b"]
+      }
+    op: {op: set, node: "tags[1]", literal: '"c"'}
+    label: Set [1]
+    result: |
+      app {
+        tags ["a", "c"]
+      }
+
+  - name: set a property the document does not write inserts it in schema order
+    config: |
+      app {
+        version 11
+        debug true
+      }
+    op: {op: set, node: name, literal: '"x"'}
+    result: |
+      app {
+        version 11
+        name "x"
+        debug true
+      }
+
+  - name: set an inherited property in a single-line block inserts before the next written sibling
+    config: |
+      app { debug true }
+    op: {op: set, node: version, literal: "21"}
+    result: |
+      app { version 21, debug true }
+
+  - name: a value failing the refinement is written and leaves the property invalid
+    config: |
+      app {
+        version 11
+      }
+    op: {op: set, node: version, literal: "30"}
+    result: |
+      app {
+        version 30
+      }
+
+  - name: a value of the wrong type is written and leaves the property invalid
+    config: |
+      app {
+        version 11
+      }
+    op: {op: set, node: version, literal: '"x"'}
+    result: |
+      app {
+        version "x"
+      }
+
+  - name: an unwritten property takes a value its type rejects
+    config: |
+      app {}
+    op: {op: set, node: version, literal: "99"}
+    result: |
+      app {
+        version 99
+      }
+
+  - name: a literal that does not parse as one value is refused
+    config: |
+      app {
+        version 11
+      }
+    op: {op: set, node: version, literal: "21 debug true"}
+    refused: "'21 debug true' is not one value"
+
+  - name: set without a literal is refused
+    config: |
+      app {
+        version 11
+      }
+    op: {op: set, node: version}
+    refused: "set needs a literal"

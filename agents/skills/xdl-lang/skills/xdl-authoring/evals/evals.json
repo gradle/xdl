@@ -1,0 +1,111 @@
+{
+  "skill_name": "xdl-authoring",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "In an .xdls doc comment I wrote `/// Part of a [FooRoot], see [FooRoot.bar] and the local [baz].` Is that meaningful, or just text? And what happens if I name something that doesn't exist?",
+      "expected_output": "Those are doc references. Inside a /// comment a bracketed name resolves like a type name would — own package first, then imports: [Decl] names a declaration, [Decl.prop] a property of it (declared in its body or supplied by a trait it carries), a bare [prop] the same property from inside that declaration's own docs, and [Union.Branch] a named union branch — a union's LIST and MAP branches have no name, so they are addressed by shape, [Union.[]] and [Union.[:]] (a union admits at most one of each). [display text][Name] keeps your own display text. A root or extension can also be reached by its BLOCK NAME with a kind prefix — [root:javaLib], [extension:hotReload] — the only two prefixes there are, and a bare name never resolves to a block name. The editor navigates to the target and the generated Java facade carries a real javadoc link. A name that resolves to nothing (or to two things) is a WARNING, never an error: it renders as the literal text you wrote. Whitespace inside the brackets ([not a ref]), an escaped \\[T], and anything inside a code span or fence are all ordinary text; an inline link [label](https://…) is a plain CommonMark link, not a reference.",
+      "expectations": [
+        "It identifies the brackets as doc references, resolved against the schema (not inert text)",
+        "It explains [Decl], [Decl.prop] and a bare [prop] from inside the declaring scope",
+        "It says an unresolved or ambiguous reference is a warning and renders as literal text — never a build error",
+        "It mentions that root:/extension: are the only kind prefixes and are how a block name is reached",
+        "It does not claim a bracketed name inside a code span, an escaped \\[, or an inline link [label](url) is a reference"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "In my schema I wrote `type U = a.Rec | b.Rec` (two different records that happen to share the simple name Rec) and, in another file, `type V = [Int] | [String]`. Both are rejected. Why? They look like perfectly good unions.",
+      "expected_output": "Both break the rule that every branch of a union must be distinctly ADDRESSABLE, because a value has to be able to say which branch it is. Named branches — records and refinement aliases — must carry distinct names: the name is the address a configuration's typed head uses (`Rec { ... }`), and it is also what a `[U.Rec]` doc reference points at. With `a.Rec | b.Rec` nothing a configuration can write reaches the second branch, so the second one is an error at its own declaration. For containers there is no name at all, so the ADDRESS is the shape: a union may carry at most one list branch and at most one map branch (and at most one branch per primitive kind, with a refinement counting as its base). A container literal is dispatched by its bracket shape, and an empty `[]` cannot tell `[Int]` from `[String]`, so `[Int] | [String]` has no way to resolve. The fixes are the same in spirit: give the two records distinct simple names (or keep only the one the config needs), and for the containers make them one branch — e.g. a list of a union element type, `type E = Int | String` then `[E]`. The checks run after composition, so composing two unions that each bring a list collides just as a directly-written pair does.",
+      "expectations": [
+        "Named branches (records, refinement aliases) must carry distinct names, because the name is the address a typed head and a doc reference use",
+        "At most one list branch, one map branch, and one branch per primitive kind — a refinement counts as its base",
+        "The container reason is dispatch by bracket shape: an empty [] cannot distinguish [Int] from [String]",
+        "It offers a concrete fix (rename one record; collapse the two containers into one with a union element type)",
+        "It notes the rules are checked after unions compose, so a collision arriving through a nested union alias is caught too"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I have `type A = R | S` and `type B = R | T`, and I want `type C = A | B`. Does C end up with R twice? And separately, is `type D = R | R` the same thing?",
+      "expected_output": "No — a union is a SET. Composing unions flattens them and merges a type reached more than once, so C has exactly the branches R, S, T; R keeps the position and the `///` docs of its first occurrence. That holds for every branch kind, not just records: two composed unions that both carry `Int`, or both carry the same list type, yield one branch for it. `type D = R | R` is NOT the same thing and is rejected: writing one type twice as DIRECT branches of a single declaration is a mistake rather than a composition, and so is reaching it twice through a transparent alias (`type AR = R` then `type D = AR | R`) — an alias is a spelling, not a union to compose. The distinctness rules run on the merged result, so C is checked as `R | S | T`, and if A and B had each brought a different list branch the composition would collide even though neither declaration does on its own.",
+      "expectations": [
+        "Composing unions merges a type reached twice — C is exactly R | S | T, not R | S | R | T",
+        "The first occurrence wins, keeping its position and its /// docs",
+        "type D = R | R is rejected — one declaration listing a type twice is a mistake, not set composition",
+        "A transparent alias (type AR = R, then AR | R) is a spelling, not a composition, so it is rejected too",
+        "The distinctness checks run on the merged branch list"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "My root has `defaults: [default]`, and I tried to factor the quotation type out with `type Rules = default | [default]` so a property could take either form. The schema won't build. What is wrong?",
+      "expected_output": "`default` is not a type a value can have — it is a QUOTATION type, the thing that lets a `defaults [ ... ]` or `presets [ name: ... ]` list hold unevaluated rules. A union branch exists so a value can be resolved TO it, and a quotation has no value for a branch to be selected by, so any union branch that is `default`, `[default]`, `[String: default]`, or any container nesting one, is an error reported at that branch. There is nothing to work around: the two sanctioned shapes are exactly `[default]` (anonymous rules) and `[String: default]` (named rules, i.e. presets), and they may only type a property of a ROOT — declared on it directly or supplied by a trait it carries. Declare the two slots separately (`defaults: [default]?` and `presets: [String: default]?`, the bootstrap's own shape) rather than trying to union them. A transparent alias is still fine — `type Rules = [default]` and then `defaults: Rules` — because that is a spelling for one of the sanctioned shapes, not a union.",
+      "expectations": [
+        "`default` is a quotation type with no value, so it cannot be a union branch — the error is reported at the branch",
+        "It covers the nested forms too: [default], [String: default], and containers nesting one",
+        "It names the two sanctioned shapes, [default] and [String: default], and that they may only type a root property (directly or via a trait)",
+        "The suggested fix is two separate slots, not a union of them",
+        "It does not claim a transparent alias to [default] is also rejected"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "In a .xdl I wrote `versions [ {name \"a\"}: 1, [2]: 3 ]` against a `[String: Int]` property, expecting a parse error about map keys. Instead I got type errors. And separately, what CAN a map key be?",
+      "expected_output": "The grammar puts no restriction on a key: inside `[ ... ]`, a key may be a bare identifier or any value the language accepts, at every entry position — first or later. So those two entries PARSE. What decides which keys a map accepts is the schema's key TYPE, and the evaluator reports a located `type mismatch: expected String, got record` at the offending key and drops that entry while the rest of the map still evaluates. That split is deliberate: the type rule is the only thing that can know what a key may be, so the parser does not encode a second, weaker copy of it. And the key type itself is limited: it must resolve to a primitive (Bool, Int, Float, String, Symbol) or a refinement of one — a `Symbol` set refinement included. A record, list, map or union at key position is an error when the schema is built, located at the key type expression (`map key type 'Rec' is not supported: a map key must be a primitive type (Bool, Int, Float, String, Symbol) or a refinement of one`). A bare identifier key is the shorthand for a String key, so writing one against a non-String map reports `map key 'groovy' is an identifier; this map expects Int keys`.",
+      "expectations": [
+        "A .xdl map key may be written as a bare identifier or any value, at every entry position — the grammar does not restrict it",
+        "What a map accepts is decided by the schema's key TYPE, reported as a located type mismatch at the key (the entry is dropped, the rest still evaluates)",
+        "A key type must be a primitive or a refinement of one; a record, list, map or union key is an error at schema-build time",
+        "It does not claim a compound key is a parse error",
+        "A bare identifier key means a String key"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "My schema has `record Rec { ... }`, `type AR = Rec` and `type U = AR | Int`, with a property `p: U`. In the config I wrote `p AR { ... }` and it was rejected as not a valid branch. Which name do I use?",
+      "expected_output": "Write `p Rec { ... }`. A typed head names the record itself; `AR` is not a branch name here. A transparent alias to a record resolves to the record, and the record answers to its own name — so `AR` and `Rec` are two spellings of one branch, and the branch's address is `Rec`. That same string is what a `[U.Rec]` doc reference points at and what a generated facade's dispatch reports. A REFINEMENT alias behaves differently, because each alias hop re-stamps it: with `type Port = Int where it in 1..65535` and `type AP = Port`, the branch written as `AP` is addressed as `AP`, not as `Port`. Note also that you only need a typed head at all when structural inference cannot pick the branch from the properties you wrote — if the key set is unambiguous, the bare `p { ... }` block resolves on its own.",
+      "expectations": [
+        "The typed head is `Rec`, the record's own name — not the alias AR",
+        "It explains that a transparent alias to a record resolves to the record, so the two are one branch",
+        "It contrasts a refinement alias, which is addressed by the name it was written as (AP, not Port)",
+        "It mentions that a typed head is only needed when structural inference is ambiguous"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "How do I stop other schemas from extending my root's body? A plugin dropped a block into my `manifest { }` and I don't want that to be possible.",
+      "expected_output": "Declare the root `closed`: `closed root Manifest { manifest { … } }`. The modifier goes before the declaration keyword (after any `///` run) and is available on `root`, `record`, `trait` and `extension` — there is no `closed type`, since an alias has no body. `closed` withdraws that BODY from extension: no extension applies to it any more, whether it was reaching in through a trait the root carries or naming it directly, and a schema that writes `extension E for Manifest` now fails the schema build at that reference with `'Manifest' is closed and cannot be extended`. A configuration that still writes the block gets `unknown property 'notes'; extension 'Notes' cannot be activated on closed root 'Manifest'`. Nothing warns on the schema side — an extension left with no body to splice into is as quiet as one whose target trait nobody carries. It costs you nothing else: the root still carries its `with`-clause traits, their properties still merge in, a trait-headed defaults rule still reaches it, and the body evaluates exactly as before. Closedness is per BODY and never deep, so the records the root uses as property types each decide for themselves — close them too if you want the same guarantee there. Note that closing something other schemas already extend breaks them, deliberately, at their `for` clause. Closing a TRAIT is the related move: a closed trait cannot be an extension target at all (`'X' is closed and cannot be an extension target`), while every type carrying it is unaffected.",
+      "expectations": [
+        "It names the `closed` modifier and shows it before the declaration keyword (`closed root Manifest`)",
+        "It says a closed body takes no extensions at all — through a carried trait or by name",
+        "It gives the R-class `for`-target error (`'Manifest' is closed and cannot be extended`) and/or the C-class activation error",
+        "It says `closed` does not disturb the `with` clause: trait properties still merge in and trait-headed defaults still reach the body",
+        "It does not claim closedness is deep, and does not claim `closed type` exists"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Can an extension target something other than a trait or a root? I want to add a `snapshots { … }` block inside another plugin's `dependencies { … }` extension, and an `sbom { … }` block on every `Library` record in a catalog. Do I have to get those authors to add a trait first?",
+      "expected_output": "No — you can name the body directly. A `for` clause takes a trait, a root, an extension or a record: `extension Snapshots for Dependencies` splices your block into that extension's body wherever that extension is active, and `extension Sbom for Library` splices into every instance of that record, however deeply it sits (list element, map value, union branch). Every root, record and extension body is extensible by DEFAULT — nothing opts in, and `with <Trait>` only means \"this body carries these traits\" (their properties merge in, and trait-targeted extensions find the body through them). The only thing that can stop you is the author declaring the body `closed`, in which case naming it after `for` fails the schema build at your reference with `'Dependencies' is closed and cannot be extended`. A type alias is the one thing a `for` cannot name (`'X' is a type alias and cannot be an extension target`) — name the declaration it points at. Targeting by name reaches exactly that one declaration; targeting a trait is still the way to reach a whole family of bodies, including ones written later. Two further details: in `for A & B` named bodies are ALTERNATIVES while traits are CONSTRAINTS on whichever body matched (`for T & X` = T, and only while T carries X), and self-targeting (`extension E for E`) and target cycles are legal — nesting is written block by block in the configuration, so it is always finite.",
+      "expectations": [
+        "It says a `for` target may be a trait, a root, an extension or a record — so no cooperating trait is needed",
+        "It shows the two direct forms (`extension Snapshots for Dependencies`, `extension Sbom for Library`) and says a record target reaches every instance",
+        "It says bodies are extensible by default and that `with` only means the body carries those traits — it is not an opt-in",
+        "It names `closed` as the one thing that refuses a target, with the R-class error at the `for` reference",
+        "It does not claim a type alias can be a `for` target"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Two schemas in my workspace each declare a root with the same block name: `package a` has `root App { app { fromA: Int? } }` and `package b` has `root App { app { fromB: Int? } }`. Now my `app { fromA 1 }` config fails with \"ambiguous block name 'app': 'a.App' (at a.xdls:…) and 'b.App' (at b.xdls:…) both declare this block name; qualify it as 'a.app' or 'b.app'\". Is the schema broken, and how do I pick package a's root?",
+      "expected_output": "The schema is legal: a block name is not a qualified name, so two roots in different packages may share one, and both stay fully usable (extensible, trait carriers, `for` targets, reachable by declared name). The schema build only WARNS at each declaration (W-ROOT-BLOCK-NAME-SHARED: `roots 'a.App' (at …) and 'b.App' (at …) both declare block name 'app'; a top-level body must write it qualified, as 'a.app' or 'b.app'`). What the collision costs is the BARE block name at a config's top level, which no longer names either root. Write the head qualified by the package of the root you mean: `a.app { fromA 1 }` — the qualified block name, which is always accepted at the top level and which the editor offers as a \"Qualify as 'a.app'\" quick fix. Do not write `a.App { … }` there: the top level names a root by its BLOCK NAME, so that is `'a.App' is not a valid root; a top-level body names a root by its block name; did you mean 'a.app'?`. Inside a `[default]` rule the opposite holds — a qualified rule head is a declared name (`a.App { … }`), and a bare `app` there is the ordinary `ambiguous target` error. If both roots lived in ONE package, no qualification could tell them apart and the message says one must be renamed. A root in NO package cannot be qualified at all: beside package b's, the message would still offer `b.app` and add that the package-less one `is in no package and cannot be qualified, so reaching it requires renaming it`.",
+      "expectations": [
+        "It says the schema is legal — the shared block name is a warning at the declarations, not a build failure",
+        "The fix is the qualified block name at the top level: `a.app { fromA 1 }`",
+        "It does not suggest `a.App { … }` as the top-level head (the top level reads block names, not type names)",
+        "It mentions that a same-package collision cannot be qualified apart and needs a rename, and that a declarer in no package cannot be qualified at all"
+      ]
+    }
+  ]
+}

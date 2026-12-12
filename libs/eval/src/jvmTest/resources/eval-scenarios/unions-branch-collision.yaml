@@ -1,0 +1,691 @@
+# The distinct labels of a union's branches, by shape and by name, and the merge of composed unions
+# (`docs/specs/union-branches.md`).
+
+environment:
+  schemas: []
+
+valid:
+  - name: several record branches still build
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record A { a: Int }
+          record B { b: String }
+          record C { c: Bool }
+          type U = A | B | C
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+        x {
+          b "hi"
+        }
+      }
+    definition: |
+      t (root T)
+        x: U = B (config)
+          b: String = "hi" (config)
+
+  - name: record branches mixed with a single primitive branch still build
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record A { a: Int }
+          record B { b: String }
+          type U = A | B | Int
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+        x 7
+      }
+    definition: |
+      t (root T)
+        x: U = Int 7 (config)
+
+  - name: distinct ground primitives still build
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Port = Int where it in 1..65535
+          type U = Bool | Port
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+        x 8080
+      }
+    definition: |
+      t (root T)
+        x: U = Port 8080 (config)
+
+  - name: one list branch and one map branch coexist with a primitive and a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { a: Int }
+          type U = R | Int | [String] | [String: Bool]
+
+          root T {
+            t {
+              l: U
+              m: U
+              n: U
+              r: U
+            }
+          }
+    config: |
+      t {
+        l ["a", "b"]
+        m ["k": true]
+        n 7
+        r { a 1 }
+      }
+    definition: |
+      t (root T)
+        l: U = [String] (config)
+          "a"
+          "b"
+        m: U = [String: Bool] (config)
+          "k": true
+        n: U = Int 7 (config)
+        r: U = R (config)
+          a: Int = 1 (config)
+
+  - name: a list branch and a map branch composed from two unions still build
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type A = Int | [String]
+          type B = Bool | [String: Int]
+          type C = A | B
+
+          root T {
+            t {
+              l: C
+              m: C
+            }
+          }
+    config: |
+      t {
+        l ["x"]
+        m ["k": 1]
+      }
+    definition: |
+      t (root T)
+        l: C = [String] (config)
+          "x"
+        m: C = [String: Int] (config)
+          "k": 1
+
+  - name: same-named records in DIFFERENT unions still build
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Rec { x: Int }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          record Rec { y: String }
+      - documentName: schema.xdls
+        schema: |
+          package app
+
+          type UA = a.Rec | Int
+          type UB = b.Rec | Int
+
+          root T {
+            t {
+              p: UA
+              q: UB
+            }
+          }
+    config: |
+      t {
+        p { x 1 }
+        q { y "hi" }
+      }
+    definition: |
+      t (root T)
+        p: UA = Rec (config)
+          x: Int = 1 (config)
+        q: UB = Rec (config)
+          y: String = "hi" (config)
+
+  - name: a record reached through a transparent alias coexists with a differently-named one
+    # See `docs/specs/union-branches.md` §2.2.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { a: Int }
+          record S { b: String }
+          type AR = R
+          type U = AR | S
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+        x { a 1 }
+      }
+    definition: |
+      t (root T)
+        x: U = R (config)
+          a: Int = 1 (config)
+
+  - name: composing two unions that share a record MERGES it — a union is a set
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { r: Int }
+          record S { s: Int }
+          record T { t: Int }
+
+          type U1 = R | S
+          type U2 = R | T
+          type U3 = U1 | U2
+
+          root Host {
+            host {
+              a: U3
+              b: U3
+              c: U3
+            }
+          }
+    config: |
+      host {
+        a { r 1 }
+        b { s 2 }
+        c { t 3 }
+      }
+    definition: |
+      host (root Host)
+        a: U3 = R (config)
+          r: Int = 1 (config)
+        b: U3 = S (config)
+          s: Int = 2 (config)
+        c: U3 = T (config)
+          t: Int = 3 (config)
+
+  - name: the merge is not records-only — a shared primitive merges too
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record S { s: Int }
+          record T { t: Int }
+
+          type U1 = Int | S
+          type U2 = Int | T
+          type U3 = U1 | U2
+
+          root Host {
+            host {
+              x: U3
+            }
+          }
+    config: |
+      host {
+        x 7
+      }
+    definition: |
+      host (root Host)
+        x: U3 = Int 7 (config)
+
+  - name: a shared list branch merges, being the same resolved type
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U1 = [Int] | Bool
+          type U2 = [Int] | String
+          type U3 = U1 | U2
+
+          root Host {
+            host {
+              x: U3
+            }
+          }
+    config: |
+      host {
+        x [1, 2]
+      }
+    definition: |
+      host (root Host)
+        x: U3 = [Int] (config)
+          1
+          2
+
+  - name: a shared refinement branch merges, being the same declaration
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Port = Int where it in 1..65535
+          type U1 = Port | Bool
+          type U2 = Port | String
+          type U3 = U1 | U2
+
+          root Host {
+            host {
+              x: U3
+            }
+          }
+    config: |
+      host {
+        x 8080
+      }
+    definition: |
+      host (root Host)
+        x: U3 = Port 8080 (config)
+
+  - name: a direct branch and a flattened one merge, in either order
+    # See `docs/specs/union-branches.md` §1.2.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { r: Int }
+
+          type A = Int | R
+
+          type B = A | R
+          type C = R | A
+
+          root Host {
+            host {
+              b: B
+              c: C
+              bi: B
+              ci: C
+            }
+          }
+    config: |
+      host {
+        b { r 1 }
+        c { r 2 }
+        bi 7
+        ci 8
+      }
+    definition: |
+      host (root Host)
+        b: B = R (config)
+          r: Int = 1 (config)
+        c: C = R (config)
+          r: Int = 2 (config)
+        bi: B = Int 7 (config)
+        ci: C = Int 8 (config)
+
+invalid:
+  - name: refinement branch collides with its own base primitive
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Small = Int where it in 0..10
+          type U = Small | Int
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:2:18:union branch 'Int' collides with branch 'Small': both ground to Int; a union may have at most one branch per primitive type
+
+  - name: two refinements over the same base primitive collide
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Small = Int where it in 0..10
+          type Tiny = Int where it in 0..3
+          type U = Small | Tiny
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:18:union branch 'Tiny' collides with branch 'Small': both ground to Int; a union may have at most one branch per primitive type
+
+  - name: collision introduced by flattening a nested aliased union names the alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Port = Int where it in 1..65535
+          type A = Int | String
+          type B = A | Port
+
+          root T {
+            t {
+              x: B
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:14:union branch 'Port' collides with branch 'Int' (via 'A'): both ground to Int; a union may have at most one branch per primitive type
+
+  - name: collision between two TRANSPARENT primitive aliases names both aliases
+    # See `viaNameFor` in `RegistryBuilder.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type A = Int
+          type B = A
+          type U = A | B
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:14:union branch 'Int' (via 'B') collides with branch 'Int' (via 'A'): both ground to Int; a union may have at most one branch per primitive type
+
+  - name: two list branches collide whatever their element types
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = [Int] | [String]
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:1:18:union branch '[String]' collides with branch '[Int]': both are list types; a union may have at most one list branch
+
+  - name: two map branches collide whatever their key and value types
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = [String: Int] | [Symbol: Bool]
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:1:26:union branch '[Symbol: Bool]' collides with branch '[String: Int]': both are map types; a union may have at most one map branch
+
+  - name: list collision introduced by flattening a nested aliased union names the alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type A = Int | [String]
+          type B = A | [Int]
+
+          root T {
+            t {
+              x: B
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:2:14:union branch '[Int]' collides with branch '[String]' (via 'A'): both are list types; a union may have at most one list branch
+
+  - name: a TRANSPARENT list alias counts as a list branch and names the alias
+    # See `viaNameFor` in `RegistryBuilder.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type L = [Int]
+          type U = L | [String]
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:2:14:union branch '[String]' collides with branch '[Int]' (via 'L'): both are list types; a union may have at most one list branch
+
+  - name: a TRANSPARENT map alias counts as a map branch and names the alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type M = [String: Int]
+          type U = [Symbol: Bool] | M
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:2:27:union branch '[String: Int]' (via 'M') collides with branch '[Symbol: Bool]': both are map types; a union may have at most one map branch
+
+  - name: two same-named records from different packages collide
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Rec { x: Int }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          record Rec { y: String }
+      - documentName: schema.xdls
+        schema: |
+          package app
+
+          import a
+
+          type U = Rec | b.Rec
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:5:16:union branch 'b.Rec' collides with branch 'a.Rec': both are named 'Rec'; a union's named branches must have distinct names — a value selects its branch by name
+
+  - name: a record and a refinement sharing a name collide
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          type Name = Int where it > 0
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          record Name { y: String }
+      - documentName: schema.xdls
+        schema: |
+          package app
+
+          type U = a.Name | b.Name
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:19:union branch 'b.Name' collides with branch 'a.Name': both are named 'Name'; a union's named branches must have distinct names — a value selects its branch by name
+
+  - name: two same-named refinements over DIFFERENT bases collide on the label
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          type Name = Int where it > 0
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          type Name = String where it matches "[a-z]+"
+      - documentName: schema.xdls
+        schema: |
+          package app
+
+          type U = a.Name | b.Name
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:19:union branch 'b.Name' collides with branch 'a.Name': both are named 'Name'; a union's named branches must have distinct names — a value selects its branch by name
+
+  - name: two same-named refinements over ONE base keep the ground-primitive message
+    # See `docs/specs/union-branches.md` §3.
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          type Name = Int where it > 0
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          type Name = Int where it > 5
+      - documentName: schema.xdls
+        schema: |
+          package app
+
+          type U = a.Name | b.Name
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:19:union branch 'Name' collides with branch 'Name': both ground to Int; a union may have at most one branch per primitive type
+
+  - name: the same record listed twice
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { a: Int }
+
+          type U = R | R
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:14:union branch 'R' collides with branch 'R': both are R; a union may list a type only once
+
+  - name: two DIFFERENT same-named records reached through composed unions still collide
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Rec { x: Int }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          record Rec { y: String }
+      - documentName: schema.xdls
+        schema: |
+          package app
+
+          record S { s: Int }
+          record T { t: Int }
+
+          type U1 = a.Rec | S
+          type U2 = b.Rec | T
+          type U3 = U1 | U2
+
+          root Host {
+            host {
+              x: U3
+            }
+          }
+    config: |
+      host {
+      }
+    buildErrors: |
+      schema.xdls:8:16:union branch 'b.Rec' (via 'U2') collides with branch 'a.Rec' (via 'U1'): both are named 'Rec'; a union's named branches must have distinct names — a value selects its branch by name
+
+  - name: a record reached twice through a transparent alias names the alias
+    # See `viaNameFor` in `RegistryBuilder.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R { a: Int }
+
+          type AR = R
+
+          type U = AR | R
+
+          root T {
+            t {
+              x: U
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:5:15:union branch 'R' collides with branch 'R' (via 'AR'): both are R; a union may list a type only once

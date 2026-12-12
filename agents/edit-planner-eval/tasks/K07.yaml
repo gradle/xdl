@@ -1,0 +1,98 @@
+id: K07
+class: skill-scenario
+title: a preset built on another one
+workspace: greeting
+source: xdl-gradle-plugin-authoring eval 12, on a preset that refines the existing one
+prompt: |
+  Add a second preset to the greeting plugin, shoutingGreeting: the same as friendlyGreeting but in
+  upper case, and if we ever change friendlyGreeting it should change too. Then have the greeter
+  project use it.
+outcome: edit
+expected:
+  build-logic/src/main/xdl/com.example.greeting.xdl: |
+    // The demo plugin's descriptor — src/main/xdl/com.example.greeting.xdl.
+    // A config file (block name `plugin`), filename = the plugin id. Validated by xdlCodegen.
+    // See reference/plugin-descriptor.md.
+    plugin {
+      displayName "Greeting"
+      description "Adds a greeting to your build."
+      // No `implementationClass` here, so the generated carrier is the applied plugin — which means the
+      // `reactions` list below binds via codegen's @BindReaction, and the `defaults`/`presets` below
+      // reach consumers via the carrier's @PluginDefaults. (With a custom implementationClass, that
+      // class must apply the generated carrier — see reference/reactions.md.)
+      reactions [:com.example.greeting.GreetingReaction]
+      // `defaults` is a list of scope-headed rules; the head is just a name (no `for`/`extension`
+      // keyword), bare or qualified as `pkg.Name`.
+      defaults [
+        greetingApp { greeting "Hi" }   // root-block name rule
+        Documented { publishDocs true } // single-trait rule
+        linting { strict true }         // extension-block name rule
+      ]
+      // `presets` ships NAMED, opt-in defaults bundles a consuming build invokes by name
+      // (`friendlyGreeting {}`). A head names a root/extension/record — or another preset, which
+      // refines it, inheriting its kind and its leaves. The name is API.
+      // See reference/plugin-descriptor.md §4 and the xdl-gradle-authoring skill's defaults.md.
+      presets [
+        friendlyGreeting: greetingApp { greeting "Hello there" }   // name: Head { body }
+        shoutingGreeting: friendlyGreeting { letterCase { upper true } }
+      ]
+    }
+  greeter/build.gradle.xdl: |
+    // A project script that INVOKES a plugin-shipped preset instead of writing the root head
+    // directly. `friendlyGreeting` is a named defaults bundle the demo plugin ships in its descriptor
+    // (`presets [ friendlyGreeting: greetingApp { greeting "Hello there" } ]`); invoking it here seeds
+    // `greeting "Hello there"` and you supply the rest. See reference/defaults.md ("Presets").
+    //
+    // Precedence: the preset is invoked at the project layer, so it shadows the lower settings-layer
+    // `greeting "Hi"` default — `effective` shows greeting = "Hello there" with `preset` provenance.
+    // A value written here would still win over the preset (config › preset › ambient defaults).
+    shoutingGreeting {
+      recipient "team"
+    }
+wrong:
+  - why: copies friendlyGreeting's greeting instead of building on it, so it does not follow a change to friendlyGreeting
+    files:
+      build-logic/src/main/xdl/com.example.greeting.xdl: |
+        // The demo plugin's descriptor — src/main/xdl/com.example.greeting.xdl.
+        // A config file (block name `plugin`), filename = the plugin id. Validated by xdlCodegen.
+        // See reference/plugin-descriptor.md.
+        plugin {
+          displayName "Greeting"
+          description "Adds a greeting to your build."
+          // No `implementationClass` here, so the generated carrier is the applied plugin — which means the
+          // `reactions` list below binds via codegen's @BindReaction, and the `defaults`/`presets` below
+          // reach consumers via the carrier's @PluginDefaults. (With a custom implementationClass, that
+          // class must apply the generated carrier — see reference/reactions.md.)
+          reactions [:com.example.greeting.GreetingReaction]
+          // `defaults` is a list of scope-headed rules; the head is just a name (no `for`/`extension`
+          // keyword), bare or qualified as `pkg.Name`.
+          defaults [
+            greetingApp { greeting "Hi" }   // root-block name rule
+            Documented { publishDocs true } // single-trait rule
+            linting { strict true }         // extension-block name rule
+          ]
+          // `presets` ships NAMED, opt-in defaults bundles a consuming build invokes by name
+          // (`friendlyGreeting {}`). A head names a root/extension/record — or another preset, which
+          // refines it, inheriting its kind and its leaves. The name is API.
+          // See reference/plugin-descriptor.md §4 and the xdl-gradle-authoring skill's defaults.md.
+          presets [
+            friendlyGreeting: greetingApp { greeting "Hello there" }   // name: Head { body }
+            shoutingGreeting: greetingApp { greeting "Hello there", letterCase { upper true } }
+          ]
+        }
+      greeter/build.gradle.xdl: |
+        // A project script that INVOKES a plugin-shipped preset instead of writing the root head
+        // directly. `friendlyGreeting` is a named defaults bundle the demo plugin ships in its descriptor
+        // (`presets [ friendlyGreeting: greetingApp { greeting "Hello there" } ]`); invoking it here seeds
+        // `greeting "Hello there"` and you supply the rest. See reference/defaults.md ("Presets").
+        //
+        // Precedence: the preset is invoked at the project layer, so it shadows the lower settings-layer
+        // `greeting "Hi"` default — `effective` shows greeting = "Hello there" with `preset` provenance.
+        // A value written here would still win over the preset (config › preset › ambient defaults).
+        shoutingGreeting {
+          recipient "team"
+        }
+perturb:
+  build-logic/src/main/xdl/com.example.greeting.xdl:
+    - from: 'friendlyGreeting: greetingApp { greeting "Hello there" }'
+      to: 'friendlyGreeting: greetingApp { greeting "Hello, friend" }'

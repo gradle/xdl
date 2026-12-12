@@ -1,0 +1,4 @@
+// The public web site.
+app {
+  tags ["c"]
+}

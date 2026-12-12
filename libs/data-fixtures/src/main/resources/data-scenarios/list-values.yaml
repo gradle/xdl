@@ -1,0 +1,135 @@
+# See `README.md`, "List Types".
+
+- name: empty list
+  source: |
+    foo {
+      xs []
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "xs" @2:3
+          List @2:6
+
+- name: list of ints inline
+  source: |
+    foo {
+      xs [1, 2, 3]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "xs" @2:3
+          List @2:6
+            IntValue 1 @2:7
+            IntValue 2 @2:10
+            IntValue 3 @2:13
+
+- name: list multi-line
+  source: |
+    foo {
+      xs [
+        1,
+        2,
+        3,
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "xs" @2:3
+          List @2:6
+            IntValue 1 @3:5
+            IntValue 2 @4:5
+            IntValue 3 @5:5
+
+- name: nested list
+  source: |
+    foo {
+      xss [[1, 2], [3, 4]]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "xss" @2:3
+          List @2:7
+            List @2:8
+              IntValue 1 @2:9
+              IntValue 2 @2:12
+            List @2:16
+              IntValue 3 @2:17
+              IntValue 4 @2:20
+
+- name: list trailing comma
+  source: |
+    foo {
+      xs [1, 2,]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "xs" @2:3
+          List @2:6
+            IntValue 1 @2:7
+            IntValue 2 @2:10
+
+- name: list mixed comma and newline
+  source: |
+    foo {
+      xs [
+        1, 2
+        3,
+        4
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "xs" @2:3
+          List @2:6
+            IntValue 1 @3:5
+            IntValue 2 @3:8
+            IntValue 3 @4:5
+            IntValue 4 @5:5
+
+- name: single compound list element of each kind
+  # Each element is the first item of its literal (`Candidate` in `:xdl-data`). The same shapes as map keys are in
+  # `map-values.yaml`.
+  source: |
+    foo {
+      lists [[1]]
+      maps [[1: 2]]
+      records [{a 1}]
+      typed [Rec {a 1}]
+      compound [A & B {a 1}]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "lists" @2:3
+          List @2:9
+            List @2:10
+              IntValue 1 @2:11
+        Property "maps" @3:3
+          List @3:8
+            Map @3:9
+              Entry @3:10
+                key:
+                  IntValue 1 @3:10
+                value:
+                  IntValue 2 @3:13
+        Property "records" @4:3
+          List @4:11
+            Record @4:12
+              Property "a" @4:13
+                IntValue 1 @4:15
+        Property "typed" @5:3
+          List @5:9
+            TypedRecord "Rec" @5:10
+              Property "a" @5:15
+                IntValue 1 @5:17
+        Property "compound" @6:3
+          List @6:12
+            TypedRecord "A" "B" @6:13
+              Property "a" @6:20
+                IntValue 1 @6:22

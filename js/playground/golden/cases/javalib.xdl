@@ -1,0 +1,15 @@
+javaLib {
+  javaVersion 8
+  dependencies {
+    implementation [
+      :libs.gradle.tooling.api,
+      :libs.gradle.declarative.dsl.tooling.models,
+      {
+        on :projects.core
+        transitive false
+        because "reasons"
+        excludes ["g:", "g:n", ":n"]
+      },
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+main
+
+@StableContract public object xdl.conventions.JavaNames
+  public final fun classRefProblem(fqn: kotlin.String): kotlin.String?
+  public final fun isLegalPackageSegment(segment: kotlin.String): kotlin.Boolean
+  public final fun javaName(name: kotlin.String): kotlin.String
+
+@StableContract public object xdl.conventions.UnionBranchLabels
+  public final const val LIST: kotlin.String = "[]"
+  public final const val MAP: kotlin.String = "[:]"

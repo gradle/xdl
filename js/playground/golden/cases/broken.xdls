@@ -1,0 +1,4 @@
+root Broken {
+  root {
+    x: Int =
+}

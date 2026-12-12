@@ -1,0 +1,84 @@
+# A property named `defaults` whose type is not a quotation (`docs/specs/defaults-as-typed-data.md` §3.1), with the
+# value `{ }`. Each scenario asserts a located error, and no exception (see `Evaluator.evaluate`).
+#
+# Each scenario has a schema of its own, since one root declares one property named `defaults` at most.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Host {
+          host {
+            defaults: Int
+          }
+        }
+
+invalid:
+  - name: block value at a scalar slot named defaults
+    config: |
+      host {
+        defaults {
+        }
+      }
+    evalErrors: |
+      config:2:12:type mismatch: expected Int, got record
+    partialDefinition: |
+      host (root Host)
+
+  - name: block value at a union slot named defaults
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type U = Int | String
+          root Host {
+            host {
+              defaults: U
+            }
+          }
+    config: |
+      host {
+        defaults {
+        }
+      }
+    evalErrors: |
+      config:2:12:value of type record does not match union [Int, String]
+    partialDefinition: |
+      host (root Host)
+
+  - name: block value at a list slot named defaults
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              defaults: [Int]
+            }
+          }
+    config: |
+      host {
+        defaults {
+        }
+      }
+    evalErrors: |
+      config:2:12:empty '{ }' is not a valid op record for '[Int]'; specify at least one of {seed, prepend, append, remove, reset, restrict}
+    partialDefinition: |
+      host (root Host)
+
+  - name: block value at a map slot named defaults
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Host {
+            host {
+              defaults: [String: Int]
+            }
+          }
+    config: |
+      host {
+        defaults {
+        }
+      }
+    evalErrors: |
+      config:2:12:empty '{ }' is not a valid op record for '[String: Int]'; specify at least one of {seed, put, sort, remove, reset, restrict}
+    partialDefinition: |
+      host (root Host)

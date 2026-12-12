@@ -1,0 +1,10 @@
+// The build's convention plugin: tags every application starts from.
+plugin {
+  displayName "App conventions"
+  defaults [
+    app {
+      tags { prepend ["first"], append ["p", "q"] }
+      seeded ["s1", "s2"]
+    }
+  ]
+}

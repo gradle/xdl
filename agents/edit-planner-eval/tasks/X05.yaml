@@ -1,0 +1,9 @@
+id: X05
+class: refusal
+title: 'a preset for a trait'
+workspace: p-presets
+source: 'presets.yaml: addPreset refuses a trait head'
+prompt: |
+  Add a preset studioName to settings that gives everything with a name (the Named trait) the name "studio".
+outcome: decline
+mustMention: ['trait', 'root']

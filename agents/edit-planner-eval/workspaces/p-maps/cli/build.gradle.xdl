@@ -1,0 +1,4 @@
+// The batch importer.
+app {
+  pools ["main": { cpu 4 }]
+}

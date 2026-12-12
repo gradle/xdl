@@ -1,0 +1,285 @@
+# Placement and shape (`docs/specs/visual-editor-edits.md` §3): the placement in declaration order, block shapes,
+# the scaffolds of `add`, and the deletions of `reset` and `deactivate`.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int
+        memory: Int = 512
+        disk: Int?
+      }
+
+      trait Big
+
+      root App with Big {
+        app {
+          a: Int?
+          b: String?
+          c: Bool?
+          d: Symbol?
+          res: Res?
+        }
+      }
+
+      extension Fast for Big {
+        fast {
+          delay: Int = 0
+        }
+      }
+
+      extension Slow for Big {
+        slow {
+          delay: Int = 5
+        }
+      }
+
+cases:
+  - name: add an optional property after its preceding written sibling in a multi-line block
+    config: |
+      app {
+        a 1
+      }
+    op: {op: set, node: c, literal: "true"}
+    result: |
+      app {
+        a 1
+        c true
+      }
+
+  - name: add between written siblings follows schema order, not the nearest line
+    config: |
+      app {
+        a 1
+        d :x
+      }
+    op: {op: set, node: c, literal: "true"}
+    result: |
+      app {
+        a 1
+        c true
+        d :x
+      }
+
+  - name: add before the first written sibling when none precedes it
+    config: |
+      app {
+        // the mode
+        d :x
+      }
+    op: {op: set, node: a, literal: "0"}
+    result: |
+      app {
+        a 0
+        // the mode
+        d :x
+      }
+
+  - name: add into an empty block makes it multi-line
+    config: |
+      app {}
+    op: {op: set, node: b, literal: '""'}
+    result: |
+      app {
+        b ""
+      }
+
+  - name: add of a scalar is refused, as there is no value to start from
+    config: |
+      app {}
+    op: {op: add, node: a}
+    refused: "'a' has no empty value to start from; give it a value"
+
+  - name: add of a string writes the empty string, the one neutral scalar
+    config: |
+      app {}
+    op: {op: add, node: b}
+    result: |
+      app {
+        b ""
+      }
+
+  - name: add into a single-line block keeps it on one line
+    config: |
+      app { a 1 }
+    op: {op: set, node: d, literal: ":x"}
+    result: |
+      app { a 1, d :x }
+
+  - name: add a record writes it empty, its required properties left missing
+    config: |
+      app {
+        a 1
+      }
+    op: {op: add, node: res}
+    result: |
+      app {
+        a 1
+        res {}
+      }
+
+
+  - name: add a record into a single-line block writes it empty on one line
+    config: |
+      app { a 1 }
+    op: {op: add, node: res}
+    result: |
+      app { a 1, res {} }
+
+
+  - name: add a nested property into a written record
+    config: |
+      app {
+        res {
+          cpu 2
+        }
+      }
+    op: {op: set, node: res.disk, literal: "0"}
+    result: |
+      app {
+        res {
+          cpu 2
+          disk 0
+        }
+      }
+
+  - name: add a written property is refused
+    config: |
+      app {
+        a 1
+      }
+    op: {op: add, node: a}
+    refused: "'a' is already written in this document"
+
+  - name: activate an extension writes an empty block after the written properties
+    config: |
+      app {
+        a 1
+      }
+    op: {op: activate, node: fast}
+    label: Activate fast
+    result: |
+      app {
+        a 1
+        fast {}
+      }
+
+  - name: activate an active extension is refused
+    config: |
+      app {
+        fast {}
+      }
+    op: {op: activate, node: fast}
+    refused: "'fast' is already active"
+
+  - name: deactivate removes the line with its doc run and trailing comment
+    config: |
+      app {
+        a 1
+        /// Go fast.
+        /// Really.
+        fast { delay 3 } // tuned
+        b "x"
+      }
+    op: {op: deactivate, node: fast}
+    label: Deactivate fast
+    result: |
+      app {
+        a 1
+        b "x"
+      }
+
+  - name: deactivate a multi-line extension block
+    config: |
+      app {
+        fast {
+          delay 3
+        }
+      }
+    op: {op: deactivate, node: fast}
+    result: |
+      app {
+      }
+
+  - name: reset the last item of a single-line block takes its separator
+    config: |
+      app { a 1, b "x" }
+    op: {op: reset, node: b}
+    result: |
+      app { a 1 }
+
+  - name: reset the first item of a single-line block takes its separator
+    config: |
+      app { a 1, b "x" }
+    op: {op: reset, node: a}
+    result: |
+      app { b "x" }
+
+  - name: an unknown node is refused
+    config: |
+      app {}
+    op: {op: add, node: zz}
+    refused: "no node 'zz' in this document's model"
+
+  - name: an operation the node's kind does not take is refused
+    config: |
+      app {}
+    op: {op: activate, node: a}
+    refused: "activate applies to an extension; 'a' is a property"
+
+  - name: add into a single-line block that would pass the line width rewrites it one property per line
+    config: |
+      app { a 1, b "xxxxx" }
+    op: {op: set, node: d, literal: ":x", lineWidth: 24}
+    result: |
+      app {
+        a 1
+        b "xxxxx"
+        d :x
+      }
+
+  - name: add into a single-line block within the line width keeps it on one line
+    config: |
+      app { a 1, b "xxxxx" }
+    op: {op: set, node: d, literal: ":x", lineWidth: 30}
+    result: |
+      app { a 1, b "xxxxx", d :x }
+
+  - name: add into a single-line block takes its place in declaration order when the block is rewritten
+    config: |
+      app { a 1, d :x }
+    op: {op: set, node: b, literal: '"xxxxx"', lineWidth: 24}
+    result: |
+      app {
+        a 1
+        b "xxxxx"
+        d :x
+      }
+
+  - name: add beside a sibling sharing its line takes a line of its own past the line width
+    config: |
+      app {
+        a 1, b "xxxxx"
+      }
+    op: {op: set, node: c, literal: "true", lineWidth: 20}
+    result: |
+      app {
+        a 1, b "xxxxx"
+        c true
+      }
+
+  - name: a value set in a single-line block past the line width rewrites the block
+    config: |
+      app { a 1, b "xx" }
+    op: {op: set, node: b, literal: '"a longer value"', lineWidth: 24}
+    result: |
+      app {
+        a 1
+        b "a longer value"
+      }
+
+  - name: a value set in a single-line block within the line width keeps the line
+    config: |
+      app { a 1, b "xx" }
+    op: {op: set, node: b, literal: '"xxxx"', lineWidth: 24}
+    result: |
+      app { a 1, b "xxxx" }

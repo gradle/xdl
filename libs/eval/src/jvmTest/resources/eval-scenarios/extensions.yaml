@@ -1,0 +1,489 @@
+# See `README.md`, "Extensions", and `docs/specs/extension-targets.md` §2 and §3.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root JavaLibrary with JavaComponent {
+          javaLib {
+          }
+        }
+
+        root JavaApplication with JavaComponent {
+          javaApp {
+            mainClassName: String
+          }
+        }
+
+        root WebApp with JavaComponent & HotReloadable {
+          webApp {
+            port: Int = 8080
+          }
+        }
+
+        trait JavaComponent {
+          javaVersion: Int
+        }
+
+        trait HotReloadable
+
+        extension Dependencies for JavaComponent {
+          dependencies {
+            api: [String]?
+            implementation: [String]?
+          }
+        }
+
+        extension HotReloadExt for JavaComponent & HotReloadable {
+          hotReload {
+            reloadDelayMs: Int = 0
+          }
+        }
+
+        extension JavaAppExt for JavaApplication {
+          jvmArgs {
+            args: [String]?
+          }
+        }
+
+valid:
+  - name: extension targeting a declared-but-unused trait (AND) is build-safe and never applies
+    schemas:
+      - documentName: ghost.xdls
+        schema: |
+          root T with Real {
+            t {
+              x: Int
+            }
+          }
+
+          trait Real
+
+          trait Ghost
+
+          extension E for Ghost & Real {
+            ext {
+              y: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    definition: |
+      t (root T)
+        x: Int = 1 (config)
+
+  - name: applicable extension is inactive when not activated
+    config: |
+      javaLib {
+        javaVersion 17
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+
+  - name: extension on single trait target is activated
+    config: |
+      javaLib {
+        javaVersion 17
+        dependencies {
+          api ["com.acme:core"]
+          implementation ["com.acme:test"]
+        }
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        dependencies (extension Dependencies)
+          api: [String] (config)
+            "com.acme:core"
+          implementation: [String] (config)
+            "com.acme:test"
+
+  - name: extension on trait intersection is activated with default
+    config: |
+      webApp {
+        javaVersion 17
+        hotReload {
+        }
+      }
+    definition: |
+      webApp (root WebApp)
+        port: Int = 8080 (default)
+        javaVersion: Int = 17 (config)
+        hotReload (extension HotReloadExt)
+          reloadDelayMs: Int = 0 (default)
+
+  - name: extension on root-target is activated
+    config: |
+      javaApp {
+        mainClassName "com.example.Main"
+        javaVersion 17
+        jvmArgs {
+          args ["-Xmx2g", "-Xms512m"]
+        }
+      }
+    definition: |
+      javaApp (root JavaApplication)
+        mainClassName: String = "com.example.Main" (config)
+        javaVersion: Int = 17 (config)
+        jvmArgs (extension JavaAppExt)
+          args: [String] (config)
+            "-Xmx2g"
+            "-Xms512m"
+
+  - name: multiple extensions appear in registry order regardless of config order
+    config: |
+      webApp {
+        hotReload {
+          reloadDelayMs 200
+        }
+        javaVersion 17
+        port 9090
+        dependencies {
+          api ["core"]
+        }
+      }
+    definition: |
+      webApp (root WebApp)
+        port: Int = 9090 (config)
+        javaVersion: Int = 17 (config)
+        dependencies (extension Dependencies)
+          api: [String] (config)
+            "core"
+        hotReload (extension HotReloadExt)
+          reloadDelayMs: Int = 200 (config)
+
+  - name: empty extension activation with all-optional body renders as (empty)
+    config: |
+      javaLib {
+        javaVersion 17
+        dependencies {
+        }
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        dependencies (extension Dependencies)
+          (empty)
+
+  # region Intersections in a for clause
+  # See `docs/specs/extension-targets.md` §2.3.
+
+  - name: a direct target constrained by a trait applies while the target carries it
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait X
+
+          root T with X {
+            t {
+            }
+          }
+
+          root U with X {
+            u {
+            }
+          }
+
+          extension E for T & X {
+            e {
+              v: Int = 1
+            }
+          }
+    config: |
+      t {
+        e {
+        }
+      }
+    definition: |
+      t (root T)
+        e (extension E)
+          v: Int = 1 (default)
+
+  - name: several direct targets are alternatives
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension E1 for T {
+            e1 {
+            }
+          }
+
+          extension E2 for T {
+            e2 {
+            }
+          }
+
+          extension Shared for E1 & E2 {
+            shared {
+              v: Int = 7
+            }
+          }
+    config: |
+      t {
+        e1 {
+          shared {
+          }
+        }
+        e2 {
+          shared {
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        e1 (extension E1)
+          shared (extension Shared)
+            v: Int = 7 (default)
+        e2 (extension E2)
+          shared (extension Shared)
+            v: Int = 7 (default)
+  # endregion
+
+invalid:
+  - name: extension activated with non-block value fires C14
+    config: |
+      javaLib {
+        javaVersion 17
+        dependencies "wrong"
+      }
+    evalErrors: |
+      config:3:16:extension 'dependencies' must be activated with a '{ ... }' block
+
+  - name: extension that targets a missing trait names the missing trait
+    config: |
+      javaLib {
+        javaVersion 17
+        hotReload {
+          reloadDelayMs 200
+        }
+      }
+    evalErrors: |
+      config:3:3:unknown property 'hotReload'; extension 'HotReloadExt' requires trait 'HotReloadable', but root 'JavaLibrary' does not declare it
+
+  - name: extension that targets a different block names that root
+    config: |
+      javaLib {
+        javaVersion 17
+        jvmArgs {
+          args ["-Xmx2g"]
+        }
+      }
+    evalErrors: |
+      config:3:3:unknown property 'jvmArgs'; extension 'JavaAppExt' is only applicable to root 'JavaApplication'
+
+  - name: the same extension activated twice names the extension, not a property
+    # See `duplicateNameMessage` in `EvaluatorImpl.kt`.
+    config: |
+      webApp {
+        javaVersion 17
+        hotReload {
+          reloadDelayMs 100
+        }
+        hotReload {
+          reloadDelayMs 200
+        }
+      }
+    evalErrors: |
+      config:6:3:extension 'hotReload' is activated more than once
+    partialDefinition: |
+      webApp (root WebApp)
+        port: Int = 8080 (default)
+        javaVersion: Int = 17 (config)
+        hotReload (extension HotReloadExt)
+          reloadDelayMs: Int = 100 (config)
+
+  # region Target lists by kind
+  # The targets are not all roots, unlike in the scenario "extension that targets a different block names that root".
+  # See `docs/specs/extension-targets.md` §3.5.
+
+  - name: an extension that targets a different extension names that extension
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension Dependencies for T {
+            dependencies {
+            }
+          }
+
+          extension Other for T {
+            other {
+            }
+          }
+
+          extension Snapshots for Dependencies {
+            snapshots {
+              repo: String?
+            }
+          }
+    config: |
+      t {
+        other {
+          snapshots {
+          }
+        }
+      }
+    evalErrors: |
+      config:3:5:unknown property 'snapshots'; extension 'Snapshots' is only applicable to extension 'Dependencies'
+
+  - name: an extension that targets a record names that record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              r: R?
+            }
+          }
+
+          record R {
+            x: Int?
+          }
+
+          extension Sbom for R {
+            sbom {
+              license: String?
+            }
+          }
+    config: |
+      t {
+        sbom {
+        }
+      }
+    evalErrors: |
+      config:2:3:unknown property 'sbom'; extension 'Sbom' is only applicable to record 'R'
+
+  - name: a mixed-kind target list is enumerated by kind
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root A {
+            a {
+            }
+          }
+
+          root B {
+            b {
+            }
+          }
+
+          record Library {
+            group: String?
+          }
+
+          extension Sbom for A & B & Library {
+            sbom {
+              license: String?
+            }
+          }
+
+          root T {
+            t {
+            }
+          }
+    config: |
+      t {
+        sbom {
+        }
+      }
+    evalErrors: |
+      config:2:3:unknown property 'sbom'; extension 'Sbom' is only applicable to root 'A', 'B' and record 'Library'
+
+  - name: an extension reaching a body only through a record carrier names the record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              lib: Library?
+            }
+          }
+
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String?
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String?
+            }
+          }
+    config: |
+      t {
+        sbom {
+        }
+      }
+    evalErrors: |
+      config:2:3:unknown property 'sbom'; extension 'Sbom' is only applicable to record 'Library' and requires trait 'LibraryEntry'
+  # endregion
+
+  # region Intersections in a for clause
+  # See `docs/specs/extension-targets.md` §2.3.
+
+  - name: a direct target that does not carry the constraining trait is refused at the target
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait X
+
+          root T {
+            t {
+            }
+          }
+
+          extension E for T & X {
+            e {
+              v: Int = 1
+            }
+          }
+    config: |
+      t {
+        e {
+        }
+      }
+    evalErrors: |
+      config:2:3:unknown property 'e'; extension 'E' requires trait 'X', but root 'T' does not declare it
+
+  - name: a trait-constrained direct target never widens to another carrier of the trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait X
+
+          root T with X {
+            t {
+            }
+          }
+
+          root U with X {
+            u {
+            }
+          }
+
+          extension E for T & X {
+            e {
+              v: Int = 1
+            }
+          }
+    config: |
+      u {
+        e {
+        }
+      }
+    evalErrors: |
+      config:2:3:unknown property 'e'; extension 'E' is only applicable to root 'T'
+  # endregion

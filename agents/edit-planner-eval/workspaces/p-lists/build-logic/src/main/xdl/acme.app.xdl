@@ -1,0 +1,12 @@
+// The build's convention plugin: every application starts from these tags.
+plugin {
+  displayName "App conventions"
+  description "Shared tags for the applications of this build."
+  defaults [
+    app {
+      tags { prepend ["first"], append ["p", "q"] }
+      dups { append ["x", "x", "y"] }
+      other { append ["o", "r"] }
+    }
+  ]
+}

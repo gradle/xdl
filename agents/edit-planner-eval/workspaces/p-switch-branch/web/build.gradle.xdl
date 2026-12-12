@@ -1,0 +1,4 @@
+// The store finder.
+app {
+  places [Coords { lat 1.5, lon 2.5, label "x" }]
+}

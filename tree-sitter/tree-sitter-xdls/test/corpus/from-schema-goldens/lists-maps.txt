@@ -1,0 +1,136 @@
+==================
+list of int
+==================
+
+root T {
+  t {
+    xs: [Int]
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (list_type
+          element: (primitive_type))))))
+
+==================
+optional list
+==================
+
+root T {
+  t {
+    xs: [Int]?
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (list_type
+          element: (primitive_type))))))
+
+==================
+nested list
+==================
+
+root T {
+  t {
+    xs: [[Int]]
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (list_type
+          element: (list_type
+            element: (primitive_type)))))))
+
+==================
+map string to string
+==================
+
+root T {
+  t {
+    m: [String: String]
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (map_type
+          key: (primitive_type)
+          value: (primitive_type))))))
+
+==================
+map int to symbol
+==================
+
+root T {
+  t {
+    m: [Int: Symbol]
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (map_type
+          key: (primitive_type)
+          value: (primitive_type))))))
+
+==================
+optional map of list
+==================
+
+root T {
+  t {
+    m: [String: [Int]]?
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (map_type
+          key: (primitive_type)
+          value: (list_type
+            element: (primitive_type)))))))

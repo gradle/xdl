@@ -1,0 +1,14 @@
+id: S03
+class: written-value
+title: 'debug on for search, comment kept'
+workspace: p-set
+source: 'set.yaml: set a bool keeps the trailing comment'
+prompt: |
+  We're chasing a bug in the search indexer, turn debug on there.
+outcome: edit
+expected:
+  search/build.gradle.xdl: |
+    // The search indexer.
+    app {
+      debug true // off for now
+    }

@@ -1,0 +1,1134 @@
+# The deep-merge of record, union and extension values, the activation of an extension, and the poisons
+# (`docs/specs/composable-defaults-spec.md` §2) of their leaves (§7). Each leaf written in a rule body into a nested
+# body is a cell at the rule path of that body (§7.2).
+
+valid:
+  - name: "spec §7.1 — record deep-merge + extension activation + composed leaves"
+    # The worked example of `docs/specs/composable-defaults-spec.md` §7.1, except that `Jvmable` declares a property,
+    # which no line of the dump reads.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          record Resources { cpu: Int = 1  memory: Int = 512 }
+          root Service with Jvmable {
+            service {
+              name: String
+              resources: Resources
+            }
+          }
+          extension jvm for Jvmable {
+            jvm {
+              args: [String]?
+              toolchain: Int = 17
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    contributors:
+      - documentName: com.acme.jvm
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              service {
+                resources { memory 1024 }
+                jvm { toolchain 21 args { append ["-server"] } }
+              }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              service { jvm { args { append ["-Xmx4g"] } } }
+            ]
+          }
+    config: |
+      service {
+        name "web"
+        resources { cpu 2 }
+        jvm { args { append ["-Xlog:gc"] } }
+      }
+    definition: |
+      service (root Service)
+        name: String = "web" (config)
+        resources: Resources (config)
+          cpu: Int = 2 (config)
+          memory: Int = 1024 (plugin default for root service)
+        jvm (extension jvm)
+          args: [String] (composed)
+            [0]: "-server" (com.acme.jvm, plugin)
+            [1]: "-Xmx4g" (settings.gradle.xdl, settings)
+            [2]: "-Xlog:gc" (config)
+          toolchain: Int = 21 (plugin default for root service)
+
+  - name: "pure record merges pointwise across DIFFERENT layers (no union/map/extension involved)"
+    # The worked example above merges its plain record from one rule and the configuration. Here two leaves are
+    # written in two rules at two layers, and the record is not written in the configuration.
+    # `resolveRecordPresenceCell` in `DefaultsEngine.kt` picks the provenance of the record's line among the two
+    # mentions.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Cfg3 { module: String?  ref: String? }
+          root T3 { t3 { cfg3: Cfg3? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: com.acme.plugin
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t3 { cfg3 { module "m" } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t3 { cfg3 { ref "r" } }
+            ]
+          }
+    config: |
+      t3 { }
+    resolution: |
+      root T3
+        cfg3: (present, settings)
+        cfg3.module: "m" (plugin)
+        cfg3.ref: "r" (settings)
+    definition: |
+      t3 (root T3)
+        cfg3: Cfg3 (settings default for root t3)
+          module: String = "m" (plugin default for root t3)
+          ref: String = "r" (settings default for root t3)
+
+  # region Union values
+  # See `docs/specs/composable-defaults-spec.md` §7, on the branch of a union value written in rules.
+
+  - name: "union same-branch merge — different leaves of one branch compose"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String  q: Int }
+          record S { p: String }
+          type U = R | S
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u R { p "x" } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u R { q 7 } }
+            ]
+          }
+    resolution: |
+      root T
+        u: (branch R, plugin)
+        u.p: "x" (plugin)
+        u.q: 7 (plugin)
+
+  - name: "union comparable branch-switch — the higher layer's branch replaces"
+    # The cells of the leaves of each branch carry a step of that branch, such as `u:R`
+    # (`docs/specs/composable-defaults-spec.md` §7.2).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String  q: Int }
+          record S { p: String }
+          type U = R | S
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u R { p "x" } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { u S { p "y" } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        u: (branch S, settings)
+        u:R.p: "x" (plugin)
+        u:S.p: "y" (settings)
+    definition: |
+      t (root T)
+        u: U = S (settings default for root t)
+          p: String = "y" (settings default for root t)
+
+  - name: "union scalar-branch default places the value when config omits it"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          type U = Int | R
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { u 5 }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        u: 5 (settings)
+    definition: |
+      t (root T)
+        u: U = Int 5 (settings default for root t)
+
+  - name: "an anonymous union record-branch default resolves the unique matching branch"
+    # The rule picks the branch by the keys of its body (`handleUnionProperty` in `DefaultsEntryResolver.kt`). `R` is
+    # the only record branch, and it accepts the key `p`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          type U = Int | R
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { u { p "x" } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        u: U = R (settings default for root t)
+          p: String = "x" (settings default for root t)
+  # endregion
+
+  # region The order of the rules at one leaf
+  # See `docs/specs/composable-defaults-spec.md` §7 and §7.2, on the order of the rules that reach one leaf.
+
+  - name: "fan-out leaf — root-rank body append + record-rank append compose in rank order"
+    # One contributor reaches `tags` of the `res` of `t` from two heads, `t` by a path of one step and `Res` by the
+    # empty path.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Res { tags: [String]? }
+          root T { t { res: Res } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { res { tags { append ["from-root-rank"] } } }
+              Res { tags { append ["from-record-rank"] } }
+            ]
+          }
+    config: |
+      t { res { tags { append ["from-config"] } } }
+    resolution: |
+      record Res
+        tags: (composed)
+          [0]: "from-record-rank" (settings.gradle.xdl, settings)
+      root T
+        res: (present, settings)
+        res.tags: (composed)
+          [0]: "from-record-rank" (settings.gradle.xdl, settings)
+          [1]: "from-root-rank" (settings.gradle.xdl, settings)
+    definition: |
+      t (root T)
+        res: Res (config)
+          tags: [String] (composed)
+            [0]: "from-record-rank" (settings.gradle.xdl, settings)
+            [1]: "from-root-rank" (settings.gradle.xdl, settings)
+            [2]: "from-config" (config)
+
+  - name: "extension body leaf composes across plugin default + settings + config"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root Service with Jvmable {
+            service { name: String }
+          }
+          extension jvm for Jvmable {
+            jvm { args: [String]?  toolchain: Int = 17 }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: com.acme.jvm
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              jvm { args { append ["-server"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              jvm { args { append ["-Xmx4g"] } }
+            ]
+          }
+    config: |
+      service {
+        name "web"
+        jvm { args { append ["-Xlog:gc"] } }
+      }
+    definition: |
+      service (root Service)
+        name: String = "web" (config)
+        jvm (extension jvm)
+          args: [String] (composed)
+            [0]: "-server" (com.acme.jvm, plugin)
+            [1]: "-Xmx4g" (settings.gradle.xdl, settings)
+            [2]: "-Xlog:gc" (config)
+          toolchain: Int = 17 (default)
+
+  - name: "extension entity outranks its carried trait; per-target outranks both"
+    # The rule headed by `t` reaches `args` of its `e` by a path of one step. The rules headed by the trait `B`, which
+    # `E` carries, and by `e` reach it by the empty path, and differ by their head rank.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait B { args: [String]? }
+          root T { t { } }
+          extension E with B for T { e { } }
+          root Host { host { defaults: [default]? } }
+    defaults: |
+      host {
+        defaults [
+          t { e { args { append ["root"] } } }
+          B { args { append ["trait"] } }
+          e { args { append ["extension"] } }
+        ]
+      }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        e (extension E)
+          args: [String] (composed)
+            [0]: "trait" (defaults, settings)
+            [1]: "extension" (defaults, settings)
+            [2]: "root" (defaults, settings)
+
+  - name: "extension scalar leaf — per-target root beats per-target trait beats type-scope"
+    # `serviceB` is written in the configuration, and the rule headed by `serviceA` does not reach it. The rules headed
+    # by `Jvmable` and by `jvm` reach its `toolchain` by a path of one step and by the empty path.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          root ServiceB with Jvmable { serviceB { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 0 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              jvm { toolchain 5 }
+              Jvmable { jvm { toolchain 17 } }
+              serviceA { jvm { toolchain 21 } }
+            ]
+          }
+    config: |
+      serviceB { name "b" }
+    definition: |
+      serviceB (root ServiceB)
+        name: String = "b" (config)
+        jvm (extension jvm)
+          toolchain: Int = 17 (settings default for trait Jvmable)
+
+  - name: "extension container leaf — type-scope composes under per-target, config on top"
+    # The rule headed by `jvm` reaches `args` by the empty path, and the rule headed by `serviceA` by a path of one
+    # step.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          extension jvm for Jvmable { jvm { args: [String]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              jvm { args { append ["base"] } }
+              serviceA { jvm { args { append ["specific"] } } }
+            ]
+          }
+    config: |
+      serviceA { name "a" jvm { args { append ["cfg"] } } }
+    definition: |
+      serviceA (root ServiceA)
+        name: String = "a" (config)
+        jvm (extension jvm)
+          args: [String] (composed)
+            [0]: "base" (settings.gradle.xdl, settings)
+            [1]: "specific" (settings.gradle.xdl, settings)
+            [2]: "cfg" (config)
+  # endregion
+
+  # region Record values of a map
+  # See `docs/specs/composable-defaults-spec.md` §6, on a map value that is a record, and on the identity of a list
+  # element.
+
+  - name: "[K:Record] map value deep-merges per-key — different leaves of one key compose"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+      - documentName: com.example.conv
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { ref "1.0" }] } }
+            ]
+          }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: "g" (plugin-a, plugin), ref: "1.0" (com.example.conv, plugin)}
+
+  - name: "[K:Record] map value projects the per-key merged record"
+    # Each leaf of the merged record carries the label of a default, which names the head of its rule and not its
+    # contributor (`docs/specs/composable-defaults-spec.md` §8).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g" }] } }
+            ]
+          }
+      - documentName: com.example.conv
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { ref "1.0" }] } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+        libs: [String: Lib] (composed)
+          "groovy": Lib (com.example.conv, plugin)
+            module: String = "g" (plugin default for root t)
+            ref: String = "1.0" (plugin default for root t)
+
+  - name: "[K:Record] same-key conflict poisons ONLY the conflicting leaf; the agreeing sibling survives"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  ref "1.0" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "h"  ref "1.0" }] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'libs' key "groovy" leaf 'module' on root 'T': plugin-a = "g" and plugin-b = "h" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: (poisoned: plugin-a = "g" vs plugin-b = "h" — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them), ref: "1.0" (plugin-b, plugin)}
+
+  - name: "[R] list elements do NOT merge — two record appends poison (asymmetry vs [K:Record])"
+    # Two records that would merge at a key of a map, appended to a list instead. See
+    # `docs/specs/composable-defaults-spec.md` §5.4, on two incomparable `append`s.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { els: [Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ module "g" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { els { append [{ ref "1.0" }] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'els' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    resolution: |
+      root T
+        els: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+  # endregion
+
+  # region Activation of an extension
+  # See `docs/specs/composable-defaults-spec.md` §7, on the activation of an extension by a rule and on the leaves of
+  # an active extension.
+
+  - name: "activation-is-presence — a trait-head default activates an extension the config never mentions"
+    # The case that closes `docs/specs/composable-defaults-spec.md` §7.1, with a second layer in which leaves of the
+    # same extension are written.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Component { tag: Bool? }
+          root Lib with Component { lib { name: String } }
+          extension signing for Component { signing { keyId: String  rotate: Bool = false } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: com.acme.signing
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { signing { keyId "ABC123" } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Component { signing { rotate true } }
+            ]
+          }
+    config: |
+      lib { name "app" }
+    definition: |
+      lib (root Lib)
+        name: String = "app" (config)
+        signing (extension signing)
+          keyId: String = "ABC123" (plugin default for trait Component)
+          rotate: Bool = true (settings default for trait Component)
+
+  - name: "a root-head default does NOT over-activate a shared extension on another root"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          root ServiceB with Jvmable { serviceB { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              serviceA { jvm { toolchain 21 } }
+            ]
+          }
+    config: |
+      serviceB { name "b" }
+    definition: |
+      serviceB (root ServiceB)
+        name: String = "b" (config)
+
+  - name: "a root-head default activates the extension on its own target"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          root ServiceB with Jvmable { serviceB { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              serviceA { jvm { toolchain 21 } }
+            ]
+          }
+    config: |
+      serviceA { name "a" }
+    definition: |
+      serviceA (root ServiceA)
+        name: String = "a" (config)
+        jvm (extension jvm)
+          toolchain: Int = 21 (settings default for root serviceA)
+
+  - name: "a trait-head extension default activates the extension on every carrier"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          root ServiceB with Jvmable { serviceB { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Jvmable { jvm { toolchain 21 } }
+            ]
+          }
+    config: |
+      serviceB { name "b" }
+    definition: |
+      serviceB (root ServiceB)
+        name: String = "b" (config)
+        jvm (extension jvm)
+          toolchain: Int = 21 (settings default for trait Jvmable)
+
+  - name: "root-specific extension leaf beats a trait-wide one on the specific target"
+    # On `serviceA`, the two rules reach `toolchain` by paths of one step, and differ by their head rank
+    # (`docs/specs/composable-defaults-spec.md` §7.2).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          root ServiceB with Jvmable { serviceB { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              serviceA { jvm { toolchain 21 } }
+              Jvmable { jvm { toolchain 17 } }
+            ]
+          }
+    config: |
+      serviceA { name "a" }
+    definition: |
+      serviceA (root ServiceA)
+        name: String = "a" (config)
+        jvm (extension jvm)
+          toolchain: Int = 21 (settings default for root serviceA)
+
+  - name: "a trait-wide extension leaf reaches a sibling target the specific rule never named"
+    # The rules of the scenario above, with a configuration of `serviceB`, which the rule headed by `serviceA` does not
+    # reach.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root ServiceA with Jvmable { serviceA { name: String } }
+          root ServiceB with Jvmable { serviceB { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              serviceA { jvm { toolchain 21 } }
+              Jvmable { jvm { toolchain 17 } }
+            ]
+          }
+    config: |
+      serviceB { name "b" }
+    definition: |
+      serviceB (root ServiceB)
+        name: String = "b" (config)
+        jvm (extension jvm)
+          toolchain: Int = 17 (settings default for trait Jvmable)
+
+  - name: "an extension-head type-default supplies a leaf for a config-activated extension"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root Service with Jvmable { service { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              jvm { toolchain 5 }
+            ]
+          }
+    config: |
+      service {
+        name "web"
+        jvm { }
+      }
+    definition: |
+      service (root Service)
+        name: String = "web" (config)
+        jvm (extension jvm)
+          toolchain: Int = 5 (settings default for extension jvm)
+
+  - name: "an extension-head type-default alone does NOT activate the extension"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root Service with Jvmable { service { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              jvm { toolchain 5 }
+            ]
+          }
+    config: |
+      service { name "web" }
+    definition: |
+      service (root Service)
+        name: String = "web" (config)
+
+  - name: "an empty per-target activation activates the extension and picks up the type-default"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Jvmable { placeholder: Bool? }
+          root Service with Jvmable { service { name: String } }
+          extension jvm for Jvmable { jvm { toolchain: Int = 17 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              jvm { toolchain 5 }
+              Service { jvm { } }
+            ]
+          }
+    config: |
+      service { name "web" }
+    definition: |
+      service (root Service)
+        name: String = "web" (config)
+        jvm (extension jvm)
+          toolchain: Int = 5 (settings default for extension jvm)
+  # endregion
+
+  # region Recursive records
+  - name: "recursive record — config-present descent terminates"
+    # See `docs/specs/composable-defaults-spec.md` §7.2, on a body written in the configuration.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Node { value: String  next: Node? }
+          root T { t { root: Node? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Node { value "v" }
+            ]
+          }
+    config: |
+      t { root { next { } } }
+    definition: |
+      t (root T)
+        root: Node (config)
+          value: String = "v" (settings default for record Node)
+          next: Node (config)
+            value: String = "v" (settings default for record Node)
+
+  - name: "recursive record — config-absent presence is NOT conjured (self-referential suppression)"
+    # See `recordPresenceMaterializes` in `EvaluatorImpl.kt`, on a self-referential record type.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Node { value: String  next: Node? }
+          root T { t { root: Node? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { root { value "r" } }
+            ]
+          }
+    config: |
+      t { }
+    definition: |
+      t (root T)
+  # endregion
+
+invalid:
+  # region Union values
+  # See `docs/specs/composable-defaults-spec.md` §7, on the branch of a union value written in rules.
+
+  - name: "union incomparable branch-switch poisons the cell"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          record S { p: String }
+          type U = R | S
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u R { p "x" } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u S { p "y" } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'u' on root 'T': plugin-a = branch R and plugin-b = branch S (incomparable branch switch)
+    resolution: |
+      root T
+        u: (poisoned: plugin-a = branch R vs plugin-b = branch S — incomparable branch switch)
+        u:R.p: "x" (plugin)
+        u:S.p: "y" (plugin)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'u' on 't': plugin-a = branch R and plugin-b = branch S (incomparable branch switch); set it explicitly to resolve the conflict
+
+  - name: "union branch conflict WITHIN one contributor attributes by entry, not author"
+    # One contributor writes the two branches by two rules of one rank (`docs/specs/composable-defaults-spec.md`
+    # §12.6). See `whoOf` in `DefaultsEngine.kt`, on the label of each side.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          record S { p: String }
+          type U = R | S
+          trait Component { u: U? }
+          root T with Component { t { } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { u R { p "x" } }
+              Component { u S { p "y" } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-a:4:17:conflicting defaults for property 'u' on root 'T': trait Component = branch R and trait Component = branch S (defined at the same specificity)
+    resolution: |
+      root T
+        u: (poisoned: trait Component = branch R vs trait Component = branch S — defined at the same specificity)
+        u:R.p: "x" (plugin)
+        u:S.p: "y" (plugin)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'u' on 't': trait Component = branch R and trait Component = branch S (defined at the same specificity); set it explicitly to resolve the conflict
+
+  - name: "union scalar-branch disagreement between incomparable plugins poisons"
+    # See `docs/specs/composable-defaults-spec.md` §2, on the algebra of a union value.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          type U = Int | R
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u 5 }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { u 6 }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'u' on root 'T': plugin-a and plugin-b (incomparable — neither depends on the other)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'u' on 't': plugin-a and plugin-b (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+
+  - name: "plain record leaf poison stays LOCAL to the conflicting leaf (contrast [K:Record] above)"
+    # The leaves of the poisoned map value of the region "Record values of a map", written into a record property. Each
+    # leaf of the nested record is a cell of its own (`docs/specs/composable-defaults-spec.md` §7.2).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Cfg { module: String?  ref: String? }
+          root T { t { cfg: Cfg? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { cfg { module "g"  ref "1.0" } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { cfg { module "h"  ref "1.0" } }
+            ]
+          }
+    config: |
+      t { cfg { } }
+    defaultsWarnings: |
+      plugin-b:3:15:conflicting defaults for property 'module' on record 'Cfg': plugin-a = "g" and plugin-b = "h" (incomparable — neither depends on the other)
+    resolution: |
+      root T
+        cfg: (present, plugin)
+        cfg.module: (poisoned: plugin-a = "g" vs plugin-b = "h" — incomparable — neither depends on the other)
+        cfg.ref: "1.0" (plugin)
+    evalErrors: |
+      config:1:9:conflicting defaults for property 'module' on 'Cfg': plugin-a = "g" and plugin-b = "h" (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        cfg: Cfg (config)
+          ref: String = "1.0" (plugin default for root t)
+
+  - name: "an AMBIGUOUS anonymous union record-branch default is a located error"
+    # Both record branches accept the key `p`; see `handleUnionProperty` in `DefaultsEntryResolver.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          record S { p: String  q: Int }
+          type U = R | S
+          root T { t { u: U } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { u { p "x" } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsErrors: |
+      settings.gradle.xdl:3:11:ambiguous union record-branch default; properties {p} match branches [R, S] — name the branch: 'u <Branch> { … }'
+
+  # endregion
+
+  - name: "a record property assigned a non-block value is a located type error (A7)"
+    # See `handleRecordProperty` in `DefaultsEntryResolver.kt`, on a value that is not a block.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { p: String }
+          root T { t { inner: Inner } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { inner 5 }
+            ]
+          }
+    config: |
+      t { inner { p "x" } }
+    defaultsErrors: |
+      settings.gradle.xdl:3:15:type mismatch: expected Inner, got Int
+
+  # region Activation of an extension
+  - name: "activating an extension on an invalid target is a located rule error"
+    # See `docs/specs/composable-defaults-spec.md` §7, on an activation on an invalid target.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Signable { placeholder: Bool? }
+          trait Plain { p: Bool? }
+          root Lib with Plain { lib { name: String } }
+          extension signing for Signable { signing { keyId: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              lib { signing { keyId "x" } }
+            ]
+          }
+    config: |
+      lib { name "app" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:11:extension 'signing' requires trait 'Signable', but root 'Lib' does not declare it
+
+  - name: "activating a shared extension block name in a rule body is the block-name collision error"
+    # A rule body reports the error that a configuration reports for this block name
+    # (`docs/specs/extension-targets.md` §3.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Signable { placeholder: Bool? }
+          root Lib with Signable { lib { name: String } }
+          extension Signing for Signable { signing { keyId: String } }
+          extension LegacySigning for Signable { signing { alias: String? } }
+          root Host { host { defaults: [default]? } }
+    warnings: |
+      schema.xdls:4:1:in root 'Lib': extensions 'Signing' and 'LegacySigning' (declared at schema.xdls:5:1) both declare block name 'signing'; both will be unusable in this scope until renamed
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              lib { signing { keyId "x" } }
+            ]
+          }
+    config: |
+      lib { name "app" }
+    defaultsErrors: |
+      settings.gradle.xdl:3:11:extension 'signing' is invalid: 'Signing' (at schema.xdls:4:1) and 'LegacySigning' (at schema.xdls:5:1) both declare this block name
+  # endregion

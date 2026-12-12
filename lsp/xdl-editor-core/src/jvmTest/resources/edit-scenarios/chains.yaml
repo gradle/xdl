@@ -1,0 +1,132 @@
+# Edits that write the record and extension blocks around them, which are not written in the document yet
+# (`docs/specs/visual-editor-edits.md` §6.2, "Writing through unwritten blocks").
+schemas:
+  - name: app.xdls
+    text: |
+      record Limits {
+        max: Int?
+        min: Int?
+      }
+
+      record Res {
+        cpu: Int?
+        memory: Int = 512
+        limits: Limits?
+      }
+
+      record Box {
+        id: String
+        size: Int?
+      }
+
+      trait Big
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App with Big {
+        app {
+          a: Int?
+          res: Res?
+          boxes: [Box]?
+        }
+      }
+
+      extension Fast for Big {
+        fast {
+          delay: Int = 0
+          res: Res?
+          box: Box?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            res { memory 1024, limits { min 1 } }
+            fast { res { memory 64 } }
+            boxes [{ id "d" }]
+          }
+        ]
+      }
+
+cases:
+  - name: one level
+    config: |
+      app {
+        a 1
+      }
+    op: {op: set, node: res.cpu, literal: "2"}
+    result: |
+      app {
+        a 1
+        res { cpu 2 }
+      }
+
+  - name: one level stays on one line only while it fits the line width
+    config: |
+      app {
+        a 1
+      }
+    op: {op: set, node: res.cpu, literal: "2", lineWidth: 14}
+    result: |
+      app {
+        a 1
+        res {
+          cpu 2
+        }
+      }
+
+  - name: two levels
+    config: |
+      app {
+        a 1
+      }
+    op: {op: set, node: res.limits.max, literal: "4"}
+    result: |
+      app {
+        a 1
+        res { limits { max 4 } }
+      }
+
+  - name: a chain into a single-line block stays on one line
+    config: |
+      app { a 1 }
+    op: {op: override, node: res.memory}
+    result: |
+      app { a 1, res { memory 1024 } }
+
+  - name: through an extension activated by a default
+    config: |
+      app {}
+    op: {op: set, node: fast.res.cpu, literal: "3"}
+    result: |
+      app {
+        fast { res { cpu 3 } }
+      }
+
+  - name: a chain whose leaf is an empty record stays on one line
+    config: |
+      app {
+        a 1
+      }
+    op: {op: add, node: fast.box}
+    result: |
+      app {
+        a 1
+        fast { box {} }
+      }
+
+
+  - name: through a list element is refused
+    config: |
+      app {}
+    op: {op: set, node: "boxes[0].size", literal: "2"}
+    refused: "'boxes[0].size' is inside a list element or map entry this document does not write"

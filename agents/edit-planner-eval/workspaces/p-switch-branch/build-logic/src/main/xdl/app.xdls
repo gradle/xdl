@@ -1,0 +1,62 @@
+package acme.app
+
+record Meta {
+  /// # Note
+  note: String?
+}
+
+/// # Coordinates
+record Coords {
+  /// # Latitude
+  lat: Float
+  /// # Longitude
+  lon: Float
+  /// # Label
+  label: String?
+  meta: Meta?
+}
+
+/// # Area
+record Area {
+  lat: Float
+  lon: Float
+  /// # Radius (km)
+  radius: Float
+}
+
+/// # Postal address
+record Address {
+  /// # Street
+  street: String
+  /// # Label
+  label: String?
+  meta: Meta?
+}
+
+type Port = Int where it in 1..65535
+
+type Place = Coords | Area | Address | String | [String]
+
+type Size = Int | Float
+
+type Name = String | Symbol
+
+type Endpoint = Port | Float
+
+/// # Application
+root App {
+  app {
+    /// # Place
+    place: Place?
+    /// # Size
+    size: Size?
+    /// # Name
+    name: Name?
+    /// # Endpoint
+    endpoint: Endpoint?
+    /// # Count
+    count: Int?
+    /// # Places
+    places: [Place]?
+  }
+}

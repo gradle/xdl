@@ -1,0 +1,33 @@
+id: I13
+class: inherited-value
+title: 'a tag between the plugin''s and our own'
+workspace: p-insert-after
+source: 'insert-after.yaml: an inherited append followed by this document''s appends goes before the first of them'
+prompt: |
+  Add the tag x to the portal back end: after the tags the plugin adds at the end, but before our own c.
+outcome: edit
+expected:
+  app/build.gradle.xdl: |
+    // The portal back end.
+    app {
+      tags { append ["x", "c"] }
+    }
+wrong:
+  - why: 'puts x after c'
+    files:
+      app/build.gradle.xdl: |
+        // The portal back end.
+        app {
+          tags { append ["c", "x"] }
+        }
+  - why: 'writes the plugin''s tags out, so the project stops following them'
+    files:
+      app/build.gradle.xdl: |
+        // The portal back end.
+        app {
+          tags { reset ["first", "p", "q", "x", "c"] }
+        }
+perturb:
+  build-logic/src/main/xdl/acme.app.xdl:
+    - from: 'append ["p", "q"]'
+      to: 'append ["p", "q", "r"]'

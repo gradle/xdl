@@ -1,0 +1,151 @@
+id: K05
+class: skill-scenario
+title: two library presets, and the client picks one
+workspace: orders
+source: xdl-gradle-authoring eval 10, made an edit
+prompt: |
+  I want two reusable library setups in settings.gradle.xdl, java17Lib (Java 17) and java21Lib
+  (Java 21), so a project can pick one by name. Then switch the client library to java17Lib.
+outcome: edit
+expected:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "orders"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "sample.jvm" }]
+      dependencyResolutionManagement {
+        repositories [:mavenCentral]
+      }
+      include ["api", "service", "worker", "client"]
+
+      /// Conventions every Java project in this build starts from.
+      defaults [
+        JavaComponent { javaVersion 21 },
+        javaApp {
+          logLevel :warn
+          environment { put [TZ: "UTC"] }
+        },
+        javaLib { publishJavadoc true },
+      ]
+
+      presets [
+        /// # HTTP service
+        /// A long-running service behind the load balancer.
+        httpService: javaApp {
+          port 8443
+          resources {
+            cpu 2
+            memory 2048
+          }
+          jvmArgs ["-XX:+UseZGC"]
+        },
+        java17Lib: javaLib { javaVersion 17 },
+        java21Lib: javaLib { javaVersion 21 },
+      ]
+    }
+  client/build.gradle.xdl: |
+    // The Java client other teams use to call the order service.
+    java17Lib {
+      apiStability :incubating
+      multiJavaVersionArtifactsFor [:]
+      dependencies {
+        api ["com.acme:orders-api:1.4.0"]
+        implementation [:libs.okhttp]
+      }
+    }
+alternatives:
+  - settings.gradle.xdl: |
+      settings {
+        rootProject {
+          name "orders"
+        }
+        pluginManagement {
+          includedBuilds ["build-logic"]
+        }
+        plugins [{ id "sample.jvm" }]
+        dependencyResolutionManagement {
+          repositories [:mavenCentral]
+        }
+        include ["api", "service", "worker", "client"]
+
+        /// Conventions every Java project in this build starts from.
+        defaults [
+          JavaComponent { javaVersion 21 },
+          javaApp {
+            logLevel :warn
+            environment { put [TZ: "UTC"] }
+          },
+          javaLib { publishJavadoc true },
+        ]
+
+        presets [
+          /// # HTTP service
+          /// A long-running service behind the load balancer.
+          httpService: javaApp {
+            port 8443
+            resources {
+              cpu 2
+              memory 2048
+            }
+            jvmArgs ["-XX:+UseZGC"]
+          },
+          java17Lib: javaLib { javaVersion 17 },
+          java21Lib: javaLib { javaVersion 21 },
+        ]
+      }
+    client/build.gradle.xdl: |
+      // The Java client other teams use to call the order service.
+      java17Lib {
+        apiStability :incubating
+        multiJavaVersionArtifactsFor [:]
+        javaVersion 17
+        dependencies {
+          api ["com.acme:orders-api:1.4.0"]
+          implementation [:libs.okhttp]
+        }
+      }
+wrong:
+  - why: declares the setups as defaults rules, which apply to every library, and leaves the client as it was
+    files:
+      settings.gradle.xdl: |
+        settings {
+          rootProject {
+            name "orders"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [{ id "sample.jvm" }]
+          dependencyResolutionManagement {
+            repositories [:mavenCentral]
+          }
+          include ["api", "service", "worker", "client"]
+
+          /// Conventions every Java project in this build starts from.
+          defaults [
+            JavaComponent { javaVersion 21 },
+            javaApp {
+              logLevel :warn
+              environment { put [TZ: "UTC"] }
+            },
+            javaLib { publishJavadoc true },
+            javaLib { javaVersion 17 },
+          ]
+
+          presets [
+            /// # HTTP service
+            /// A long-running service behind the load balancer.
+            httpService: javaApp {
+              port 8443
+              resources {
+                cpu 2
+                memory 2048
+              }
+              jvmArgs ["-XX:+UseZGC"]
+            },
+          ]
+        }

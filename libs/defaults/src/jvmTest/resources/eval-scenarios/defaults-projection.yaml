@@ -1,0 +1,598 @@
+# The projection of user defaults onto required properties: the positions that a default reaches, and those it does
+# not make present.
+
+valid:
+  - name: "for-Record default fills a required prop on each empty record element of a list"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          root T {
+            t {
+              rs: [R]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        rs [ {}, {} ]
+      }
+    definition: |
+      t (root T)
+        rs: [R] (config)
+          [0]: R
+            p: String = "42" (settings default for record R)
+          [1]: R
+            p: String = "42" (settings default for record R)
+
+  - name: "for-Record default fills a required prop on a map-value record (identifier-key shorthand)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          root T {
+            t {
+              rs: [String: R]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        rs [ k: {} ]
+      }
+    definition: |
+      t (root T)
+        rs: [String: R] (config)
+          "k": R
+            p: String = "42" (settings default for record R)
+
+  - name: "for-Record default does NOT conjure elements into an empty list or empty map"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          root T {
+            t {
+              rs: [R]
+              ms: [String: R]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        rs []
+        ms [:]
+      }
+    definition: |
+      t (root T)
+        rs: [R] (config)
+          (empty)
+        ms: [String: R] (config)
+          (empty)
+
+  - name: "config value on a list-element record overrides the for-Record default per element; sibling element gets the default"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R {
+            p: String
+            q: String
+          }
+          root T {
+            t {
+              rs: [R]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        rs [ { p "overridden", q "a" }, { q "b" } ]
+      }
+    definition: |
+      t (root T)
+        rs: [R] (config)
+          [0]: R
+            p: String = "overridden" (config)
+            q: String = "a" (config)
+          [1]: R
+            p: String = "42" (settings default for record R)
+            q: String = "b" (config)
+
+  - name: "for-Record default fills a required property on a structurally-resolved union branch"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          type U = R | String
+          root T {
+            t {
+              u: U
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        u {}
+      }
+    definition: |
+      t (root T)
+        u: U = R (config)
+          p: String = "42" (settings default for record R)
+
+  - name: "for-Record default fills a required property when the union branch is chosen by typed-record syntax"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R {
+            p: String
+            q: Int
+          }
+          record S { p: String }
+          type U = R | S
+          root T {
+            t {
+              u: U
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { q 7 }
+        ]
+      }
+    config: |
+      t {
+        u R { p "x" }
+      }
+    definition: |
+      t (root T)
+        u: U = R (config)
+          p: String = "x" (config)
+          q: Int = 7 (settings default for record R)
+
+  - name: "for-Trait default supplies a trait-declared REQUIRED property the config omits (no missing-required)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Naming { displayName: String }
+          root Project with Naming {
+            project {
+              id: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          Naming { displayName "Untitled" }
+        ]
+      }
+    config: |
+      project { id "core" }
+    definition: |
+      project (root Project)
+        id: String = "core" (config)
+        displayName: String = "Untitled" (settings default for trait Naming)
+
+  - name: "extension-keyed default supplies a REQUIRED property of an ACTIVATED extension (no missing-required)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Component { tag: Bool? }
+          root Lib with Component {
+            lib {
+              name: String
+            }
+          }
+          extension Signing for Component {
+            signing {
+              keyId: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          signing { keyId "ABC123" }
+        ]
+      }
+    config: |
+      lib {
+        name "app"
+        signing { }
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "app" (config)
+        signing (extension Signing)
+          keyId: String = "ABC123" (settings default for extension signing)
+
+  - name: "extension-head default is a type-default and does NOT activate the extension (config omits it)"
+    # See `docs/specs/composable-defaults-spec.md` §7 for a rule headed by an extension. The scenario
+    # "extension-keyed default supplies a REQUIRED property of an ACTIVATED extension (no missing-required)"
+    # activates `signing` in its configuration.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Component { tag: Bool? }
+          root Lib with Component {
+            lib {
+              name: String
+            }
+          }
+          extension Signing for Component {
+            signing {
+              keyId: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          signing { keyId "ABC123" }
+        ]
+      }
+    config: |
+      lib {
+        name "app"
+      }
+    definition: |
+      lib (root Lib)
+        name: String = "app" (config)
+
+  - name: "schema-default beaten by a for-Trait user-default (provenance is trait, not default)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Component { publishJavadoc: Bool = false }
+          root JavaLibrary with Component {
+            javaLibrary {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (settings default for trait Component)
+
+  - name: "root-level default outranks for-Trait default on the same merged property (specificity), provenance is root"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Component { publishJavadoc: Bool? }
+          root JavaLibrary with Component {
+            javaLibrary {
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          javaLibrary { publishJavadoc true }
+          Component { publishJavadoc false }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        publishJavadoc: Bool = true (settings default for root javaLibrary)
+
+  - name: "for-Record body with a nested under-specified record defers missing-required to projection"
+    # `S { r {} }` writes the presence of `r` and no leaf, and `R { p "42" }` writes `p` on every `R`. The projection
+    # checks the required `p` on the instance (`docs/specs/composable-defaults-spec.md` §7).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          record S { r: R }
+          root T {
+            t {
+              s: S?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+          S { r {} }
+        ]
+      }
+    config: |
+      t {
+        s {}
+      }
+    definition: |
+      t (root T)
+        s: S (config)
+          r: R (settings default for record S)
+            p: String = "42" (settings default for record R)
+
+  - name: "config-supplied empty record merges the nested root default per-leaf (was: whole-record shadow)"
+    # `inner` is written empty in the configuration, and the leaf `p` of the rule merges into it
+    # (`docs/specs/composable-defaults-spec.md` §0 and §7).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { p: String }
+          root T {
+            t {
+              inner: Inner
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          t { inner { p "from-default" } }
+        ]
+      }
+    config: |
+      t {
+        inner { }
+      }
+    definition: |
+      t (root T)
+        inner: Inner (config)
+          p: String = "from-default" (settings default for root t)
+
+invalid:
+  - name: "for-Record default fills one required prop but a SECOND uncovered required prop still errors"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R {
+            p: String
+            q: String
+          }
+          root T {
+            t {
+              r: R?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        r {}
+      }
+    evalErrors: |
+      config:2:5:missing required property 'q' on 'R'
+
+  - name: "for-Record default does NOT conjure an omitted required record property of the root"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          root T {
+            t {
+              r: R
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+      }
+    evalErrors: |
+      config:1:1:missing required property 'r' on 't'
+
+  - name: "for-Inner default does NOT conjure a required record property nested two levels deep"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { q: String }
+          record Outer { inner: Inner }
+          root T {
+            t {
+              o: Outer
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          Inner { q "x" }
+        ]
+      }
+    config: |
+      t {
+        o {}
+      }
+    evalErrors: |
+      config:2:5:missing required property 'inner' on 'Outer'
+
+  - name: "missing required prop on a list-element record uncovered by the for-Record default still errors"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R {
+            p: String
+            q: String
+          }
+          root T {
+            t {
+              rs: [R]
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        rs [ {} ]
+      }
+    evalErrors: |
+      config:2:8:missing required property 'q' on 'R'
+
+  - name: "root-block name default does NOT reach a nested record's required property"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { p: String }
+          root T {
+            t {
+              inner: Inner
+              name: String
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          t { name "defaulted" }
+        ]
+      }
+    config: |
+      t {
+        inner { }
+      }
+    evalErrors: |
+      config:2:9:missing required property 'p' on 'Inner'

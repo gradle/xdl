@@ -1,0 +1,116 @@
+# See `docs/specs/composable-defaults-spec.md` §7.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        record RootProject { name: String }
+        root Project {
+          project {
+            rootProject: RootProject?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: a well-formed nested-record default projects normally
+    # `rootProject` is not written in the configuration, and the presence written in the rule materializes it
+    # (`docs/specs/composable-defaults-spec.md` §7.2).
+    defaults: |
+      host {
+        defaults [
+          project {
+            rootProject { name "from-default" }
+          }
+        ]
+      }
+    config: |
+      project { }
+    definition: |
+      project (root Project)
+        rootProject: RootProject (settings default for root project)
+          name: String = "from-default" (settings default for root project)
+
+invalid:
+  - name: nested-record mistakes (unknown property) are caught at the block; missing-required is deferred
+    # `name`, the required property that the rule leaves out, is written in the configuration.
+    defaults: |
+      host {
+        defaults [
+          project {
+            rootProject { typo "x" }
+          }
+        ]
+      }
+    config: |
+      project { rootProject { name "app" } }
+    defaultsErrors: |
+      defaults:4:21:unknown property 'typo'
+
+  - name: a scalar-leaf type mismatch strictly inside a nested record body is caught eagerly at the rule
+    # See `dispatchKnownProperty` in `DefaultsEntryResolver.kt`.
+    defaults: |
+      host {
+        defaults [
+          project {
+            rootProject { name 5 }
+          }
+        ]
+      }
+    config: |
+      project { rootProject { name "app" } }
+    defaultsErrors: |
+      defaults:4:26:type mismatch: expected String, got Int
+
+  - name: a missing required property in a default-materialized nested record is an instance error
+    # `rootProject` is optional, and the presence written in the rule materializes it
+    # (`docs/specs/composable-defaults-spec.md` §7.2).
+    defaults: |
+      host {
+        defaults [
+          project {
+            rootProject { }
+          }
+        ]
+      }
+    config: |
+      project { }
+    evalErrors: |
+      config:1:1:missing required property 'name' on 'RootProject'
+    partialDefinition: |
+      project (root Project)
+        rootProject: RootProject (settings default for root project)
+          (empty)
+
+  - name: same-descriptor seed+put mentioning one key is a C-error at the rule too, not just config
+    # The extraction of the op record in the rule reports it (`docs/specs/composable-defaults-spec.md` §12.9), with
+    # the check that a configuration takes (`parseMapOpRecord` in `EvaluatorImpl.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record RootProject { name: String }
+          root Project {
+            project {
+              rootProject: RootProject?
+              v: [String: String]?
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    defaults: |
+      host {
+        defaults [
+          project {
+            v { seed [k: "1"] put [k: "2"] }
+          }
+        ]
+      }
+    config: |
+      project { }
+    defaultsErrors: |
+      defaults:4:30:key "k" is set by both 'seed' and 'put' in one block — a key may appear in only one of them

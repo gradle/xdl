@@ -1,0 +1,46 @@
+/// A dependency resolved from the local filesystem.
+record Local {
+  path: String
+  on: Symbol
+}
+
+/// A dependency fetched from a remote repository.
+record Remote {
+  url: String
+  on: Symbol
+}
+
+/// Either shape of dependency.
+type Dep = Local | Remote
+
+/// A source fetched over git.
+record Git {
+  url: String
+}
+
+/// A source fetched over plain HTTP.
+record Http {
+  url: String
+}
+
+/// Either way of addressing a source. Both branches accept the same key set, so an
+/// anonymous block would be ambiguous and each completion item keeps its typed head.
+type Ref = Git | Http
+
+/// A union with record and container branches. Container branches offer only the
+/// literal item, not the composition-algebra ops (anonymous blocks at union values
+/// match record branches only).
+type Extra = Local | [String]
+
+root Project {
+  proj {
+    name: String
+    dep: Dep
+    deps: [Dep]
+    ref: Ref
+    extra: Extra
+    /// The dependency to swap in. Left unwritten in the config, so it is what the
+    /// property-name-position golden case completes.
+    alt: Dep?
+  }
+}

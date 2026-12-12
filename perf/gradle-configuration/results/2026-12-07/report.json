@@ -1,0 +1,442 @@
+{
+  "format": 1,
+  "generated": "2026-12-07T21:33:27Z",
+  "run": {
+    "started": "2026-12-07T13:10:58Z",
+    "gradleVersion": "9.10.0-20261207130424+0000",
+    "gradle": {
+      "remote": "https://github.com/gradle/gradle",
+      "branch": null,
+      "commit": "cf10aeb0bc2080196d7bc189a90889d19646eff2",
+      "uncommittedChanges": false
+    },
+    "xdl": {
+      "remote": "https://github.com/gradle/xdl.git",
+      "branch": null,
+      "commit": null,
+      "uncommittedChanges": false
+    },
+    "testbed": {
+      "remote": "https://github.com/gradle/bt-performance-templates.git",
+      "branch": "sigushkin/java-extra-large-xdl-migration",
+      "commit": "1b0b699aafd9b706c4d73c1d8d68ea9b8055e05f",
+      "uncommittedChanges": false
+    },
+    "java": "openjdk version \"17.0.21.0.3\" 2026-10-24",
+    "gradleProfiler": "Gradle Profiler version 0.26.0",
+    "machine": {
+      "os": "Darwin 25.6.0",
+      "arch": "arm64",
+      "cpus": 12,
+      "cpu": "Apple M2 Max",
+      "memoryBytes": 68719476736
+    }
+  },
+  "method": {
+    "tasks": "classes --dry-run",
+    "jvmArgs": "-Xmx6g -XX:-MaxFDLimit -Dfile.encoding=UTF-8",
+    "workers": 8,
+    "statistic": "the median of the measured builds",
+    "scenarios": "perf/gradle-configuration/java-extra-large.scenarios"
+  },
+  "comparison": [
+    {
+      "scenario": "firstUse",
+      "title": "First use",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 401.6,
+          "minSeconds": 383.0,
+          "maxSeconds": 403.5,
+          "seconds": [
+            383.0,
+            401.6,
+            403.5
+          ],
+          "userHomeMedianBytes": 1031913472
+        },
+        "Groovy DSL": {
+          "builds": 3,
+          "medianSeconds": 303.6,
+          "minSeconds": 301.9,
+          "maxSeconds": 304.4,
+          "seconds": [
+            301.9,
+            304.4,
+            303.6
+          ],
+          "userHomeMedianBytes": 585678848
+        },
+        "XDL": {
+          "builds": 3,
+          "medianSeconds": 30.6,
+          "minSeconds": 29.6,
+          "maxSeconds": 31.0,
+          "seconds": [
+            29.6,
+            30.6,
+            31.0
+          ],
+          "userHomeMedianBytes": 201076736
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 13.12,
+        "Groovy DSL": 9.92
+      }
+    },
+    {
+      "scenario": "buildLogicChange",
+      "title": "Build-logic change",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 212.34,
+          "minSeconds": 209.37,
+          "maxSeconds": 218.33,
+          "seconds": [
+            218.33,
+            209.37,
+            212.34
+          ],
+          "configurationMedianSeconds": 192.68,
+          "seriesMedianSeconds": {
+            "buildLogicChange-kts": 212.34
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 208.48,
+          "minSeconds": 202.97,
+          "maxSeconds": 210.97,
+          "seconds": [
+            210.53,
+            202.97,
+            204.89,
+            208.48,
+            210.97
+          ],
+          "configurationMedianSeconds": 190.84,
+          "seriesMedianSeconds": {
+            "buildLogicChange-groovy": 208.48
+          }
+        },
+        "XDL": {
+          "builds": 5,
+          "medianSeconds": 25.62,
+          "minSeconds": 25.56,
+          "maxSeconds": 25.89,
+          "seconds": [
+            25.83,
+            25.62,
+            25.89,
+            25.56,
+            25.56
+          ],
+          "configurationMedianSeconds": 8.08,
+          "seriesMedianSeconds": {
+            "buildLogicChange-xdl": 25.62
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 8.29,
+        "Groovy DSL": 8.14
+      }
+    },
+    {
+      "scenario": "buildLogicChangeIP",
+      "title": "Build-logic change, isolated projects",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 209.98,
+          "minSeconds": 194.86,
+          "maxSeconds": 226.69,
+          "seconds": [
+            226.69,
+            194.86,
+            209.98
+          ],
+          "configurationMedianSeconds": 181.25,
+          "seriesMedianSeconds": {
+            "buildLogicChangeIP-kts": 209.98
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 60.15,
+          "minSeconds": 59.33,
+          "maxSeconds": 62.72,
+          "seconds": [
+            59.33,
+            59.37,
+            60.15,
+            60.87,
+            62.72
+          ],
+          "configurationMedianSeconds": 35.7,
+          "seriesMedianSeconds": {
+            "buildLogicChangeIP-groovy": 60.15
+          }
+        },
+        "XDL": {
+          "builds": 5,
+          "medianSeconds": 29.99,
+          "minSeconds": 28.09,
+          "maxSeconds": 32.38,
+          "seconds": [
+            28.09,
+            32.38,
+            30.72,
+            29.99,
+            28.42
+          ],
+          "configurationMedianSeconds": 5.05,
+          "seriesMedianSeconds": {
+            "buildLogicChangeIP-xdl": 29.99
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 7.0,
+        "Groovy DSL": 2.01
+      }
+    },
+    {
+      "scenario": "cachedScripts",
+      "title": "Cold daemon, cached scripts",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 41.98,
+          "minSeconds": 41.48,
+          "maxSeconds": 45.38,
+          "seconds": [
+            43.15,
+            41.98,
+            41.48,
+            45.38,
+            41.97
+          ],
+          "configurationMedianSeconds": 25.61,
+          "seriesMedianSeconds": {
+            "cachedScripts-kts": 41.98
+          }
+        },
+        "Groovy DSL": {
+          "builds": 5,
+          "medianSeconds": 45.41,
+          "minSeconds": 43.15,
+          "maxSeconds": 47.09,
+          "seconds": [
+            44.88,
+            45.41,
+            47.09,
+            45.96,
+            43.15
+          ],
+          "configurationMedianSeconds": 28.47,
+          "seriesMedianSeconds": {
+            "cachedScripts-groovy": 45.41
+          }
+        },
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 24.55,
+          "minSeconds": 22.93,
+          "maxSeconds": 29.6,
+          "seconds": [
+            24.77,
+            24.2,
+            23.55,
+            23.1,
+            22.93,
+            24.48,
+            24.73,
+            25.3,
+            29.6,
+            24.62
+          ],
+          "configurationMedianSeconds": 7.82,
+          "seriesMedianSeconds": {
+            "cachedScripts-xdl-a": 23.55,
+            "cachedScripts-xdl-b": 24.73
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 1.71,
+        "Groovy DSL": 1.85
+      }
+    },
+    {
+      "scenario": "warmDaemonIP",
+      "title": "Warm daemon, CC miss, isolated projects",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 20.01,
+          "minSeconds": 19.76,
+          "maxSeconds": 20.22,
+          "seconds": [
+            20.22,
+            19.76,
+            20.04,
+            19.97,
+            20.06,
+            19.85,
+            20.04,
+            20.14,
+            19.99,
+            19.91
+          ],
+          "configurationMedianSeconds": 3.04,
+          "seriesMedianSeconds": {
+            "warmDaemonIP-kts": 20.01
+          }
+        },
+        "Groovy DSL": {
+          "builds": 10,
+          "medianSeconds": 20.63,
+          "minSeconds": 20.42,
+          "maxSeconds": 21.9,
+          "seconds": [
+            21.77,
+            21.9,
+            20.64,
+            20.49,
+            20.79,
+            20.6,
+            21.09,
+            20.63,
+            20.55,
+            20.42
+          ],
+          "configurationMedianSeconds": 2.9,
+          "seriesMedianSeconds": {
+            "warmDaemonIP-groovy": 20.63
+          }
+        },
+        "XDL": {
+          "builds": 10,
+          "medianSeconds": 21.15,
+          "minSeconds": 19.94,
+          "maxSeconds": 22.47,
+          "seconds": [
+            22.47,
+            22.02,
+            22.12,
+            22.37,
+            21.46,
+            20.35,
+            20.68,
+            20.84,
+            19.94,
+            20.31
+          ],
+          "configurationMedianSeconds": 2.92,
+          "seriesMedianSeconds": {
+            "warmDaemonIP-xdl": 21.15
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 0.95,
+        "Groovy DSL": 0.98
+      }
+    },
+    {
+      "scenario": "cachedScripts3g",
+      "title": "Cold daemon, cached scripts, 3 GiB heap",
+      "heap": "3 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 117.16,
+          "minSeconds": 77.58,
+          "maxSeconds": 126.58,
+          "seconds": [
+            125.67,
+            103.06,
+            117.16,
+            126.58,
+            77.58
+          ],
+          "configurationMedianSeconds": 26.05,
+          "seriesMedianSeconds": {
+            "cachedScripts3g-kts": 117.16
+          }
+        },
+        "XDL": {
+          "builds": 5,
+          "medianSeconds": 25.43,
+          "minSeconds": 24.87,
+          "maxSeconds": 25.94,
+          "seconds": [
+            25.83,
+            25.94,
+            24.87,
+            24.97,
+            25.43
+          ],
+          "configurationMedianSeconds": 7.83,
+          "seriesMedianSeconds": {
+            "cachedScripts3g-xdl": 25.43
+          }
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 4.61
+      }
+    }
+  ],
+  "cpuShares": {
+    "scenario": "buildLogicChange",
+    "dsl": "XDL",
+    "event": "cpu",
+    "captures": [
+      {
+        "samples": 6996,
+        "xdlPercent": 2.59,
+        "xdlParsePercent": 0.09,
+        "pluginCodeCalledByXdlPercent": 5.6,
+        "dependencyResolutionPercent": 15.45,
+        "executionPlanPercent": 19.28,
+        "dependencyResolutionInExecutionPlanPercent": 11.92
+      },
+      {
+        "samples": 7149,
+        "xdlPercent": 4.36,
+        "xdlParsePercent": 0.24,
+        "pluginCodeCalledByXdlPercent": 5.65,
+        "dependencyResolutionPercent": 14.6,
+        "executionPlanPercent": 18.31,
+        "dependencyResolutionInExecutionPlanPercent": 11.64
+      },
+      {
+        "samples": 7220,
+        "xdlPercent": 2.49,
+        "xdlParsePercent": 0.15,
+        "pluginCodeCalledByXdlPercent": 5.26,
+        "dependencyResolutionPercent": 15.62,
+        "executionPlanPercent": 18.73,
+        "dependencyResolutionInExecutionPlanPercent": 12.16
+      }
+    ],
+    "median": {
+      "xdlPercent": 2.59,
+      "xdlParsePercent": 0.15,
+      "pluginCodeCalledByXdlPercent": 5.6,
+      "dependencyResolutionPercent": 15.45,
+      "executionPlanPercent": 18.73,
+      "dependencyResolutionInExecutionPlanPercent": 11.92
+    }
+  }
+}

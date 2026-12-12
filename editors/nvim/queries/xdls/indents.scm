@@ -1,0 +1,1 @@
+../../../../tree-sitter/tree-sitter-xdls/queries/indents.scm

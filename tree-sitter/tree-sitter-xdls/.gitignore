@@ -1,0 +1,25 @@
+# The outputs of a build of the parser.
+target/
+build/
+*.wasm
+*.so
+*.dll
+*.dylib
+*.o
+
+# The package files that `tree-sitter init` writes, and `node_modules/`, which npm writes. The grammar is not published
+# as a package. The `tree-sitter` CLI is installed by a package manager, by cargo or by `npm install -g`, with no
+# package file here.
+package.json
+Cargo.toml
+Makefile
+binding.gyp
+Package.swift
+pyproject.toml
+setup.py
+bindings/
+node_modules/
+.editorconfig
+
+# The logs of local runs.
+*.log

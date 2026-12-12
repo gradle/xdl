@@ -1,0 +1,374 @@
+# Presets in a `[String: default]` slot (`docs/specs/visual-editor-edits.md` §8).
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+      }
+
+      trait Named {
+        name: String?
+      }
+
+      root App with Named {
+        app {
+          port: Int = 8080
+          res: Res?
+        }
+      }
+
+      record Dep {
+        on: String
+        transitive: Bool = true
+        because: String?
+      }
+
+      type Notation = String | Dep
+
+      extension Fast for App {
+        fast {
+          level: Int = 1
+          names: [String]?
+          deps: [Notation]?
+        }
+      }
+
+      root Host {
+        host {
+          presets: [String: default]?
+        }
+      }
+
+cases:
+  - name: addPreset adds an entry to a multi-line map
+    config: |
+      host {
+        presets [
+          quick: app { port 7 }
+        ]
+      }
+    op: {op: addPreset, node: presets, key: slow, head: app}
+    result: |
+      host {
+        presets [
+          quick: app { port 7 }
+          slow: app {}
+        ]
+      }
+    select: presets["slow"]
+    label: Add preset slow
+
+  - name: addPreset writes an unwritten slot
+    config: |
+      host {}
+    op: {op: addPreset, node: presets, key: quick, head: Res}
+    result: |
+      host {
+        presets [quick: Res {}]
+      }
+    select: presets["quick"]
+
+  - name: addPreset may name another preset as its head
+    config: |
+      host {
+        presets [quick: app { port 7 }]
+      }
+    op: {op: addPreset, node: presets, key: quicker, head: quick}
+    result: |
+      host {
+        presets [quick: app { port 7 }, quicker: quick {}]
+      }
+    select: presets["quicker"]
+
+  - name: addPreset refuses a trait head
+    config: |
+      host {}
+    op: {op: addPreset, node: presets, key: n, head: Named}
+    refused: "'Named' is a trait; a preset head names a root, an extension or a record"
+
+  - name: addPreset refuses its own name as its head
+    config: |
+      host {}
+    op: {op: addPreset, node: presets, key: me, head: me}
+    refused: "'me' cannot be its own head"
+
+  - name: addPreset refuses a name the slot has
+    config: |
+      host {
+        presets [quick: app {}]
+      }
+    op: {op: addPreset, node: presets, key: quick, head: app}
+    refused: "'presets' already has the preset \"quick\""
+
+  - name: addPreset refuses a name that is not an identifier
+    config: |
+      host {}
+    op: {op: addPreset, node: presets, key: "\"a b\"", head: app}
+    refused: "'a b' is not a preset name; a preset is named by an identifier"
+
+  - name: removePreset deletes the entry
+    config: |
+      host {
+        presets [
+          /// Quick.
+          quick: app { port 7 }
+          slow: app { port 9 }
+        ]
+      }
+    op: {op: removePreset, node: "presets[\"quick\"]"}
+    result: |
+      host {
+        presets [
+          slow: app { port 9 }
+        ]
+      }
+    select: 'presets["slow"]'
+
+  - name: removePreset of the last preset leaves an empty map
+    config: |
+      host {
+        presets [quick: app {}]
+      }
+    op: {op: removePreset, node: "presets[\"quick\"]"}
+    result: |
+      host {
+        presets [:]
+      }
+    select: presets
+
+  - name: renameKey renames a preset
+    config: |
+      host {
+        presets [quick: app { port 7 }]
+      }
+    op: {op: renameKey, node: "presets[\"quick\"]", key: fast}
+    result: |
+      host {
+        presets [fast: app { port 7 }]
+      }
+    select: presets["fast"]
+
+  - name: setHead on a preset
+    config: |
+      host {
+        presets [quick: app { port 7, res { cpu 2 } }]
+      }
+    op: {op: setHead, node: "presets[\"quick\"]", head: Res}
+    result: |
+      host {
+        presets [quick: Res {}]
+      }
+    dropped: [port, res]
+    added: []
+
+  - name: removeRule does not apply to a preset
+    config: |
+      host {
+        presets [quick: app {}]
+      }
+    op: {op: removeRule, node: "presets[\"quick\"]"}
+    refused: "removeRule applies to a rule of a [default] slot; 'presets[\"quick\"]' is a preset"
+
+  - name: applyPreset at a value inside a preset's body writes the reference
+    config: |
+      host {
+        presets [
+          big: Res { cpu 2 }
+          mine: app {}
+        ]
+      }
+    op: {op: applyPreset, node: 'presets["mine"].res', preset: big}
+    result: |
+      host {
+        presets [
+          big: Res { cpu 2 }
+          mine: app {
+            res big {}
+          }
+        ]
+      }
+    select: presets["mine"].res
+    dropped: []
+    added: []
+
+  - name: applyPreset swaps a value reference inside a preset's body
+    config: |
+      host {
+        presets [
+          big: Res { cpu 2 }
+          huge: Res { cpu 9 }
+          mine: app { res big { cpu 3 } }
+        ]
+      }
+    op: {op: applyPreset, node: 'presets["mine"].res', preset: huge}
+    result: |
+      host {
+        presets [
+          big: Res { cpu 2 }
+          huge: Res { cpu 9 }
+          mine: app { res huge { cpu 3 } }
+        ]
+      }
+    select: presets["mine"].res
+    dropped: []
+    added: []
+
+  - name: applyPreset at an activation inside a preset's body writes the reference
+    config: |
+      host {
+        presets [
+          turbo: fast { level 9 }
+          mine: app {}
+        ]
+      }
+    op: {op: applyPreset, node: 'presets["mine"].fast', preset: turbo}
+    result: |
+      host {
+        presets [
+          turbo: fast { level 9 }
+          mine: app {
+            turbo {}
+          }
+        ]
+      }
+    select: presets["mine"].fast
+    dropped: []
+    added: []
+
+  - name: applyPreset refuses the preset's own name inside its body
+    config: |
+      host {
+        presets [
+          mine: app {}
+        ]
+      }
+    op: {op: applyPreset, node: 'presets["mine"].res', preset: mine}
+    refused: "'mine' is the preset being defined; a preset cannot invoke itself"
+
+  - name: clearPreset inside a preset's body writes the preset's values as the rule's own
+    config: |
+      host {
+        presets [
+          big: Res { cpu 2 }
+          mine: app { res big {} }
+        ]
+      }
+    op: {op: clearPreset, node: 'presets["mine"].res'}
+    result: |
+      host {
+        presets [
+          big: Res { cpu 2 }
+          mine: app { res {
+            cpu 2
+          } }
+        ]
+      }
+
+  - name: clearPreset on a reference activation inside a preset's body writes the preset's values
+    config: |
+      host {
+        presets [
+          turbo: fast { level 9 }
+          mine: app { turbo {} }
+        ]
+      }
+    op: {op: clearPreset, node: 'presets["mine"].fast'}
+    result: |
+      host {
+        presets [
+          turbo: fast { level 9 }
+          mine: app { fast {
+            level 9
+          } }
+        ]
+      }
+
+  - name: clearPreset inside a preset's body writes a preset's container contribution as the rule's own ops
+    config: |
+      host {
+        presets [
+          named: fast { level 3, names { append ["n"], remove ["m"] } }
+          mine: app { named {} }
+        ]
+      }
+    op: {op: clearPreset, node: 'presets["mine"].fast'}
+    result: |
+      host {
+        presets [
+          named: fast { level 3, names { append ["n"], remove ["m"] } }
+          mine: app { fast {
+            level 3
+            names { append ["n"], remove ["m"] }
+          } }
+        ]
+      }
+
+  - name: clearPreset at a value inside a preset's body writes a literal seed as the literal
+    config: |
+      host {
+        presets [
+          seeded: fast { names ["n"] }
+          mine: app { seeded {} }
+        ]
+      }
+    op: {op: clearPreset, node: 'presets["mine"].fast'}
+    result: |
+      host {
+        presets [
+          seeded: fast { names ["n"] }
+          mine: app { fast {
+            names ["n"]
+          } }
+        ]
+      }
+
+  - name: setHead refuses a head whose refinements come back to the preset
+    config: |
+      host {
+        presets [
+          a: app {}
+          b: a {}
+          c: b {}
+        ]
+      }
+    op: {op: setHead, node: 'presets["a"]', head: c}
+    refused: "'c' would form a cycle: a → c → b → a"
+
+  - name: setHead keeps a reference activation the new head's scope still carries
+    config: |
+      host {
+        presets [
+          turbo: fast { level 9 }
+          mine: app { turbo {} }
+        ]
+      }
+    op: {op: setHead, node: 'presets["mine"]', head: App}
+    result: |
+      host {
+        presets [
+          turbo: fast { level 9 }
+          mine: App { turbo {} }
+        ]
+      }
+    select: presets["mine"]
+    dropped: []
+    added: []
+
+  - name: clearPreset writes a contributed container whose seed holds a record element
+    config: |
+      host {
+        presets [
+          rich: fast { deps [Dep { on "foo:bar:1.0", transitive true, because "just because" }, "a:b:1"] }
+          mine: app { rich {} }
+        ]
+      }
+    op: {op: clearPreset, node: 'presets["mine"].fast'}
+    result: |
+      host {
+        presets [
+          rich: fast { deps [Dep { on "foo:bar:1.0", transitive true, because "just because" }, "a:b:1"] }
+          mine: app { fast {
+            deps [{ on "foo:bar:1.0", transitive true, because "just because" }, "a:b:1"]
+          } }
+        ]
+      }

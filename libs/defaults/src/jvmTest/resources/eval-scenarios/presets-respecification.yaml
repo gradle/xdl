@@ -1,0 +1,802 @@
+# Respecifying what a lower-layer preset already applied (#141 and the team discussion around it):
+# re-invoking the same preset, naming the record type or a less specific preset it refines, or
+# re-activating an extension by name (presets-spec §6.4). Invoking a preset that is already applied
+# at a position composes: only its body applies, so whatever the bundle customized stays, at value
+# position (records) as at activation position (extensions, presets-reinvocation.yaml cases 2, 25,
+# 26). Naming the position by something less specific than the applied preset — the record type,
+# the extension, or a preset the applied one refines — keeps the applied preset and warns
+# (W-PRESET-RESPECIFIED). Invoking a DIFFERENT preset applies it on top (R5, R7): presets add, they
+# do not switch like union branches.
+
+environment:
+  schemas:
+    - documentName: climate.xdls
+      schema: |
+        root ClimateControl {
+          climateControl {
+            interval: Int
+            thermals: Thermals
+            targetHumidity: Humidity
+          }
+        }
+
+        type Thermals = Heating | Cooling
+
+        record Heating {
+          upToTemperature: Int
+          allowExceedingBeforeAlarm: Int?
+        }
+
+        record Cooling {
+          downToTemperature: Int
+        }
+
+        type Humidity = Float where it in 0.0..1.0
+
+        root Host {
+          host {
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- R1. `hot` declares only `upToTemperature`, so `hotAndOften`'s `allowExceedingBeforeAlarm 2` survives the
+  # config's `thermals hot { … }`; the config's own value wins over both.
+  - name: "the team example: re-invoking the bundle's record preset keeps the bundle's customization of an undeclared property"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals hot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals hot {
+          upToTemperature 40
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 40 (config)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'hotAndOften' for root climateControl)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R1b. R1 with `thermals {` instead of `thermals hot {`: identical, as the team example says.
+  - name: "a plain record block gives the same result as re-invoking the record preset"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals hot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals {
+          upToTemperature 40
+        }
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 40 (config)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'hotAndOften' for root climateControl)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R2. The record twin of #141: `hotAndOften` overrides `hot`'s own `upToTemperature` (35), and the
+  # config re-invokes `hot`, which is already applied there. The invocation composes (presets-spec
+  # §6.4, team decision), so the bundle's 35 stays — exactly as at activation position.
+  - name: "re-invoking the bundle's own record preset composes and keeps the bundle's override"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals hot { upToTemperature 35 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals hot {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 35 (settings preset 'hotAndOften' for root climateControl)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R3. Team point (1): the config names the branch's record type, `Heating`, where `hotAndOften`
+  # placed `hot`. `hot` stays applied, and the configuration is warned to name `hot` instead
+  # (W-PRESET-RESPECIFIED).
+  - name: "naming the record type keeps the lower-layer record preset applied and warns"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals hot {}
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals Heating {
+          allowExceedingBeforeAlarm 3
+        }
+      }
+    configWarnings: |
+      config:3:12:preset 'hot' is still applied here by preset 'hotAndOften'; use 'hot { … }' instead of 'Heating { … }' to avoid confusion
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'hot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 3 (config)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R4. Team point (2): `hotAndOften` places `veryHot`, which refines `hot` with 45. A config
+  # `thermals hot {}` names a preset that is already applied (as part of `veryHot`), so it composes:
+  # the refinement's 45 stays, and the configuration is warned to name `veryHot`.
+  - name: "naming the preset a refining preset delegates to composes and warns to name the refinement"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              veryHot: hot { upToTemperature 45 }
+              hotAndOften: climateControl {
+                thermals veryHot {}
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals hot {}
+      }
+    configWarnings: |
+      config:3:12:preset 'veryHot', which includes 'hot', is still applied here by preset 'hotAndOften'; use 'veryHot { … }' instead of 'hot { … }' to avoid confusion
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 45 (settings preset 'veryHot' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R5. The config invokes another `Heating` preset, `mild`: its 20 wins, the bundle's undeclared
+  # `allowExceedingBeforeAlarm 2` stays.
+  - name: "invoking a different preset of the same record overrides what it declares and keeps the rest"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              mild: Heating { upToTemperature 20 }
+              hotAndOften: climateControl {
+                thermals hot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals mild {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 20 (settings preset 'mild' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'hotAndOften' for root climateControl)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R6. The config switches the union to `Cooling` through `cool`: nothing of `hot` or of the bundle's
+  # `Heating` customization leaks into the other branch.
+  - name: "invoking a preset of another union branch drops the bundle's branch entirely"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              cool: Cooling { downToTemperature 18 }
+              hotAndOften: climateControl {
+                thermals hot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals cool {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Cooling (config)
+          downToTemperature: Int = 18 (settings preset 'cool' for record Cooling)
+        targetHumidity: Humidity = 0.8 (config)
+
+  # ---- R7. An UNRELATED preset over the bundle's one: the bundle places `hot` and customizes it, the
+  # config invokes `mild`, another `Heating` preset that is neither `hot` nor a refinement of it. It
+  # applies on top: `mild`'s own value wins, while `hot`'s `fanSpeed`, which `mild` does not declare,
+  # and the bundle's customization both stay. Intended: a preset adds to a position, it does not
+  # switch it like a union branch does.
+  - name: "an unrelated preset over the bundle's preset keeps the old preset's leftovers and the bundle's customization"
+    schemas:
+      - documentName: climate.xdls
+        schema: |
+          root ClimateControl {
+            climateControl {
+              interval: Int
+              thermals: Thermals
+            }
+          }
+
+          type Thermals = Heating | Cooling
+
+          record Heating {
+            upToTemperature: Int
+            fanSpeed: Int?
+            allowExceedingBeforeAlarm: Int?
+          }
+
+          record Cooling {
+            downToTemperature: Int
+          }
+
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30, fanSpeed 3 }
+              mild: Heating { upToTemperature 20 }
+              hotAndOften: climateControl {
+                thermals hot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        thermals mild {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 20 (settings preset 'mild' for record Heating)
+          fanSpeed: Int = 3 (settings preset 'hot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'hotAndOften' for root climateControl)
+
+  # ---- R8. A preset outside the applied preset's delegate chain does not warn: `veryHot` (refining `hot`) is
+  # applied, and the config invokes `mild`, which neither is nor is included by `veryHot`. It applies on top.
+  - name: "invoking a preset outside the applied preset's chain applies it and does not warn"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              veryHot: hot { upToTemperature 45 }
+              mild: Heating { upToTemperature 20 }
+              hotAndOften: climateControl {
+                thermals veryHot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals mild {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 20 (settings preset 'mild' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'hotAndOften' for root climateControl)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""
+
+  # ---- R9. A sibling refinement is outside the chain too: `warm` refines `hot` like `veryHot` does, but `veryHot`
+  # does not include it, so invoking `warm` applies it on top and does not warn.
+  - name: "invoking a sibling refinement of the applied preset's base applies it and does not warn"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              veryHot: hot { upToTemperature 45 }
+              warm: hot { allowExceedingBeforeAlarm 5 }
+              hotAndOften: climateControl {
+                thermals veryHot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals warm {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'hot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 5 (settings preset 'warm' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""
+
+  # ---- R10. A preset MORE specific than the applied one does not warn: `hot` is applied, and the config invokes
+  # `veryHot`, which includes `hot`. It is a different preset, so it applies on top, and its 45 wins.
+  - name: "invoking a refinement of the applied preset applies it and does not warn"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              veryHot: hot { upToTemperature 45 }
+              hotAndOften: climateControl {
+                thermals hot { allowExceedingBeforeAlarm 2 }
+                interval 60
+              }
+            ]
+          }
+    config: |
+      hotAndOften {
+        targetHumidity 0.8
+        thermals veryHot {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 45 (settings preset 'veryHot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'hotAndOften' for root climateControl)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""
+
+  # ---- R11. A refinement applies a preset over its base's: `mildAndOften` refines `hotAndOften`, which
+  # applies `hot` at `thermals`, and applies `mild` there. A refinement overrides its base with what its
+  # body names (#213), so `mild` ranks above `hot`, and naming the record type warns and names `mild`.
+  - name: "naming the record type where a refinement applies a preset over its base's warns and names the refinement's"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              mild: Heating { upToTemperature 30, allowExceedingBeforeAlarm 4 }
+              hotAndOften: climateControl {
+                thermals hot {}
+                interval 60
+              }
+              mildAndOften: hotAndOften {
+                thermals mild {}
+              }
+            ]
+          }
+    config: |
+      mildAndOften {
+        targetHumidity 0.8
+        thermals Heating {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'mild' for record Heating)
+          allowExceedingBeforeAlarm: Int = 4 (settings preset 'mild' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: |
+      config:3:12:preset 'mild' is still applied here by preset 'mildAndOften'; use 'mild { … }' instead of 'Heating { … }' to avoid confusion
+
+  # ---- R12. R11, re-invoking `hot`, the base's preset: it is applied, so this composes, and warns that
+  # `mild` ranks above it.
+  - name: "re-invoking the base's preset where the refinement applies another composes and warns"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              mild: Heating { upToTemperature 30, allowExceedingBeforeAlarm 4 }
+              hotAndOften: climateControl {
+                thermals hot {}
+                interval 60
+              }
+              mildAndOften: hotAndOften {
+                thermals mild {}
+              }
+            ]
+          }
+    config: |
+      mildAndOften {
+        targetHumidity 0.8
+        thermals hot {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'mild' for record Heating)
+          allowExceedingBeforeAlarm: Int = 4 (settings preset 'mild' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: |
+      config:3:12:preset 'mild' is still applied here by preset 'mildAndOften', in place of the 'hot' that preset 'hotAndOften' applies, since 'mildAndOften' refines 'hotAndOften'; use 'mild { … }' instead of 'hot { … }' to avoid confusion
+
+  # ---- R13. R11, re-invoking `mild`, the most specific: it composes and does not warn.
+  - name: "re-invoking the refinement's preset composes and does not warn"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              mild: Heating { upToTemperature 30, allowExceedingBeforeAlarm 4 }
+              hotAndOften: climateControl {
+                thermals hot {}
+                interval 60
+              }
+              mildAndOften: hotAndOften {
+                thermals mild {}
+              }
+            ]
+          }
+    config: |
+      mildAndOften {
+        targetHumidity 0.8
+        thermals mild {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'mild' for record Heating)
+          allowExceedingBeforeAlarm: Int = 4 (settings preset 'mild' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""
+
+  # ---- R14. Two applied presets with a common delegate: `warm` and `steady` both refine `base`; the base
+  # bundle applies `warm` and the refinement `steady`, so `steady` ranks above `warm`. Naming `base`
+  # composes and warns, naming `steady`.
+  - name: "naming a delegate two applied presets share warns and names the one ranking above"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Heating { upToTemperature 30 }
+              warm: base { allowExceedingBeforeAlarm 2 }
+              steady: base {}
+              hotAndOften: climateControl {
+                thermals warm {}
+                interval 60
+              }
+              mildAndOften: hotAndOften {
+                thermals steady {}
+              }
+            ]
+          }
+    config: |
+      mildAndOften {
+        targetHumidity 0.8
+        thermals base {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'base' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'warm' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: |
+      config:3:12:preset 'steady', which includes 'base', is still applied here by preset 'mildAndOften'; use 'steady { … }' instead of 'base { … }' to avoid confusion
+
+  # ---- R15. A delegate of only one of two applied presets: `warm` refines `base`, `mild` does not, and the
+  # refinement's `mild` ranks above the base bundle's `warm`. Naming `base` composes and warns, naming
+  # `mild`, the most specific applied preset.
+  - name: "naming a delegate of the base's preset warns and names the refinement's"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Heating { upToTemperature 30 }
+              warm: base { allowExceedingBeforeAlarm 2 }
+              mild: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals warm {}
+                interval 60
+              }
+              mildAndOften: hotAndOften {
+                thermals mild {}
+              }
+            ]
+          }
+    config: |
+      mildAndOften {
+        targetHumidity 0.8
+        thermals base {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (settings preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'mild' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'warm' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: |
+      config:3:12:preset 'mild' is still applied here by preset 'mildAndOften', in place of the 'base' that preset 'warm' applies, since 'mildAndOften' refines 'hotAndOften'; use 'mild { … }' instead of 'base { … }' to avoid confusion
+
+  # ---- R16. Two presets applied at one position by bundles from different layers: the plugin's `hotAndOften`
+  # applies `hot`, and the settings' `warmAndOften` refines it and applies `warm`. The refinement's `warm`
+  # ranks above its base's `hot` (#213), so naming `hot` composes and warns that `warm` ranks above it.
+  - name: "naming the base bundle's preset from the lower layer composes and warns"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals hot {}
+                interval 60
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upToTemperature 30, allowExceedingBeforeAlarm 2 }
+              warmAndOften: hotAndOften {
+                thermals warm {}
+              }
+            ]
+          }
+    config: |
+      warmAndOften {
+        targetHumidity 0.8
+        thermals hot {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (plugin preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (settings preset 'warm' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'warm' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: |
+      config:3:12:preset 'warm' is still applied here by preset 'warmAndOften', in place of the 'hot' that preset 'hotAndOften' applies, since 'warmAndOften' refines 'hotAndOften'; use 'warm { … }' instead of 'hot { … }' to avoid confusion
+
+  # ---- R17. Where the two disagree, the refinement's `warm` wins: `upToTemperature 35`, with no conflict at
+  # composition (before #213, the two met as equals and conflicted).
+  - name: "a refinement's preset overrides its base bundle's preset where they disagree"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotAndOften: climateControl {
+                thermals hot {}
+                interval 60
+              }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              warm: Heating { upToTemperature 35, allowExceedingBeforeAlarm 2 }
+              warmAndOften: hotAndOften {
+                thermals warm {}
+              }
+            ]
+          }
+    config: |
+      warmAndOften {
+        targetHumidity 0.8
+        thermals warm {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (plugin preset 'hotAndOften' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 35 (settings preset 'warm' for record Heating)
+          allowExceedingBeforeAlarm: Int = 2 (settings preset 'warm' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""
+
+  # ---- R18. Two presets that rank level: two plugins with no dependency between them define `pair`, plugin-a's by
+  # refining a bundle that applies `hot`, plugin-b's by referencing `mild`. A preset combines its own
+  # contributions first, so across contributors the two are level. Naming the record type warns and
+  # names both.
+  - name: "naming the record type where two contributors' presets are applied warns and names both"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotBundle: climateControl {
+                thermals hot {}
+                interval 60
+              }
+              pair: hotBundle {}
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              mild: Heating { upToTemperature 30, allowExceedingBeforeAlarm 4 }
+              pair: climateControl {
+                thermals mild {}
+                interval 60
+              }
+            ]
+          }
+    config: |
+      pair {
+        targetHumidity 0.8
+        thermals Heating {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (plugin preset 'pair' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (plugin preset 'hot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 4 (plugin preset 'mild' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: |
+      config:3:12:presets 'hot', 'mild' are still applied here; name one of them instead of 'Heating { … }' to avoid confusion
+
+  # ---- R19. R18, re-invoking `hot`: either of two level presets may be named, so this composes and does not warn.
+  - name: "re-invoking one of two level presets composes and does not warn"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotBundle: climateControl {
+                thermals hot {}
+                interval 60
+              }
+              pair: hotBundle {}
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              mild: Heating { upToTemperature 30, allowExceedingBeforeAlarm 4 }
+              pair: climateControl {
+                thermals mild {}
+                interval 60
+              }
+            ]
+          }
+    config: |
+      pair {
+        targetHumidity 0.8
+        thermals hot {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (plugin preset 'pair' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (plugin preset 'hot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 4 (plugin preset 'mild' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""
+
+  # ---- R20. R18, re-invoking `mild`: the same for the other one.
+  - name: "re-invoking the other of two level presets composes and does not warn"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              hot: Heating { upToTemperature 30 }
+              hotBundle: climateControl {
+                thermals hot {}
+                interval 60
+              }
+              pair: hotBundle {}
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              mild: Heating { upToTemperature 30, allowExceedingBeforeAlarm 4 }
+              pair: climateControl {
+                thermals mild {}
+                interval 60
+              }
+            ]
+          }
+    config: |
+      pair {
+        targetHumidity 0.8
+        thermals mild {}
+      }
+    definition: |
+      climateControl (root ClimateControl)
+        interval: Int = 60 (plugin preset 'pair' for root climateControl)
+        thermals: Thermals = Heating (config)
+          upToTemperature: Int = 30 (plugin preset 'hot' for record Heating)
+          allowExceedingBeforeAlarm: Int = 4 (plugin preset 'mild' for record Heating)
+        targetHumidity: Humidity = 0.8 (config)
+    configWarnings: ""

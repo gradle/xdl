@@ -1,0 +1,87 @@
+# See `docs/specs/visual-editor-edits.md` §6.1.
+schemas:
+  - name: app.xdls
+    text: |
+      /// # Coordinates
+      /// A point on the map.
+      record Coords {
+        lat: Float
+        lon: Float
+      }
+
+      /// # Postal address
+      record Address {
+        street: String
+        city: String?
+      }
+
+
+      type Place =
+        /// # By point
+        /// Latitude and longitude.
+        Coords |
+        Address |
+        String |
+        [String]
+
+      type Size = Int | Float
+
+      /// # Application
+      root App {
+        app {
+          place: Place?
+          size: Size = 1
+          sizes: [Size]?
+        }
+      }
+
+      /// # Library
+      /// A reusable library.
+      root Lib {
+        lib {
+          size: Size?
+        }
+      }
+
+cases:
+  - name: a record branch, scalar branches and the branch display names
+    config: |
+      app {
+        place { lat 1.5, lon 2.5 }
+        size 2.5
+        sizes [1, 2.5]
+      }
+    model: |
+      app "Application"  root App  ACTIVE
+        place: Place?  SET_HERE  = Coords  (config)  [union Coords "By point" | Address "Postal address" | String | [] list]
+          lat: Float  SET_HERE  = 1.5  (config)
+          lon: Float  SET_HERE  = 2.5  (config)
+        size: Size  SET_HERE  = Float 2.5  (config)  [union Int | Float]
+        sizes: [Size]?  SET_HERE  (config)  [list of union Int | Float]
+          [0]: Size  SET_HERE  = Int 1  (config)  [union Int | Float]  {seed removable}
+          [1]: Size  SET_HERE  = Float 2.5  (config)  [union Int | Float]  {seed removable}
+      roots: app "Application", lib "Library"
+
+  - name: an inherited default names its branch, an unset union names none
+    config: |
+      app {}
+    model: |
+      app "Application"  root App  ACTIVE
+        place: Place?  NOT_SET  [union Coords "By point" | Address "Postal address" | String | [] list]
+        size: Size  INHERITED  = Int 1  (schema default)  [union Int | Float]
+        sizes: [Size]?  NOT_SET  [list of union Int | Float]
+      roots: app "Application", lib "Library"
+
+  - name: a list branch holds its elements, as a list does, and its branch control carries the list's own
+    config: |
+      app {
+        place ["here", "there"]
+      }
+    model: |
+      app "Application"  root App  ACTIVE
+        place: Place?  SET_HERE  = []  (config)  [union Coords "By point" | Address "Postal address" | String | [] list]
+          [0]: String  SET_HERE  = "here"  (config)  {seed removable}
+          [1]: String  SET_HERE  = "there"  (config)  {seed removable}
+        size: Size  INHERITED  = Int 1  (schema default)  [union Int | Float]
+        sizes: [Size]?  NOT_SET  [list of union Int | Float]
+      roots: app "Application", lib "Library"

@@ -1,0 +1,36 @@
+settings {
+  rootProject {
+    name "orders"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "sample.jvm" }]
+  dependencyResolutionManagement {
+    repositories [:mavenCentral]
+  }
+  include ["api", "service", "worker", "client"]
+
+  /// Conventions every Java project in this build starts from.
+  defaults [
+    JavaComponent { javaVersion 21 },
+    javaApp {
+      logLevel :warn
+      environment { put [TZ: "UTC"] }
+    },
+    javaLib { publishJavadoc true },
+  ]
+
+  presets [
+    /// # HTTP service
+    /// A long-running service behind the load balancer.
+    httpService: javaApp {
+      port 8443
+      resources {
+        cpu 2
+        memory 2048
+      }
+      jvmArgs ["-XX:+UseZGC"]
+    },
+  ]
+}

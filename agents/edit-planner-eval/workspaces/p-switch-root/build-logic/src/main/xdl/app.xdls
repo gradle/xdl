@@ -1,0 +1,64 @@
+package acme.app
+
+trait Big
+
+record Res {
+  /// # CPUs
+  cpu: Int?
+}
+
+/// # Application
+root App with Big {
+  app {
+    /// # Name
+    name: String?
+    /// # Port
+    port: Int?
+    /// # Resources
+    res: Res?
+    /// # Main class
+    main: String?
+  }
+}
+
+/// # Library
+root Lib with Big {
+  lib {
+    /// # Name
+    name: String?
+    /// # Port name
+    port: String?
+    /// # Resources
+    res: Res?
+  }
+}
+
+type Port = Int where it in 1..65535
+
+/// # Service
+root Svc {
+  svc {
+    /// # Port
+    port: Port?
+  }
+}
+
+/// # Tool
+root Tool {
+  tool {
+    /// # Name
+    name: String?
+    /// # Tool version
+    version: String
+    /// # Level
+    level: Int = 1
+  }
+}
+
+/// # Fast start
+extension Fast for Big {
+  fast {
+    /// # Start delay
+    delay: Int = 0
+  }
+}

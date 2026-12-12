@@ -1,0 +1,32 @@
+/// A sealed box.
+closed record Box {
+  size: Int
+}
+
+closed trait Sealed
+
+trait Open
+
+closed root Shut with Sealed {
+  shut {
+    box: Box
+  }
+}
+
+root Ajar with Open {
+  ajar {
+    n: Int
+  }
+}
+
+closed extension Fixed for Open {
+  fixed {
+    on: Bool = true
+  }
+}
+
+root closed {
+  closed {
+    closed: Int
+  }
+}

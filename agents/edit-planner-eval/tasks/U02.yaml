@@ -1,0 +1,90 @@
+id: U02
+class: user-request
+title: 'stop the worker writing the error log file'
+workspace: orders
+prompt: |
+  The worker runs in Kubernetes now and nobody ever looks at logs/error.log there. Drop that error log for the worker. Keep its own worker.log as it is.
+outcome: edit
+expected:
+  worker/build.gradle.xdl: |
+    // Background jobs: invoice generation and the nightly export.
+    javaApp {
+      mainClassName "com.acme.orders.worker.Main"
+      logLevel :info
+      loggingDestinations {
+        seed [
+          :info: LogToFile { path "logs/worker.log" },
+        ]
+        remove [:error]
+      }
+      toolchain LocalJdk {
+        path "/opt/jdk-21"
+        version 21
+      }
+      jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+      resources {
+        memory 4096
+      }
+      hotReload {
+        reloadDelayMs 500
+      }
+    }
+wrong:
+  - why: 'resets the whole map, so the worker also loses every destination the plugin adds later'
+    files:
+      worker/build.gradle.xdl: |
+        // Background jobs: invoice generation and the nightly export.
+        javaApp {
+          mainClassName "com.acme.orders.worker.Main"
+          logLevel :info
+          loggingDestinations {
+            reset [
+              :info: LogToFile { path "logs/worker.log" },
+            ]
+          }
+          toolchain LocalJdk {
+            path "/opt/jdk-21"
+            version 21
+          }
+          jvmArgs ["-Xss2m", "-Dfile.encoding=UTF-8"]
+          resources {
+            memory 4096
+          }
+          hotReload {
+            reloadDelayMs 500
+          }
+        }
+  - why: 'removes the error log from the convention plugin, so the order service loses it too'
+    files:
+      build-logic/src/main/xdl/sample.jvm.xdl: |
+        // The build's convention plugin. Its defaults sit below everything the settings file and the
+        // project build files write.
+        plugin {
+          displayName "Sample JVM conventions"
+          description "Shared setup for the JVM projects of this build."
+          reactions [
+            :sample.reactions.JavaApplicationReaction
+            :sample.reactions.HotReloadReaction
+          ]
+          defaults [
+            // Every application logs errors to a file, whatever else it configures.
+            javaApp {
+              toolchain Temurin { version 21 }
+            },
+            // Every JVM component gets the logging API.
+            JavaComponent {
+              dependencies {
+                implementation { append ["org.slf4j:slf4j-api:2.0.13"] }
+              }
+            },
+          ]
+          presets [
+            /// # Quick reload
+            /// Hot reload with a short delay.
+            quickReload: hotReload { reloadDelayMs 50 },
+          ]
+        }
+perturb:
+  build-logic/src/main/xdl/sample.jvm.xdl:
+    - from: "    // Every JVM component gets the logging API.\n"
+      to: "    javaApp { loggingDestinations { put [:warn: LogToFile { path \"logs/warn.log\" }] } },\n    // Every JVM component gets the logging API.\n"

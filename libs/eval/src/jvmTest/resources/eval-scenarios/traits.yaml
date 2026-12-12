@@ -1,0 +1,98 @@
+# See `README.md`, "Traits" and "Trait Intersections".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root JavaLibrary with JavaComponent {
+          javaLib {
+          }
+        }
+
+        root JavaApplication with JavaComponent {
+          javaApp {
+            mainClassName: String
+          }
+        }
+
+        root WebApp with JavaComponent & HotReloadable {
+          webApp {
+            port: Int = 8080
+          }
+        }
+
+        trait JavaComponent {
+          javaVersion: Int
+          debug: Bool = true
+        }
+
+        trait HotReloadable {
+          reloadDelayMs: Int = 0
+        }
+
+valid:
+  - name: single trait inherited with default applied
+    config: |
+      javaLib {
+        javaVersion 17
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        debug: Bool = true (default)
+
+  - name: root own properties precede trait properties
+    config: |
+      javaApp {
+        mainClassName "com.example.Main"
+        javaVersion 17
+        debug false
+      }
+    definition: |
+      javaApp (root JavaApplication)
+        mainClassName: String = "com.example.Main" (config)
+        javaVersion: Int = 17 (config)
+        debug: Bool = false (config)
+
+  - name: trait intersection merges all properties in with-clause order
+    config: |
+      webApp {
+        javaVersion 17
+      }
+    definition: |
+      webApp (root WebApp)
+        port: Int = 8080 (default)
+        javaVersion: Int = 17 (config)
+        debug: Bool = true (default)
+        reloadDelayMs: Int = 0 (default)
+
+  - name: trait intersection with all overrides
+    config: |
+      webApp {
+        port 9090
+        javaVersion 21
+        debug false
+        reloadDelayMs 200
+      }
+    definition: |
+      webApp (root WebApp)
+        port: Int = 9090 (config)
+        javaVersion: Int = 21 (config)
+        debug: Bool = false (config)
+        reloadDelayMs: Int = 200 (config)
+
+invalid:
+  - name: missing required trait property
+    config: |
+      javaLib {
+      }
+    evalErrors: |
+      config:1:1:missing required property 'javaVersion' on 'javaLib'
+
+  - name: missing required from both root body and trait
+    config: |
+      javaApp {
+      }
+    evalErrors: |
+      config:1:1:missing required property 'javaVersion' on 'javaApp'
+      config:1:1:missing required property 'mainClassName' on 'javaApp'

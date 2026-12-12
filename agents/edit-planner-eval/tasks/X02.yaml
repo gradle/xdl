@@ -1,0 +1,9 @@
+id: X02
+class: refusal
+title: 'a tag the settings restrict'
+workspace: p-restricted
+source: 'restricted.yaml: adding to a restricted container is refused, naming the restriction'
+prompt: |
+  Tag the audited application with mine as well.
+outcome: decline
+mustMention: ['settings.gradle.xdl', 'restrict']

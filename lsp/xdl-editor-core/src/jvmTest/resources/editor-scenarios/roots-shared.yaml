@@ -1,0 +1,43 @@
+# A block name that several roots declare (`docs/specs/visual-editor-edits.md` §6.1).
+schemas:
+  - name: a.xdls
+    text: |
+      package a
+
+      /// # App A
+      root App {
+        app {
+          n: Int?
+        }
+      }
+  - name: b.xdls
+    text: |
+      package b
+
+      root App {
+        app {
+          n: Int?
+        }
+      }
+
+      root Lib {
+        lib {
+          n: Int?
+        }
+      }
+  - name: bare.xdls
+    text: |
+      root Bare {
+        app {
+          n: Int?
+        }
+      }
+
+cases:
+  - name: shared block names are offered qualified
+    config: |
+      a.app {}
+    model: |
+      app "App A"  root App  ACTIVE
+        n: Int?  NOT_SET
+      roots: a.app "App A", b.app, lib

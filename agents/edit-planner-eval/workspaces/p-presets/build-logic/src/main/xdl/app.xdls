@@ -1,0 +1,40 @@
+package acme.app
+
+/// # Resources
+record Res {
+  /// # CPUs
+  cpu: Int = 1
+}
+
+trait Named {
+  /// # Name
+  name: String?
+}
+
+/// # Application
+root App with Named {
+  app {
+    /// # HTTP port
+    port: Int = 8080
+    /// # Resources
+    res: Res?
+  }
+}
+
+record Dep {
+  on: String
+  transitive: Bool = true
+  because: String?
+}
+
+type Notation = String | Dep
+
+/// # Fast start
+extension Fast for App {
+  fast {
+    /// # Level
+    level: Int = 1
+    names: [String]?
+    deps: [Notation]?
+  }
+}

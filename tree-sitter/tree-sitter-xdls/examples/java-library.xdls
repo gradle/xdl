@@ -1,0 +1,6 @@
+root JavaLibrary {
+  javaLib {
+    version: Int = 8
+    debug: Bool = true
+  }
+}

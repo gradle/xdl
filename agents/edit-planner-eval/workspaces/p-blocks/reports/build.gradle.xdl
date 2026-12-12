@@ -1,0 +1,4 @@
+// Nightly reports.
+app {
+  a 1
+}

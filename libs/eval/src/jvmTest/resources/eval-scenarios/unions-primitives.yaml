@@ -1,0 +1,90 @@
+# See `README.md`, "Union Types".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root T {
+          body {
+            val: StringOrSymbol
+            optVal: StringOrSymbol?
+            composed: StringOrSymbolOrInt
+            listVal: [StringOrSymbol]
+            withDefault: StringOrSymbol = :default
+          }
+        }
+
+        type StringOrSymbol = String | Symbol
+        type StringOrSymbolOrInt = StringOrSymbol | Int
+
+valid:
+  - name: each primitive branch matched by surface kind
+    config: |
+      body {
+        val "hello"
+        composed 42
+        listVal [:a, "b", :c]
+      }
+    definition: |
+      body (root T)
+        val: StringOrSymbol = String "hello" (config)
+        composed: StringOrSymbolOrInt = Int 42 (config)
+        listVal: [StringOrSymbol] (config)
+          [0]: Symbol = :a
+          [1]: String = "b"
+          [2]: Symbol = :c
+        withDefault: StringOrSymbol = Symbol :default (default)
+
+  - name: optional union present and default overridden
+    config: |
+      body {
+        val :symbolic
+        optVal "set"
+        composed "thirty"
+        listVal []
+        withDefault "explicit"
+      }
+    definition: |
+      body (root T)
+        val: StringOrSymbol = Symbol :symbolic (config)
+        optVal: StringOrSymbol = String "set" (config)
+        composed: StringOrSymbolOrInt = String "thirty" (config)
+        listVal: [StringOrSymbol] (config)
+          (empty)
+        withDefault: StringOrSymbol = String "explicit" (config)
+
+  - name: composed union accepts each flattened branch
+    config: |
+      body {
+        val "x"
+        composed :symbol-form
+        listVal []
+      }
+    definition: |
+      body (root T)
+        val: StringOrSymbol = String "x" (config)
+        composed: StringOrSymbolOrInt = Symbol :symbol-form (config)
+        listVal: [StringOrSymbol] (config)
+          (empty)
+        withDefault: StringOrSymbol = Symbol :default (default)
+
+invalid:
+  - name: bool does not match string-or-symbol
+    config: |
+      body {
+        val true
+        composed 1
+        listVal []
+      }
+    evalErrors: |
+      config:2:7:value of type Bool does not match union [String, Symbol]
+
+  - name: list element of unsupported kind reports per element
+    config: |
+      body {
+        val "x"
+        composed 1
+        listVal [:a, true, "b"]
+      }
+    evalErrors: |
+      config:4:16:value of type Bool does not match union [String, Symbol]

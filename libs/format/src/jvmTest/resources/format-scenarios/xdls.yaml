@@ -1,0 +1,379 @@
+cases:
+  - name: minimal root
+    input: |
+      root T { t {} }
+    output: |
+      root T { t {} }
+
+  - name: root with single property
+    input: |
+      root JavaLibrary { javaLib { version: Int } }
+    output: |
+      root JavaLibrary { javaLib { version: Int } }
+
+  - name: root with multiple properties and defaults
+    input: |
+      root JavaLibrary {
+        javaLib {
+          version: Int = 8
+          debug: Bool = true
+          mainClass: String?
+        }
+      }
+    output: |
+      root JavaLibrary {
+        javaLib {
+          version: Int = 8
+          debug: Bool = true
+          mainClass: String?
+        }
+      }
+
+  - name: root with single trait via with
+    input: |
+      root T with Trait1 { t {} }
+    output: |
+      root T with Trait1 { t {} }
+
+  - name: root with multiple traits via with
+    input: |
+      root T with A & B & C { t {} }
+    output: |
+      root T with A & B & C { t {} }
+
+  - name: empty record
+    input: |
+      record R {}
+    output: |
+      record R {
+      }
+
+  - name: record with properties
+    input: |
+      record Library { group: String  name: String }
+    output: |
+      record Library { group: String name: String }
+
+  - name: record with trait
+    input: |
+      record Configurable with Reloadable { hot: Bool = false }
+    output: |
+      record Configurable with Reloadable { hot: Bool = false }
+
+  - name: trait without body
+    input: |
+      trait HotReloadable
+    output: |
+      trait HotReloadable
+
+  - name: trait with empty body collapses to no-body
+    input: |
+      trait HotReloadable {}
+    output: |
+      trait HotReloadable
+
+  - name: trait with property
+    input: |
+      trait JvmTarget { jvmTarget: Int }
+    output: |
+      trait JvmTarget { jvmTarget: Int }
+
+  - name: extension
+    input: |
+      extension Dependencies for Trait1 { dependencies { api: String? } }
+    output: |
+      extension Dependencies for Trait1 { dependencies { api: String? } }
+
+  - name: extension with with and for clauses
+    input: |
+      extension Cons with List for List { cons {} }
+    output: |
+      extension Cons with List for List { cons {} }
+
+  - name: multi-property record on one source line stays single-line
+    input: |
+      record Coord { x: Int  y: Int }
+    output: |
+      record Coord { x: Int y: Int }
+
+  - name: newline after the first property opts a record into multi-line
+    input: |
+      record Coord { x: Int
+        y: Int }
+    output: |
+      record Coord {
+        x: Int
+        y: Int
+      }
+
+  - name: type alias to primitive
+    input: |
+      type Port = Int
+    output: |
+      type Port = Int
+
+  - name: type alias to union
+    input: |
+      type LibraryNotation = String | Library
+    output: |
+      type LibraryNotation = String | Library
+
+  - name: union with trailing pipe formats multi-line with trailing pipe preserved
+    input: |
+      type LibraryNotation = String | Library | LibraryRef |
+    output: |
+      type LibraryNotation =
+        String |
+        Library |
+        LibraryRef |
+
+  - name: union with trailing pipe over already-multi-line input
+    input: |
+      type LibraryNotation =
+        String |
+        Library |
+    output: |
+      type LibraryNotation =
+        String |
+        Library |
+
+  - name: blank line right after opening brace of a record is preserved
+    input: |
+      record Library {
+
+        group: String
+      }
+    output: |
+      record Library {
+
+        group: String
+      }
+
+  - name: blank line right after opening brace of a root body root is preserved
+    input: |
+      root T {
+        t {
+
+          version: Int
+        }
+      }
+    output: |
+      root T {
+        t {
+
+          version: Int
+        }
+      }
+
+  - name: union branch doc comments are emitted at the branch position
+    input: |
+      type LibraryNotation =
+        /// Plain string form.
+        String |
+        /// Structured library form.
+        Library |
+
+      record Library {
+        group: String
+      }
+    output: |
+      type LibraryNotation =
+        /// Plain string form.
+        String |
+        /// Structured library form.
+        Library |
+
+      record Library {
+        group: String
+      }
+
+  - name: type alias to qualified ref
+    input: |
+      type X = org.acme.core.Library
+    output: |
+      type X = org.acme.core.Library
+
+  - name: list type
+    input: |
+      record R { tags: [String]? }
+    output: |
+      record R { tags: [String]? }
+
+  - name: map type
+    input: |
+      record R { byName: [String: Int] }
+    output: |
+      record R { byName: [String: Int] }
+
+  - name: package and imports
+    input: |
+      package org.example.foo
+      import org.acme.core
+      import org.acme.utils
+      root T { t {} }
+    output: |
+      package org.example.foo
+
+      import org.acme.core
+      import org.acme.utils
+
+      root T { t {} }
+
+  - name: multiple top-level decls separated by blank lines
+    input: |
+      root T { t {} }
+      record R { name: String }
+      trait Trait1
+    output: |
+      root T { t {} }
+
+      record R { name: String }
+
+      trait Trait1
+
+  - name: float default preserves its source notation
+    input: |
+      record R {
+        ratio: Float = 0.000001
+      }
+    output: |
+      record R {
+        ratio: Float = 0.000001
+      }
+
+  - name: a union alias that overflows the width breaks with a trailing pipe and indent
+    input: |
+      type LongUnion = AlphaBranchOne | BetaBranchTwo | GammaBranchThree | DeltaBranchFour | EpsilonBranchFive
+    output: |
+      type LongUnion = AlphaBranchOne |
+        BetaBranchTwo |
+        GammaBranchThree |
+        DeltaBranchFour |
+        EpsilonBranchFive
+
+  - name: a with clause that overflows the width breaks with a trailing ampersand and indent
+    input: |
+      root Thing with AlphaTraitNumberOne & BetaTraitNumberTwo & GammaTraitNumberThree & DeltaTraitNumberFour {
+        t {
+          x: Int
+        }
+      }
+    output: |
+      root Thing with AlphaTraitNumberOne &
+        BetaTraitNumberTwo &
+        GammaTraitNumberThree &
+        DeltaTraitNumberFour {
+        t {
+          x: Int
+        }
+      }
+
+  # region Commas
+  # A comma is an optional separator of a property list (`README.md`, "Properties"). See
+  # `docs/specs/canonical-format.md` §3.2.
+
+  - name: inline comma separators are dropped from the canonical form
+    input: |
+      record Foo { bar: Int, baz: String }
+    output: |
+      record Foo { bar: Int baz: String }
+
+  - name: a trailing comma opens a single-line record into the vertical form
+    input: |
+      record Foo { bar: Int, baz: String, }
+    output: |
+      record Foo {
+        bar: Int
+        baz: String
+      }
+
+  - name: a comma per line formats to the plain vertical form
+    input: |
+      record Coord {
+        x: Int,
+        y: Int,
+      }
+    output: |
+      record Coord {
+        x: Int
+        y: Int
+      }
+
+  - name: a trailing comma opens a single-line root body block
+    input: |
+      root T {
+        t { x: Int, y: Int, }
+      }
+    output: |
+      root T {
+        t {
+          x: Int
+          y: Int
+        }
+      }
+
+  - name: a trailing comma opens a single-line trait body
+    input: |
+      trait T { x: Int, y: Int, }
+    output: |
+      trait T {
+        x: Int
+        y: Int
+      }
+
+  - name: a trailing comma opens a single-line extension body block
+    input: |
+      extension E for Trait1 {
+        e { x: Int, }
+      }
+    output: |
+      extension E for Trait1 {
+        e {
+          x: Int
+        }
+      }
+
+  - name: a trailing comma followed by a line comment before the brace
+    # See `blockFitsInline`.
+    input: |
+      record R { x: Int, // note
+      }
+    output: |
+      record R {
+        x: Int
+        // note
+      }
+  # endregion
+
+  - name: closed declarations keep their modifier through every header shape
+    # See `declarationHead`. The printer prints a `///` run (`DocComment` in `:xdl-schema`), the empty lines and the
+    # empty trait as it does without the modifier.
+    input: |
+      /// A closed root.
+      closed root T { t { x: Int } }
+
+
+      closed trait Sealed {}
+
+      closed record R with Sealed {
+        /// The port.
+        port:   Int = 8080
+      }
+
+      closed extension E with Sealed for T {
+        e { y: Bool }
+      }
+    output: |
+      /// A closed root.
+      closed root T { t { x: Int } }
+
+      closed trait Sealed
+
+      closed record R with Sealed {
+        /// The port.
+        port: Int = 8080
+      }
+
+      closed extension E with Sealed for T {
+        e { y: Bool }
+      }

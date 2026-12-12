@@ -1,0 +1,99 @@
+# The plans that start an empty document, one with no top-level body (`docs/specs/visual-editor-edits.md` §6.2,
+# "Root switch"). The documents are blank or hold only comments. The scenarios also assert the refusals of the
+# other ops, and of a document with no definition that is not empty.
+schemas:
+  - name: app.xdls
+    text: |
+      /// # Application
+      root App {
+        app {
+          name: String?
+          /// # Main class
+          main: String
+        }
+      }
+
+      root Lib {
+        lib {
+          name: String?
+        }
+      }
+
+      root Host {
+        host {
+          presets: [String: default]?
+        }
+      }
+
+hosts:
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        presets [
+          /// # Quick app
+          quick: app { main "Main" }
+        ]
+      }
+
+cases:
+  - name: a blank document starts with the root picked
+    config: ""
+    op: {op: switchRoot, node: "", root: lib}
+    label: Start with lib
+    dropped: []
+    added: []
+    result: |
+      lib {}
+
+  - name: what the new root misses is named
+    config: "\n\n"
+    op: {op: switchRoot, node: "", root: app}
+    label: Start with Application
+    dropped: []
+    added: [main]
+    addedLabels: [Main class]
+    result: |
+      app {}
+
+  - name: comments are kept, the body after a blank line
+    config: |
+      // a library
+    op: {op: switchRoot, node: "", root: lib}
+    dropped: []
+    added: []
+    result: |
+      // a library
+
+      lib {}
+
+  - name: a root preset starts the document as its invocation
+    config: ""
+    op: {op: applyPreset, node: "", preset: quick}
+    label: Start with Quick app
+    dropped: []
+    added: []
+    result: |
+      quick {}
+
+  - name: an unknown root is refused with the roots named
+    config: ""
+    op: {op: switchRoot, node: "", root: nope}
+    refused: "unknown root 'nope'; the roots are app, host, lib"
+
+  - name: an unknown root preset is refused with the presets named
+    config: ""
+    op: {op: applyPreset, node: "", preset: nope}
+    refused: "unknown root preset 'nope'; the root presets are quick"
+
+  - name: any other op is refused
+    config: ""
+    op: {op: set, node: "name", literal: "\"x\""}
+    refused: "the document is empty; start it with switchRoot or a root preset"
+
+  - name: a document with several bodies is not empty
+    config: |
+      app {}
+      lib {}
+    op: {op: switchRoot, node: "", root: lib}
+    refused: "the document has no definition to edit"

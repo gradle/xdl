@@ -1,0 +1,23 @@
+package acme.app
+
+record Res {
+  /// # CPUs
+  cpu: Int = 1
+  /// # Memory (MB)
+  memory: Int = 512
+}
+
+/// # Application
+root App {
+  app {
+    /// # Environment
+    /// Variables set for the process.
+    env: [String: String]?
+    /// # Counters
+    extra: [String: Int]?
+    /// # Worker pools
+    pools: [String: Res]?
+    /// # Feature flags
+    flags: [Symbol: Bool]?
+  }
+}

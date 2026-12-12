@@ -1,0 +1,147 @@
+main
+
+@StableContract public sealed class xdl.data.ParseResult
+  sealed subclasses: xdl.data.ParseResult.Invalid, xdl.data.ParseResult.Valid
+  protected constructor()
+  public abstract val sourceMap: xdl.text.SourceMap
+
+@StableContract public final data class xdl.data.ParseResult.Invalid : xdl.data.ParseResult
+  public constructor(errors: kotlin.collections.List<xdl.text.ParseError>, sourceMap: xdl.text.SourceMap)
+  public final val errors: kotlin.collections.List<xdl.text.ParseError>
+  public open val sourceMap: xdl.text.SourceMap
+  public final operator fun component1(): kotlin.collections.List<xdl.text.ParseError>
+  public final operator fun component2(): xdl.text.SourceMap
+  public final fun copy(errors: kotlin.collections.List<xdl.text.ParseError> = ..., sourceMap: xdl.text.SourceMap = ...): xdl.data.ParseResult.Invalid
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.data.ParseResult.Valid : xdl.data.ParseResult
+  public constructor(file: xdl.data.ast.ConfigFile, sourceMap: xdl.text.SourceMap)
+  public final val file: xdl.data.ast.ConfigFile
+  public open val sourceMap: xdl.text.SourceMap
+  public final operator fun component1(): xdl.data.ast.ConfigFile
+  public final operator fun component2(): xdl.text.SourceMap
+  public final fun copy(file: xdl.data.ast.ConfigFile = ..., sourceMap: xdl.text.SourceMap = ...): xdl.data.ParseResult.Valid
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public object xdl.data.Parser
+  public final fun parse(documentName: kotlin.String, source: kotlin.String): xdl.data.ParseResult
+
+@StableContract public final data class xdl.data.ast.ConfigFile : xdl.data.ast.ConfigNode
+  public constructor(bodies: kotlin.collections.List<xdl.data.ast.NamedBlock>, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public final val bodies: kotlin.collections.List<xdl.data.ast.NamedBlock>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final operator fun component1(): kotlin.collections.List<xdl.data.ast.NamedBlock>
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(bodies: kotlin.collections.List<xdl.data.ast.NamedBlock> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.data.ast.ConfigFile
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.data.ast.Identifier
+  @StableContract public final val name: kotlin.String
+
+@StableContract public final data class xdl.data.ast.ListValue : xdl.data.ast.Value
+  public constructor(elements: kotlin.collections.List<xdl.data.ast.Value>, loc: xdl.text.Loc, endLoc: xdl.text.Loc, docComment: xdl.data.ast.DocComment? = ...)
+  public open val docComment: xdl.data.ast.DocComment?
+  public final val elements: kotlin.collections.List<xdl.data.ast.Value>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final operator fun component1(): kotlin.collections.List<xdl.data.ast.Value>
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.data.ast.DocComment?
+  public final fun copy(elements: kotlin.collections.List<xdl.data.ast.Value> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., docComment: xdl.data.ast.DocComment? = ...): xdl.data.ast.ListValue
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.data.ast.MapValue : xdl.data.ast.Value
+  public constructor(entries: kotlin.collections.List<xdl.data.ast.MapEntry>, loc: xdl.text.Loc, endLoc: xdl.text.Loc, docComment: xdl.data.ast.DocComment? = ...)
+  public open val docComment: xdl.data.ast.DocComment?
+  public open val endLoc: xdl.text.Loc
+  public final val entries: kotlin.collections.List<xdl.data.ast.MapEntry>
+  public open val loc: xdl.text.Loc
+  public final operator fun component1(): kotlin.collections.List<xdl.data.ast.MapEntry>
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.data.ast.DocComment?
+  public final fun copy(entries: kotlin.collections.List<xdl.data.ast.MapEntry> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., docComment: xdl.data.ast.DocComment? = ...): xdl.data.ast.MapValue
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.data.ast.NamedBlock : xdl.data.ast.Block, xdl.data.ast.Value
+  public constructor(head: kotlin.collections.List<xdl.data.ast.QualifiedName>, properties: kotlin.collections.List<xdl.data.ast.PropertyAssignment>, loc: xdl.text.Loc, endLoc: xdl.text.Loc, docComment: xdl.data.ast.DocComment? = ...)
+  public open val docComment: xdl.data.ast.DocComment?
+  public open val endLoc: xdl.text.Loc
+  public final val head: kotlin.collections.List<xdl.data.ast.QualifiedName>
+  public open val loc: xdl.text.Loc
+  public open val properties: kotlin.collections.List<xdl.data.ast.PropertyAssignment>
+  public final val simpleName: xdl.data.ast.Identifier?
+  public final val soleName: xdl.data.ast.QualifiedName?
+  public final operator fun component1(): kotlin.collections.List<xdl.data.ast.QualifiedName>
+  public final operator fun component2(): kotlin.collections.List<xdl.data.ast.PropertyAssignment>
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.text.Loc
+  public final operator fun component5(): xdl.data.ast.DocComment?
+  public final fun copy(head: kotlin.collections.List<xdl.data.ast.QualifiedName> = ..., properties: kotlin.collections.List<xdl.data.ast.PropertyAssignment> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., docComment: xdl.data.ast.DocComment? = ...): xdl.data.ast.NamedBlock
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.data.ast.PropertyAssignment : xdl.data.ast.ConfigNode
+  public constructor(name: xdl.data.ast.Identifier, value: xdl.data.ast.Value, loc: xdl.text.Loc, endLoc: xdl.text.Loc, docComment: xdl.data.ast.DocComment? = ...)
+  public final val docComment: xdl.data.ast.DocComment?
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val name: xdl.data.ast.Identifier
+  public final val value: xdl.data.ast.Value
+  public final operator fun component1(): xdl.data.ast.Identifier
+  public final operator fun component2(): xdl.data.ast.Value
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.text.Loc
+  public final operator fun component5(): xdl.data.ast.DocComment?
+  public final fun copy(name: xdl.data.ast.Identifier = ..., value: xdl.data.ast.Value = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., docComment: xdl.data.ast.DocComment? = ...): xdl.data.ast.PropertyAssignment
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.data.ast.StringValue : xdl.data.ast.Value
+  public constructor(value: kotlin.String, loc: xdl.text.Loc, endLoc: xdl.text.Loc, docComment: xdl.data.ast.DocComment? = ...)
+  public open val docComment: xdl.data.ast.DocComment?
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val value: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.data.ast.DocComment?
+  public final fun copy(value: kotlin.String = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., docComment: xdl.data.ast.DocComment? = ...): xdl.data.ast.StringValue
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.data.ast.SymbolValue : xdl.data.ast.Value
+  public constructor(value: kotlin.String, loc: xdl.text.Loc, endLoc: xdl.text.Loc, docComment: xdl.data.ast.DocComment? = ...)
+  public open val docComment: xdl.data.ast.DocComment?
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val value: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.data.ast.DocComment?
+  public final fun copy(value: kotlin.String = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., docComment: xdl.data.ast.DocComment? = ...): xdl.data.ast.SymbolValue
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.data.ast.Value : xdl.data.ast.ConfigNode
+  sealed subclasses: xdl.data.ast.AnonymousBlock, xdl.data.ast.BoolValue, xdl.data.ast.FloatValue, xdl.data.ast.IdentifierValue, xdl.data.ast.IntValue, xdl.data.ast.ListValue, xdl.data.ast.MapValue, xdl.data.ast.NamedBlock, xdl.data.ast.StringValue, xdl.data.ast.SymbolValue
+  public abstract val docComment: xdl.data.ast.DocComment?

@@ -1,0 +1,267 @@
+- name: unclosed body
+  source: |
+    foo {
+      a 1
+  errors: |
+    config:3:1:unexpected end of input; expected '}'
+
+- name: missing value after property name
+  source: |
+    foo {
+      x
+    }
+  errors: |
+    config:3:1:expected a value after property name 'x'
+
+- name: equals as separator rejected
+  source: |
+    foo {
+      x = 1
+    }
+  errors: |
+    config:2:5:unexpected '='; properties are separated from their values by whitespace
+
+- name: colon as separator rejected
+  source: |
+    foo {
+      x: 1
+    }
+  errors: |
+    config:2:4:unexpected ':'; ':' is only valid inside '[...]' map literals
+
+- name: unterminated string
+  source: |
+    foo {
+      x "hi
+    }
+  errors: |
+    config:2:5:unterminated string literal
+
+- name: bare colon followed by content rejects (empty-map sentinel must close)
+  source: |
+    foo {
+      xs [:, 1]
+    }
+  errors: |
+    config:2:10:expected ']' after ':'; '[:]' is the empty-map literal
+
+- name: bare colon followed by entry rejects (use proper map syntax)
+  source: |
+    foo {
+      xs [: a: 1]
+    }
+  errors: |
+    config:2:9:expected ']' after ':'; '[:]' is the empty-map literal
+
+- name: empty-map sentinel not closed before brace
+  source: |
+    foo {
+      xs [:
+    }
+  errors: |
+    config:3:1:expected ']' after ':'; '[:]' is the empty-map literal
+
+- name: bare ident at list element rejected
+  source: |
+    foo {
+      xs [a, b]
+    }
+  errors: |
+    config:2:7:unexpected identifier 'a'; bare identifiers are only valid as map keys
+
+- name: trailing junk after body
+  source: |
+    foo {
+    }
+    extraneous
+  errors: |
+    config:3:1:unexpected 'extraneous'; expected end of input
+
+- name: reserved true as property name
+  source: |
+    foo {
+      true 1
+    }
+  errors: |
+    config:2:3:'true' is a reserved keyword
+
+- name: missing colon in map entry
+  source: |
+    foo {
+      m [a: 1, b 2]
+    }
+  errors: |
+    config:2:14:expected ':' after map key 'b'
+
+- name: unclosed list
+  source: |
+    foo {
+      xs [1, 2
+    }
+  errors: |
+    config:3:1:expected ']'
+
+- name: unclosed map
+  source: |
+    foo {
+      m [a: 1
+    }
+  errors: |
+    config:3:1:expected ']'
+
+- name: top-level body name not followed by brace
+  source: |
+    foo
+  errors: |
+    config:2:1:expected '{' after body name
+
+- name: bare identifier as property value
+  source: |
+    foo {
+      x bareIdent
+    }
+  errors: |
+    config:2:5:unexpected identifier 'bareIdent'; bare identifiers are only valid as map keys
+
+- name: integer literal out of range
+  source: |
+    foo {
+      x 99999999999999999999
+    }
+  errors: |
+    config:2:5:integer literal out of range
+
+# region Doc comments
+# A `///` run (`DocComment` in `:xdl-data`) with no item after it, or at a value position. The errors of both are in
+# `docs/specs/xdl-doc-comments.md` §3. A run after a list element or a map entry on its line, with no comma between
+# them, has no scenario. See the `TODO`s of `parseListOrMap` in `:xdl-data`.
+
+- name: dangling doc before closing brace
+  # A run with no item after it, in this scenario and the next three.
+  source: |
+    foo {
+      /// nothing follows
+    }
+  errors: |
+    config:3:1:expected a property name, got '}'
+
+- name: dangling doc at top level
+  # The message lists the end of input as expected; see the `TODO` about the end of input in `parseFile` in `:xdl-data`.
+  source: |
+    /// nothing follows
+  errors: |
+    config:2:1:unexpected 'end of input'; expected a body block or end of input
+
+- name: dangling doc before closing bracket in a list
+  source: |
+    foo {
+      xs [
+        1
+        /// nothing follows
+      ]
+    }
+  errors: |
+    config:5:3:expected a value, got ']'
+
+- name: dangling doc before closing bracket in a map
+  source: |
+    foo {
+      m [
+        a: 1
+        /// nothing follows
+      ]
+    }
+  errors: |
+    config:5:3:expected a value, got ']'
+
+- name: doc comment between property name and value rejected
+  source: |
+    foo {
+      x /// nope
+      1
+    }
+  errors: |
+    config:2:5:unexpected doc comment; doc comments must precede a top-level body, property, map entry, or list element
+# endregion
+
+# region Float map keys
+- name: missing colon after a float map key renders the key in plain decimal
+  # The `Double.toString` of the JVM writes `10000000.5` with an exponent; see `keyDisplay` in `:xdl-data` and
+  # `renderDouble` in `:xdl-text`.
+  source: |
+    foo {
+      m [0.5: :half, 10000000.5 :more]
+    }
+  errors: |
+    config:2:29:expected ':' after map key '10000000.5'
+
+- name: missing colon after an integral float map key keeps its fractional zero
+  # The `Double.toString` of Kotlin/JS writes `1.0` as `1`; see `renderDouble` in `:xdl-text`.
+  source: |
+    foo {
+      m [0.5: :half, 1.0 :whole]
+    }
+  errors: |
+    config:2:22:expected ':' after map key '1.0'
+# endregion
+
+# region Compound map keys
+# A compound key, a block, a list or a map, with no `:` after it. The message shows the key as `keyDisplay` in
+# `:xdl-data` writes it. The compound keys that parse are in `map-values.yaml` and `qualified-heads.yaml`.
+
+- name: missing colon after an anonymous-record map key
+  source: |
+    foo {
+      m [a: 1, {b 2} 3]
+    }
+  errors: |
+    config:2:18:expected ':' after map key '{...}'
+
+- name: missing colon after a typed-record map key
+  source: |
+    foo {
+      m [a: 1, Rec {b 2} 3]
+    }
+  errors: |
+    config:2:22:expected ':' after map key 'Rec {...}'
+
+- name: missing colon after a compound-head map key
+  source: |
+    foo {
+      m [a: 1, A & B {c 2} 3]
+    }
+  errors: |
+    config:2:24:expected ':' after map key 'A & B {...}'
+
+- name: missing colon after a list map key
+  source: |
+    foo {
+      m [a: 1, [2] 3]
+    }
+  errors: |
+    config:2:16:expected ':' after map key '[...]'
+
+- name: missing colon after a nested-map map key
+  source: |
+    foo {
+      m [a: 1, [2: 3] 4]
+    }
+  errors: |
+    config:2:19:expected ':' after map key '[...]'
+# endregion
+
+- name: bare colon at map key position
+  # See `parseMapKey` in `:xdl-data`.
+  source: |
+    foo {
+      m [a: 1, : 2]
+    }
+  errors: |
+    config:2:12:expected symbol name after ':'
+
+- name: end of input inside a map key
+  source: |
+    foo {
+      m [a: 1, Rec {
+  errors: |
+    config:3:1:unexpected end of input; expected '}'

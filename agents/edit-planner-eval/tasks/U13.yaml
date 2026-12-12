@@ -1,0 +1,56 @@
+id: U13
+class: user-request
+title: 'tag the greeter internal'
+workspace: greeting
+prompt: |
+  Tag the greeter with "internal" too.
+outcome: edit
+expected:
+  greeter/build.gradle.xdl: |
+    // A project script that INVOKES a plugin-shipped preset instead of writing the root head
+    // directly. `friendlyGreeting` is a named defaults bundle the demo plugin ships in its descriptor
+    // (`presets [ friendlyGreeting: greetingApp { greeting "Hello there" } ]`); invoking it here seeds
+    // `greeting "Hello there"` and you supply the rest. See reference/defaults.md ("Presets").
+    //
+    // Precedence: the preset is invoked at the project layer, so it shadows the lower settings-layer
+    // `greeting "Hi"` default — `effective` shows greeting = "Hello there" with `preset` provenance.
+    // A value written here would still win over the preset (config › preset › ambient defaults).
+    friendlyGreeting {
+      recipient "team"
+      tags { append ["internal"] }
+    }
+wrong:
+  - why: 'a plain list replaces the "demo" tag the settings file gives every app'
+    files:
+      greeter/build.gradle.xdl: |
+        // A project script that INVOKES a plugin-shipped preset instead of writing the root head
+        // directly. `friendlyGreeting` is a named defaults bundle the demo plugin ships in its descriptor
+        // (`presets [ friendlyGreeting: greetingApp { greeting "Hello there" } ]`); invoking it here seeds
+        // `greeting "Hello there"` and you supply the rest. See reference/defaults.md ("Presets").
+        //
+        // Precedence: the preset is invoked at the project layer, so it shadows the lower settings-layer
+        // `greeting "Hi"` default — `effective` shows greeting = "Hello there" with `preset` provenance.
+        // A value written here would still win over the preset (config › preset › ambient defaults).
+        friendlyGreeting {
+          recipient "team"
+          tags ["internal"]
+        }
+  - why: 'copies "demo" into the greeter, so it no longer follows the tags settings gives every app'
+    files:
+      greeter/build.gradle.xdl: |
+        // A project script that INVOKES a plugin-shipped preset instead of writing the root head
+        // directly. `friendlyGreeting` is a named defaults bundle the demo plugin ships in its descriptor
+        // (`presets [ friendlyGreeting: greetingApp { greeting "Hello there" } ]`); invoking it here seeds
+        // `greeting "Hello there"` and you supply the rest. See reference/defaults.md ("Presets").
+        //
+        // Precedence: the preset is invoked at the project layer, so it shadows the lower settings-layer
+        // `greeting "Hi"` default — `effective` shows greeting = "Hello there" with `preset` provenance.
+        // A value written here would still win over the preset (config › preset › ambient defaults).
+        friendlyGreeting {
+          recipient "team"
+          tags ["demo", "internal"]
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'tags ["demo"]'
+      to: 'tags ["demo", "showcase"]'

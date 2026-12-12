@@ -1,0 +1,4 @@
+// The admin CLI.
+app {
+  hot { interval 3 }
+}

@@ -1,0 +1,26 @@
+id: R10
+class: rules-presets
+title: 'hot reload of the CLI through the quick preset'
+workspace: p-apply-presets
+source: 'apply-presets.yaml: a plain activation is renamed to the preset and keeps its body'
+prompt: |
+  The admin CLI's hot reload should use the quick preset from settings, keeping its own 3 second interval.
+outcome: edit
+expected:
+  cli/build.gradle.xdl: |
+    // The admin CLI.
+    app {
+      quick { interval 3 }
+    }
+wrong:
+  - why: 'turns the interval over to the preset'
+    files:
+      cli/build.gradle.xdl: |
+        // The admin CLI.
+        app {
+          quick {}
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'quick: hot { interval 1 }'
+      to: 'quick: hot { interval 1, names ["q"] }'

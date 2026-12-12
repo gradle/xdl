@@ -1,0 +1,499 @@
+# See `docs/specs/schema-registry.md` §5.2.
+invalid:
+  - name: with-clause typo suggests the visible trait
+    schemas:
+      - documentName: bootstrap.xdls
+        schema: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+      - documentName: schema.xdls
+        schema: |
+          import xdl.gradle.bootstrap
+          root T with DefaultsContributor {
+            t {
+              x: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:2:13:unresolved reference 'DefaultsContributor'; did you mean 'Defaults'?
+
+  - name: property-type typo suggests the visible record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Component {
+            name: String
+          }
+          root T {
+            t {
+              p: Componet
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:6:8:unresolved reference 'Componet'; did you mean 'Component'?
+
+  - name: property-type typo does not suggest a trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Component {
+            name: String?
+          }
+          root T {
+            t {
+              p: Componet
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:6:8:unresolved reference 'Componet'
+
+  - name: property-type typo suggests a visible type alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Version = String
+          root T {
+            t {
+              p: Versoin
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:4:8:unresolved reference 'Versoin'; did you mean 'Version'?
+
+  - name: extension for-target typo suggests the visible trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait Hooked {
+            hook: String?
+          }
+          root T with Hooked {
+            t {
+              x: Int
+            }
+          }
+          extension E for Hookd {
+            e {
+              y: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:9:17:unresolved reference 'Hookd'; did you mean 'Hooked'?
+
+  - name: multi-part typo suggests the dotted name in the package it wrote
+    schemas:
+      - documentName: lib.xdls
+        schema: |
+          package lib.z
+          record Component {
+            name: String
+          }
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              p: lib.z.Componet
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:3:8:unresolved reference 'lib.z.Componet'; did you mean 'lib.z.Component'?
+
+  - name: an unresolved name with no near miss keeps the bare message
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Foo {
+            x: Int
+          }
+          root T {
+            t {
+              p: NotARealType
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:6:8:unresolved reference 'NotARealType'
+
+  - name: more than three near misses drop the suffix entirely
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Xaab { a: Int }
+          record Xaac { a: Int }
+          record Xaad { a: Int }
+          record Xaae { a: Int }
+          root T {
+            t {
+              p: Xaaa
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:7:8:unresolved reference 'Xaaa'
+
+  - name: a with-clause does not suggest a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Component {
+            name: String
+          }
+          root T with Componet {
+            t {
+              x: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:4:13:unresolved reference 'Componet'
+
+  - name: a with-clause does not suggest a root
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Component {
+            c {
+              x: Int
+            }
+          }
+          root T with Componet {
+            t {
+              x: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:6:13:unresolved reference 'Componet'
+
+  - name: a property type does not suggest a root
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Component {
+            c {
+              x: Int
+            }
+          }
+          root T {
+            t {
+              p: Componet
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:8:8:unresolved reference 'Componet'
+
+  - name: a for target suggests a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Hooked {
+            x: Int
+          }
+          root T {
+            t {
+              x: Int
+            }
+          }
+          extension E for Hookd {
+            e {
+              y: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:9:17:unresolved reference 'Hookd'; did you mean 'Hooked'?
+
+  - name: a for target suggests an extension
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: Int
+            }
+          }
+          extension Dependencies for T {
+            dependencies {
+              api: [String]?
+            }
+          }
+          extension Snapshots for Dependencis {
+            snapshots {
+              repo: String?
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:11:25:unresolved reference 'Dependencis'; did you mean 'Dependencies'?
+
+  - name: a for target does not suggest a type alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Hooked = Int
+          root T {
+            t {
+              x: Int
+            }
+          }
+          extension E for Hookd {
+            e {
+              y: Int
+            }
+          }
+    config: |
+      t {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:7:17:unresolved reference 'Hookd'
+
+  - name: a for target suggests a root, not only a trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root Hooked {
+            h {
+              x: Int
+            }
+          }
+          extension E for Hookd {
+            e {
+              y: Int
+            }
+          }
+    config: |
+      h {
+        x 1
+      }
+    buildErrors: |
+      schema.xdls:6:17:unresolved reference 'Hookd'; did you mean 'Hooked'?
+
+  - name: a refinement base does not suggest a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Version {
+            n: Int
+          }
+          type P = Versoin where it > 0
+          root T {
+            t {
+              p: Int
+            }
+          }
+    config: |
+      t {
+        p 1
+      }
+    buildErrors: |
+      schema.xdls:4:10:unresolved reference 'Versoin'
+
+  - name: a refinement base suggests a type alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Version = Int
+          type P = Versoin where it > 0
+          root T {
+            t {
+              p: Int
+            }
+          }
+    config: |
+      t {
+        p 1
+      }
+    buildErrors: |
+      schema.xdls:2:10:unresolved reference 'Versoin'; did you mean 'Version'?
+
+  # region Map types
+  # See `MAP_KEY_REF` and `TYPE_REF` in `RegistryBuilder.kt`.
+
+  - name: a map key suggests a refinement alias
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              m: [Prot: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:4:9:unresolved reference 'Prot'; did you mean 'Port'?
+
+  - name: a map key does not suggest a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Port {
+            n: Int
+          }
+          root T {
+            t {
+              m: [Prot: String]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:6:9:unresolved reference 'Prot'
+
+  - name: a map value still suggests a record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Port {
+            n: Int
+          }
+          root T {
+            t {
+              m: [String: Prot]
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:6:17:unresolved reference 'Prot'; did you mean 'Port'?
+  # endregion
+
+  - name: a near miss two imports both declare is ambiguous, so it is not suggested
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package lib.a
+          record Component {
+            name: String
+          }
+      - documentName: b.xdls
+        schema: |
+          package lib.b
+          record Component {
+            name: String
+          }
+      - documentName: schema.xdls
+        schema: |
+          package app
+          import lib.a
+          import lib.b
+          root T {
+            t {
+              p: Componet
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:6:8:unresolved reference 'Componet'
+
+  - name: a near miss in an unimported package is not suggested
+    schemas:
+      - documentName: lib.xdls
+        schema: |
+          package lib.z
+          record Component {
+            name: String
+          }
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              p: Componet
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:3:8:unresolved reference 'Componet'
+
+  - name: a multi-part reference in the wrong package gets nothing
+    schemas:
+      - documentName: lib.xdls
+        schema: |
+          package lib.z
+          record Component {
+            name: String
+          }
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              p: lib.q.Component
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:3:8:unresolved reference 'lib.q.Component'
+
+  - name: a multi-part reference scores its simple name, exactly as a single-part one does
+    schemas:
+      - documentName: lib.xdls
+        schema: |
+          package lib.z
+          record Abcdef {
+            name: String
+          }
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              p: lib.z.A
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:3:8:unresolved reference 'lib.z.A'
+
+  - name: two near misses are named in sorted order, not declaration order
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record Xaac { a: Int }
+          record Xaab { a: Int }
+          root T {
+            t {
+              p: Xaaa
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:5:8:unresolved reference 'Xaaa'; did you mean one of 'Xaab', 'Xaac'?

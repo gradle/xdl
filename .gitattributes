@@ -1,0 +1,16 @@
+# Git for Windows sets `core.autocrlf=true` by default. Under it, a checkout ends each line of a text file with a
+# carriage return (CR) and a line feed (LF). `eol=lf` takes precedence over that setting. Some tests compare a file
+# read from disk with a string whose lines end with only an LF. A user on Windows runs some shell scripts of a clone of
+# this repository with Bash. Bash fails on a line such as `exit 0` that ends with CR LF, since it reads the CR as a
+# character of the line.
+#
+# Deliberate: `text=auto`, and not `text` with a `binary` rule for each binary type. With `text`, Git stores each CR LF
+# of a binary file whose type no rule names as an LF.
+* text=auto eol=lf
+
+# A carriage return and a line feed are the line ending that `cmd.exe` reads in a batch file.
+*.bat text eol=crlf
+
+# Deliberate: a rule for the jars, and not the detection of `text=auto`. With the rule, whether Git converts the line
+# endings of a jar depends on its type and not on its content.
+*.jar binary

@@ -1,0 +1,310 @@
+# `addElement` with `index` (`docs/specs/visual-editor-edits.md` §7.3, "Adding an element after another"). `tags`
+# gets a prepend and two appends from the plugin, `seeded` only a seed, and `labels` nothing.
+schemas:
+  - name: app.xdls
+    text: |
+      record Coords {
+        lat: Float
+        lon: Float
+      }
+
+      record Svc {
+        name: String
+        port: Int = 80
+      }
+
+      type Place = Coords | String
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          tags: [String]?
+          labels: [String]?
+          seeded: [String]?
+          places: [Place]?
+          services: [Svc]?
+          env: [String: String]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            tags { prepend ["first"], append ["p", "q"] }
+            seeded ["s1", "s2"]
+          }
+        ]
+      }
+
+cases:
+  # region after this document's own element
+
+  - name: after a seed element of a one-line literal
+    config: |
+      app {
+        labels ["a", "b", "c"]
+      }
+    op: {op: addElement, node: labels, literal: '"x"', index: 0}
+    label: AddElement labels
+    select: "labels[1]"
+    result: |
+      app {
+        labels ["a", "x", "b", "c"]
+      }
+
+  - name: after a seed element of a multi-line literal adds a line above the next one's comments
+    config: |
+      app {
+        labels [
+          "a",
+          // the b
+          "b"
+        ]
+      }
+    op: {op: addElement, node: labels, literal: '"x"', index: 0}
+    select: "labels[1]"
+    result: |
+      app {
+        labels [
+          "a",
+          "x"
+          // the b
+          "b"
+        ]
+      }
+
+  - name: after the last own element of a literal
+    config: |
+      app {
+        labels ["a", "b"]
+      }
+    op: {op: addElement, node: labels, literal: '"x"', index: 1}
+    select: "labels[2]"
+    result: |
+      app {
+        labels ["a", "b", "x"]
+      }
+
+  - name: after the last own seed element stays in the seed, before the inherited appends
+    config: |
+      app {
+        tags ["c"]
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 1}
+    select: "tags[2]"
+    result: |
+      app {
+        tags ["c", "x"]
+      }
+
+  - name: after an own append inside an op record
+    config: |
+      app {
+        tags { append ["c", "d"] }
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 3}
+    select: "tags[4]"
+    result: |
+      app {
+        tags { append ["c", "x", "d"] }
+      }
+
+  - name: after an own prepend inside an op record
+    config: |
+      app {
+        tags { prepend ["a"] }
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 0}
+    select: "tags[1]"
+    result: |
+      app {
+        tags { prepend ["a", "x"] }
+      }
+  # endregion
+
+  # region after an inherited element
+
+  - name: an inherited prepend followed by this document's seed goes before the seed's first element
+    config: |
+      app {
+        tags ["c"]
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 0}
+    select: "tags[1]"
+    result: |
+      app {
+        tags ["x", "c"]
+      }
+
+  - name: an inherited append followed by this document's appends goes before the first of them
+    config: |
+      app {
+        tags { append ["c"] }
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 2}
+    select: "tags[3]"
+    result: |
+      app {
+        tags { append ["x", "c"] }
+      }
+
+  - name: an inherited seed element followed by this document's appends goes before the first of them
+    config: |
+      app {
+        seeded { append ["c"] }
+      }
+    op: {op: addElement, node: seeded, literal: '"x"', index: 1}
+    select: "seeded[2]"
+    result: |
+      app {
+        seeded { append ["x", "c"] }
+      }
+
+  - name: an inherited prepend followed by inherited elements goes at the end of this document's prepends, none yet
+    config: |
+      app {}
+    op: {op: addElement, node: tags, literal: '"x"', index: 0}
+    select: "tags[0]"
+    result: |
+      app {
+        tags { prepend ["x"] }
+      }
+
+  - name: an inherited prepend followed by inherited elements goes after this document's last prepend
+    config: |
+      app {
+        tags { prepend ["a"] }
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 1}
+    select: "tags[1]"
+    result: |
+      app {
+        tags { prepend ["a", "x"] }
+      }
+
+  - name: an inherited append followed by inherited elements goes at the start of this document's appends, none yet
+    config: |
+      app {}
+    op: {op: addElement, node: tags, literal: '"x"', index: 1}
+    select: "tags[3]"
+    result: |
+      app {
+        tags { append ["x"] }
+      }
+
+  - name: an inherited append followed by inherited elements goes before this document's first append
+    config: |
+      app {
+        tags { append ["c"] }
+      }
+    op: {op: addElement, node: tags, literal: '"x"', index: 1}
+    select: "tags[3]"
+    result: |
+      app {
+        tags { append ["x", "c"] }
+      }
+
+  - name: an inherited seed element followed by inherited elements goes at the start of this document's appends
+    config: |
+      app {}
+    op: {op: addElement, node: seeded, literal: '"x"', index: 0}
+    select: "seeded[2]"
+    result: |
+      app {
+        seeded { append ["x"] }
+      }
+
+  - name: the last element when it is inherited takes the start of this document's appends, right after it
+    config: |
+      app {}
+    op: {op: addElement, node: seeded, literal: '"x"', index: 1}
+    select: "seeded[2]"
+    result: |
+      app {
+        seeded { append ["x"] }
+      }
+  # endregion
+
+  # region element types
+
+  - name: a union element of a chosen branch
+    config: |
+      app {
+        places ["here", "there"]
+      }
+    op: {op: addElement, node: places, branch: Coords, index: 0}
+    select: "places[1]"
+    result: |
+      app {
+        places ["here", {}, "there"]
+      }
+
+
+  - name: a record element is written empty
+    config: |
+      app {
+        services [{ name "a" }, { name "b" }]
+      }
+    op: {op: addElement, node: services, index: 0}
+    select: "services[1]"
+    result: |
+      app {
+        services [{ name "a" }, {}, { name "b" }]
+      }
+
+
+  - name: an index past the last live element is refused
+    config: |
+      app {
+        labels ["a", "b"]
+      }
+    op: {op: addElement, node: labels, literal: '"x"', index: 2}
+    refused: "'labels' has no element 2 to add after; its live elements are 0..1"
+
+  - name: a negative index is refused
+    config: |
+      app {
+        labels ["a"]
+      }
+    op: {op: addElement, node: labels, literal: '"x"', index: -1}
+    refused: "'labels' has no element -1 to add after; its live elements are 0..0"
+
+  - name: an index into an empty list is refused
+    config: |
+      app {}
+    op: {op: addElement, node: labels, literal: '"x"', index: 0}
+    refused: "'labels' has no element 0 to add after; it has no live elements"
+
+  - name: a removed element is not a place to add after
+    config: |
+      app {
+        tags { remove ["p"] }
+      }
+    op: {op: addElement, node: "tags[removed:0]", literal: '"x"'}
+    refused: "'tags[removed:0]' is a removed element; add to 'tags' with the index of a live element"
+
+  - name: at and index together are refused
+    config: |
+      app {
+        labels ["a"]
+      }
+    op: {op: addElement, node: labels, literal: '"x"', at: end, index: 0}
+    refused: "addElement takes 'at' or 'index', not both"
+
+  - name: a map entry has no position to add after
+    config: |
+      app {
+        env ["A": "1"]
+      }
+    op: {op: addEntry, node: env, key: '"B"', literal: '"2"', index: 0}
+    refused: "'env' is a map; its entries have no order, so addEntry takes no index"
+  # endregion

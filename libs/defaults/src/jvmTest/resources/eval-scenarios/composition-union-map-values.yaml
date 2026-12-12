@@ -1,0 +1,610 @@
+# Values of a union type at a map value, which compose by the rule of `docs/specs/composable-defaults-spec.md` §7 for
+# a union. `unionContribution` in `EvaluatorImpl.kt` builds the contribution of such a value. No contributor has a
+# `dependsOn`.
+
+valid:
+  - name: "§7 [K:Union] same record branch, different leaves MERGE"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String?  q: Int? }
+          record S { z: String? }
+          type U = R | S
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: R { p "x" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { q 7 }] } } // Unambiguous branch can omit head
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": R {p: "x" (plugin-a, plugin), q: 7 (plugin-b, plugin)}
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": R (plugin-b, plugin)
+            p: String = "x" (plugin default for root t)
+            q: Int = 7 (plugin default for root t)
+
+  - name: "§7 [K:Union] schema default on an unwritten leaf does not poison (default 9000 — pre-fix this pair DEDUPED)"
+    # This scenario and the next differ only in the schema default of `port`, which `plugin-b` does not write. Both
+    # assert one outcome; see `docs/specs/composable-defaults-spec.md` §5.2 on a schema default.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 9000 }
+          record Other { z: String? }
+          type U = Dep | Other
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: Dep { name "x"  port 9000 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: Dep { name "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": Dep {name: "x" (plugin-b, plugin), port: 9000 (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": Dep (plugin-b, plugin)
+            name: String = "x" (plugin default for root t)
+            port: Int = 9000 (plugin default for root t)
+
+  - name: "§7 [K:Union] schema default on an unwritten leaf does not poison (default 8080 — pre-fix this pair POISONED)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          record Other { z: String? }
+          type U = Dep | Other
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: Dep { name "x"  port 9000 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: Dep { name "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": Dep {name: "x" (plugin-b, plugin), port: 9000 (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": Dep (plugin-b, plugin)
+            name: String = "x" (plugin default for root t)
+            port: Int = 9000 (plugin default for root t)
+
+  - name: "§7 [K:Union] comparable different branch — higher replaces"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String?  q: Int? }
+          record S { z: String? }
+          type U = R | S
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: R { p "x" }] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              t { m { put [k: S { z "y" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": S {z: "y" (settings.gradle.xdl, settings)}
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": S (settings.gradle.xdl, settings)
+            z: String = "y" (settings default for root t)
+
+  - name: "§7 union-typed leaf inside a [K:Record] value merges pointwise"
+    # `mapValueContribution` in `EvaluatorImpl.kt` builds the contribution of a leaf of a record value as that of a map
+    # value.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String?  q: Int? }
+          record S { z: String? }
+          type U = R | S
+          record Box { u: U?  name: String? }
+          root T { t { m: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { u R { p "x" } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { u R { q 7 }  name "n" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": {u: R {p: "x" (plugin-a, plugin), q: 7 (plugin-b, plugin)}, name: "n" (plugin-b, plugin)}
+    definition: |
+      t (root T)
+        m: [String: Box] (composed)
+          "k": Box (plugin-b, plugin)
+            u: U = R (plugin default for root t)
+              p: String = "x" (plugin default for root t)
+              q: Int = 7 (plugin default for root t)
+            name: String = "n" (plugin default for root t)
+
+  - name: "§7 union-typed leaf inside a [K:Record] value names a primitive branch"
+    # The leaf folds to a `MapValueFold.ScalarValue`, where the leaf of the scenario before folds to a
+    # `MapValueFold.RecordMerge`. The resolution dump names the branch of both (`renderMapValueFold` in
+    # `GoldenResolutionDumper.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          type U = Int | String
+          record Dep { u: U?  name: String? }
+          root T { t { m: [String: Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { u 5  name "n" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": {u: Int = 5 (plugin-a, plugin), name: "n" (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        m: [String: Dep] (composed)
+          "k": Dep (plugin-a, plugin)
+            u: U = Int 5 (plugin default for root t)
+            name: String = "n" (plugin default for root t)
+
+  - name: "§7 [K:Union] primitive branch stays whole-value (agreeing contributors dedup)"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String? }
+          type U = Int | R
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: 5] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: 5] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": Int = 5 (plugin-a, plugin)
+
+  - name: "a composed [K:Union] map shows each entry's resolved branch (primitive and record arms)"
+    # A composed map shows the branch of each entry as a plain map does (`CompositionRendering.showsBranchForChildren`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String? }
+          type U = Int | R
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: 5] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [j: R { p "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": Int = 5 (plugin-a, plugin)
+          "j": R {p: "x" (plugin-b, plugin)}
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": Int = 5 (plugin-a, plugin)
+          "j": R (plugin-b, plugin)
+            p: String = "x" (plugin default for root t)
+
+  - name: "a composed [K:Union] map's RESOLUTION dump names each entry's branch (three distinct keys, one dump)"
+    # The resolution dump names the branch of each entry, as the definition does (`renderMapValueFold` in
+    # `GoldenResolutionDumper.kt`). The scenario asserts how a branch is shown, and not which mention wins a key
+    # (`foldContributions` in `ContainerFold.kt`), since each key has one contributor. The scenario of a higher branch
+    # that replaces a lower one asserts the winning branch of a key written in two layers.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String? }
+          record S { z: String? }
+          type U = Int | R | S
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [i: 5, k: R { p "x" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [j: S { z "y" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "i": Int = 5 (plugin-a, plugin)
+          "k": R {p: "x" (plugin-a, plugin)}
+          "j": S {z: "y" (plugin-b, plugin)}
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "i": Int = 5 (plugin-a, plugin)
+          "k": R (plugin-a, plugin)
+            p: String = "x" (plugin default for root t)
+          "j": S (plugin-b, plugin)
+            z: String = "y" (plugin default for root t)
+
+  - name: "a composed [U] list names each element's resolved branch (resolution + definition)"
+    # The same for a composed list (`CompositionRendering.showsBranchForChildren`). The two contributors write on two
+    # planes (`docs/specs/composable-defaults-spec.md` §5.1), so that they do not poison the cell (§2). The leaf of the
+    # record element shows the provenance `(config)`, where a leaf of a map value in the scenarios above shows a plugin
+    # default.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String? }
+          type U = Int | R
+          root T { t { xs: [U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { xs { prepend [5] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { xs { append [R { p "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        xs: (composed)
+          [0]: Int = 5 (plugin-a, plugin)
+          [1]: R <compound> (plugin-b, plugin)
+    definition: |
+      t (root T)
+        xs: [U] (composed)
+          [0]: Int = 5 (plugin-a, plugin)
+          [1]: R (plugin-b, plugin)
+            p: String = "x" (config)
+
+  - name: "a composed [K:Union] map shows a container branch before the compact literal"
+    # See `CompositionRendering.composedValueTail`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          type U = String | [Int]
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: [1, 2], s: "hi"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [z: "bye"] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": [Int] <compound> (plugin-a, plugin)
+          "s": String = "hi" (plugin-a, plugin)
+          "z": String = "bye" (plugin-b, plugin)
+    definition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": [Int] = [1, 2] (plugin-a, plugin)
+          "s": String = "hi" (plugin-a, plugin)
+          "z": String = "bye" (plugin-b, plugin)
+
+invalid:
+  - name: "§7 [K:Union] same-branch same-leaf conflict poisons only that leaf"
+    # See `docs/specs/composable-defaults-spec.md` §6.4 for the poison of one leaf of a value.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String?  q: Int? }
+          record S { z: String? }
+          type U = R | S
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: R { p "x"  q 7 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: R { p "y"  q 7 }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'm' key "k" leaf 'p' on root 'T': plugin-a = "x" and plugin-b = "y" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'm' key "k" leaf 'p' on 't': plugin-a = "x" and plugin-b = "y" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": R (plugin-b, plugin)
+            p: String (poisoned: plugin-a = "x" vs plugin-b = "y")
+            q: Int = 7 (plugin default for root t)
+
+  - name: "§7 [K:Union] incomparable different branches poison"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String?  q: Int? }
+          record S { z: String? }
+          type U = R | S
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { p "x" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { z "y" }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'm' key "k" on root 'T': plugin-a = branch R and plugin-b = branch S (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'm' key "k" on 't': plugin-a = branch R and plugin-b = branch S (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": (poisoned: plugin-a = branch R vs plugin-b = branch S)
+
+  - name: "§7 [K:Union] explicitly-headed branches poison identically to anonymous ones"
+    # The scenario before, with a head on each branch and the same expected output. A contribution carries the branch
+    # it resolves to, and not how its contributor writes it (`unionContribution` in `EvaluatorImpl.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String?  q: Int? }
+          record S { z: String? }
+          type U = R | S
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: R { p "x" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: S { z "y" }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'm' key "k" on root 'T': plugin-a = branch R and plugin-b = branch S (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'm' key "k" on 't': plugin-a = branch R and plugin-b = branch S (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": (poisoned: plugin-a = branch R vs plugin-b = branch S)
+
+  - name: "§7 [K:Union] primitive branch DISAGREEMENT poisons (scalar-branch conflict)"
+    # The control of disagreement for the agreeing primitive branch of `valid:`, at the `UnionValue` arm of `scanLeaf`
+    # in `ContainerCellComposer.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String? }
+          type U = Int | R
+          root T { t { m: [String: U]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: 5] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: 7] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'm' key "k" on root 'T': plugin-a = 5 and plugin-b = 7 (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'm' key "k" on 't': plugin-a = 5 and plugin-b = 7 (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        m: [String: U] (composed)
+          "k": (poisoned: plugin-a = 5 vs plugin-b = 7)

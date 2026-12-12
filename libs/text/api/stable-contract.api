@@ -1,0 +1,66 @@
+main
+
+package xdl.text (SourceMap.kt)
+  @StableContract public fun locationPrefix(documentName: kotlin.String, location: xdl.text.SourceLocation?): kotlin.String
+
+@StableContract public object xdl.text.DocMarkdownSpans
+  public final fun isEscaped(precedingBackslashes: kotlin.Int): kotlin.Boolean
+  public final fun walk(text: kotlin.String, onOpaque: xdl.text.DocMarkdownSpans.OnOpaque, onProse: xdl.text.DocMarkdownSpans.OnProse): kotlin.Unit
+
+@StableContract public fun interface xdl.text.DocMarkdownSpans.OnOpaque
+  public abstract fun accept(start: kotlin.Int, end: kotlin.Int): kotlin.Unit
+
+@StableContract public fun interface xdl.text.DocMarkdownSpans.OnProse
+  public abstract fun accept(index: kotlin.Int, end: kotlin.Int, lineStart: kotlin.Boolean, precedingBackslashes: kotlin.Int): kotlin.Int
+
+@StableContract public object xdl.text.DocReferenceScanner
+  public final const val LIST_SHAPE: kotlin.String = "[]"
+  public final const val MAP_SHAPE: kotlin.String = "[:]"
+  public final val PARTIAL_SHAPES: kotlin.collections.List<kotlin.String>
+  public final fun isIdentCont(c: kotlin.Char): kotlin.Boolean
+  public final fun isIdentStart(c: kotlin.Char): kotlin.Boolean
+  public final fun isPartialSegment(s: kotlin.String): kotlin.Boolean
+  public final fun matchAt(text: kotlin.String, at: kotlin.Int, end: kotlin.Int, precedingBackslashes: kotlin.Int): xdl.text.DocReferenceScanner.Match
+  public final fun scan(text: kotlin.String): kotlin.collections.List<xdl.text.DocReferenceSite>
+
+@StableContract public final class xdl.text.DocReferenceScanner.Match
+  public constructor(site: xdl.text.DocReferenceSite?, consumed: kotlin.Int)
+  public final val consumed: kotlin.Int
+  public final val site: xdl.text.DocReferenceSite?
+
+class xdl.text.DocReferenceSite
+  @StableContract public final val end: kotlin.Int
+  @StableContract public final val segments: kotlin.collections.List<xdl.text.DocSegment>
+  @StableContract public final val start: kotlin.Int
+  @StableContract public final fun displayIn(text: kotlin.String): kotlin.String
+
+@StableContract public interface xdl.text.Located
+  public abstract val endLoc: xdl.text.Loc
+  public abstract val loc: xdl.text.Loc
+
+@StableContract public final data class xdl.text.ParseError
+  public constructor(loc: kotlin.Int, endLoc: kotlin.Int, message: kotlin.String)
+  public final val endLoc: kotlin.Int
+  public final val loc: kotlin.Int
+  public final val message: kotlin.String
+  public final operator fun component1(): kotlin.Int
+  public final operator fun component2(): kotlin.Int
+  public final operator fun component3(): kotlin.String
+  public final fun copy(loc: kotlin.Int = ..., endLoc: kotlin.Int = ..., message: kotlin.String = ...): xdl.text.ParseError
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.text.SourceLocation
+  public constructor(line: kotlin.Int, column: kotlin.Int)
+  public final val column: kotlin.Int
+  public final val line: kotlin.Int
+  public final operator fun component1(): kotlin.Int
+  public final operator fun component2(): kotlin.Int
+  public final fun copy(line: kotlin.Int = ..., column: kotlin.Int = ...): xdl.text.SourceLocation
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.text.SourceMap
+  @StableContract public final fun resolve(loc: kotlin.Int): xdl.text.SourceLocation

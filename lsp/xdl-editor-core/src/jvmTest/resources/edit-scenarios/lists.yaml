@@ -1,0 +1,687 @@
+# See `docs/specs/visual-editor-edits.md` §7. `tags` gets elements from the plugin on both planes, and `labels` gets
+# nothing.
+schemas:
+  - name: app.xdls
+    text: |
+      type Tag = String where it matches r"^[a-z]+$"
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      record Box {
+        items: [String]?
+      }
+
+      root App {
+        app {
+          tags: [String]?
+          labels: [String]?
+          strict: [Tag]?
+          dups: [String]?
+          other: [String]?
+          box: Box?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            tags { prepend ["first"], append ["p", "q"] }
+            dups { append ["x", "x", "y"] }
+            other { append ["o", "r"] }
+          }
+        ]
+      }
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app {
+            other { remove ["r"] }
+          }
+        ]
+      }
+
+cases:
+  # region addElement
+
+  - name: add to a list with nothing inherited and nothing written writes a plain literal
+    config: |
+      app {}
+    op: {op: addElement, node: labels, literal: '"a"'}
+    label: AddElement labels
+    select: "labels[0]"
+    result: |
+      app {
+        labels ["a"]
+      }
+
+  - name: add to a list that inherits elements appends, keeping them
+    config: |
+      app {}
+    op: {op: addElement, node: tags, literal: '"c"'}
+    select: "tags[3]"
+    result: |
+      app {
+        tags { append ["c"] }
+      }
+
+  - name: add the list itself while it inherits elements is refused, naming addElement
+    config: |
+      app {}
+    op: {op: add, node: tags}
+    refused: "'tags' is inherited; add to it with addElement, which keeps the inherited elements"
+
+  - name: add at the start prepends
+    config: |
+      app {}
+    op: {op: addElement, node: tags, literal: '"c"', at: start}
+    select: "tags[0]"
+    result: |
+      app {
+        tags { prepend ["c"] }
+      }
+
+  - name: add goes at the end of this document's append payload
+    config: |
+      app {
+        tags { append ["c"] }
+      }
+    op: {op: addElement, node: tags, literal: '"d"'}
+    select: "tags[4]"
+    result: |
+      app {
+        tags { append ["c", "d"] }
+      }
+
+  - name: add to an empty op record writes the op into it
+    config: |
+      app {
+        tags {}
+      }
+    op: {op: addElement, node: tags, literal: '"c"'}
+    select: "tags[3]"
+    result: |
+      app {
+        tags { append ["c"] }
+      }
+
+  - name: add at the start of an empty op record writes a prepend into it
+    config: |
+      app {
+        tags {}
+      }
+    op: {op: addElement, node: tags, literal: '"c"', at: start}
+    select: "tags[0]"
+    result: |
+      app {
+        tags { prepend ["c"] }
+      }
+
+  - name: add to a written literal before inherited appends turns it into an op record
+    config: |
+      app {
+        tags ["c"]
+      }
+    op: {op: addElement, node: tags, literal: '"d"'}
+    select: "tags[4]"
+    result: |
+      app {
+        tags { seed ["c"], append ["d"] }
+      }
+
+  - name: add to a written literal with nothing inherited after it extends the literal
+    config: |
+      app {
+        labels ["a", "b"]
+      }
+    op: {op: addElement, node: labels, literal: '"c"'}
+    select: "labels[2]"
+    result: |
+      app {
+        labels ["a", "b", "c"]
+      }
+
+  - name: add at the start of a written literal
+    config: |
+      app {
+        labels ["a", "b"]
+      }
+    op: {op: addElement, node: labels, literal: '"c"', at: start}
+    select: "labels[0]"
+    result: |
+      app {
+        labels ["c", "a", "b"]
+      }
+
+  - name: add that would pass the client's line width wraps the literal, one element per line
+    config: |
+      app {
+        labels ["a", "b"]
+      }
+    op: {op: addElement, node: labels, literal: '"cccccccc"', lineWidth: 24}
+    select: "labels[2]"
+    result: |
+      app {
+        labels [
+          "a"
+          "b"
+          "cccccccc"
+        ]
+      }
+
+  - name: add within the client's line width stays on the line
+    config: |
+      app {
+        labels ["a", "b"]
+      }
+    op: {op: addElement, node: labels, literal: '"c"', lineWidth: 24}
+    select: "labels[2]"
+    result: |
+      app {
+        labels ["a", "b", "c"]
+      }
+
+  - name: add to a multi-line literal adds a line and keeps the comments
+    config: |
+      app {
+        labels [
+          "a", // first
+          // the second one
+          "b"
+        ]
+      }
+    op: {op: addElement, node: labels, literal: '"c"'}
+    select: "labels[2]"
+    result: |
+      app {
+        labels [
+          "a", // first
+          // the second one
+          "b"
+          "c"
+        ]
+      }
+
+  - name: add to a multi-line literal before inherited appends shifts it under seed
+    config: |
+      app {
+        tags [
+          "c"
+        ]
+      }
+    op: {op: addElement, node: tags, literal: '"d"'}
+    select: "tags[4]"
+    result: |
+      app {
+        tags {
+          seed [
+            "c"
+          ]
+          append ["d"]
+        }
+      }
+
+  - name: add to a hand-written multi-line op record adds the op at its end
+    config: |
+      app {
+        tags {
+          // drop the plugin's q
+          remove ["q"]
+        }
+      }
+    op: {op: addElement, node: tags, literal: '"c"'}
+    select: "tags[2]"
+    result: |
+      app {
+        tags {
+          // drop the plugin's q
+          remove ["q"]
+          append ["c"]
+        }
+      }
+
+  - name: add writes the enclosing block when it is not written
+    config: |
+      app {}
+    op: {op: addElement, node: labels}
+    select: "labels[0]"
+    result: |
+      app {
+        labels [""]
+      }
+
+  - name: add to a list inside a written record
+    config: |
+      app {
+        box {}
+      }
+    op: {op: addElement, node: box.items, literal: '"i"'}
+    select: "box.items[0]"
+    result: |
+      app {
+        box {
+          items ["i"]
+        }
+      }
+
+  - name: a container shown under an unset record is not added to (model spec §13)
+    config: |
+      app {}
+    op: {op: addElement, node: box.items, literal: '"i"'}
+    refused: add 'box' to edit 'box.items'
+
+  - name: a scalar element with no value is refused
+    config: |
+      app {}
+    op: {op: addElement, node: strict}
+    refused: a new item of 'strict' needs a value; send a literal
+
+  - name: a literal the element type rejects is refused with the evaluator's message
+    config: |
+      app {}
+    op: {op: addElement, node: labels, literal: "1"}
+    refused: "type mismatch: expected String, got Int"
+
+  - name: a branch for elements that are not a union is refused
+    config: |
+      app {}
+    op: {op: addElement, node: labels, branch: X}
+    refused: the elements of 'labels' are not a union
+
+  - name: addElement on a node that is not a list is refused
+    config: |
+      app {
+        labels ["a"]
+      }
+    op: {op: addElement, node: "labels[0]", literal: '"b"'}
+    refused: "'labels[0]' is not a list"
+  # endregion
+
+  # region removeElement
+
+  - name: remove an inherited element writes a remove
+    config: |
+      app {}
+    op: {op: removeElement, node: "tags[1]"}
+    label: RemoveElement [1]
+    select: 'tags[1]'
+    result: |
+      app {
+        tags { remove ["p"] }
+      }
+
+  - name: remove another inherited element joins this document's remove
+    config: |
+      app {
+        tags { remove ["p"] }
+      }
+    op: {op: removeElement, node: "tags[1]"}
+    select: tags
+    result: |
+      app {
+        tags { remove ["p", "q"] }
+      }
+
+  - name: remove an inherited element from under a written literal
+    config: |
+      app {
+        tags ["c"]
+      }
+    op: {op: removeElement, node: "tags[0]"}
+    select: 'tags[0]'
+    result: |
+      app {
+        tags { seed ["c"], remove ["first"] }
+      }
+
+  - name: remove every inherited element is allowed
+    config: |
+      app {
+        tags { remove ["first", "p"] }
+      }
+    op: {op: removeElement, node: "tags[0]"}
+    select: tags
+    result: |
+      app {
+        tags { remove ["first", "p", "q"] }
+      }
+
+  - name: remove an own element deletes it
+    config: |
+      app {
+        labels ["a", "b", "c"]
+      }
+    op: {op: removeElement, node: "labels[1]"}
+    select: 'labels[1]'
+    result: |
+      app {
+        labels ["a", "c"]
+      }
+
+  - name: remove the last own element of a literal leaves an empty list
+    config: |
+      app {
+        labels ["a"]
+      }
+    op: {op: removeElement, node: "labels[0]"}
+    select: labels
+    result: |
+      app {
+        labels []
+      }
+
+  - name: remove the last own appended element deletes the op
+    config: |
+      app {
+        tags { append ["c"], remove ["p"] }
+      }
+    op: {op: removeElement, node: "tags[2]"}
+    select: tags
+    result: |
+      app {
+        tags { remove ["p"] }
+      }
+
+  - name: remove the only element of the only op deletes the property
+    config: |
+      app {
+        tags { append ["c"] }
+      }
+    op: {op: removeElement, node: "tags[3]"}
+    select: tags
+    result: |
+      app {
+      }
+
+  - name: remove an own element on its own line deletes the line with its comment
+    config: |
+      app {
+        labels [
+          "a",
+          /// the b
+          "b", // b is here
+          "c"
+        ]
+      }
+    op: {op: removeElement, node: "labels[1]"}
+    select: 'labels[1]'
+    result: |
+      app {
+        labels [
+          "a",
+          "c"
+        ]
+      }
+
+  - name: remove from a hand-written op record keeps its comments
+    config: |
+      app {
+        tags {
+          // ours
+          append [
+            "c", // keep
+            "d"
+          ]
+          remove ["p"] // not p
+        }
+      }
+    op: {op: removeElement, node: "tags[1]"}
+    select: 'tags[1]'
+    result: |
+      app {
+        tags {
+          // ours
+          append [
+            "c", // keep
+            "d"
+          ]
+          remove ["p", "q"] // not p
+        }
+      }
+
+  - name: remove an inherited element that has a twin is refused
+    config: |
+      app {}
+    op: {op: removeElement, node: "dups[0]"}
+    refused: "'dups[0]' has the same value as 'dups[1]'; a remove drops both"
+
+  - name: remove a removed element is refused
+    config: |
+      app {
+        tags { remove ["p"] }
+      }
+    op: {op: removeElement, node: "tags[removed:0]"}
+    refused: "'tags[removed:0]' is already removed; restore it instead"
+  # endregion
+
+  # region restoreElement
+
+  - name: restore deletes the value from this document's remove
+    config: |
+      app {
+        tags { remove ["p", "q"] }
+      }
+    op: {op: restoreElement, node: "tags[removed:0]"}
+    label: RestoreElement [removed]
+    select: tags
+    result: |
+      app {
+        tags { remove ["q"] }
+      }
+
+  - name: restore the only removed value deletes the property
+    config: |
+      app {
+        tags { remove ["p"] }
+      }
+    op: {op: restoreElement, node: "tags[removed:0]"}
+    select: tags
+    result: |
+      app {
+      }
+
+  - name: restore keeps the other ops
+    config: |
+      app {
+        tags {
+          append ["c"]
+          remove ["p"]
+        }
+      }
+    op: {op: restoreElement, node: "tags[removed:0]"}
+    select: tags
+    result: |
+      app {
+        tags {
+          append ["c"]
+        }
+      }
+
+  - name: restore what a default removed is refused
+    config: |
+      app {}
+    op: {op: restoreElement, node: "other[removed:0]"}
+    refused: "'other[removed:0]' was removed by a default, not by this document"
+
+  - name: restore a live element is refused
+    config: |
+      app {}
+    op: {op: restoreElement, node: "tags[0]"}
+    refused: "restoreElement applies to a removed list element or map entry; 'tags[0]' is INHERITED"
+  # endregion
+
+  # region moveElement
+
+  - name: move an own element down within a literal
+    config: |
+      app {
+        labels ["a", "b", "c"]
+      }
+    op: {op: moveElement, node: "labels[0]", index: 1}
+    label: MoveElement [0]
+    select: "labels[1]"
+    result: |
+      app {
+        labels ["b", "a", "c"]
+      }
+
+  - name: move the last own element to the front
+    config: |
+      app {
+        labels ["a", "b", "c"]
+      }
+    op: {op: moveElement, node: "labels[2]", index: 0}
+    select: "labels[0]"
+    result: |
+      app {
+        labels ["c", "a", "b"]
+      }
+
+  - name: move lines with their comments
+    config: |
+      app {
+        labels [
+          // the a
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    op: {op: moveElement, node: "labels[0]", index: 2}
+    select: "labels[2]"
+    result: |
+      app {
+        labels [
+          "b",
+          "c"
+          // the a
+          "a",
+        ]
+      }
+
+  - name: move among this document's appends
+    config: |
+      app {
+        tags { append ["c", "d"] }
+      }
+    op: {op: moveElement, node: "tags[4]", index: 3}
+    select: "tags[3]"
+    result: |
+      app {
+        tags { append ["d", "c"] }
+      }
+
+  - name: move across two append ops of a hand-written record
+    config: |
+      app {
+        tags {
+          append ["c"]
+          append ["d", "e"]
+        }
+      }
+    op: {op: moveElement, node: "tags[5]", index: 3}
+    select: "tags[3]"
+    result: |
+      app {
+        tags {
+          append ["e", "c"]
+          append ["d"]
+        }
+      }
+
+  - name: move onto an inherited element is refused
+    config: |
+      app {
+        tags { append ["c", "d"] }
+      }
+    op: {op: moveElement, node: "tags[3]", index: 2}
+    refused: "'tags[3]' can move only among this document's append elements, indices 3..4"
+
+  - name: move across planes is refused
+    config: |
+      app {
+        tags { prepend ["a"], append ["c"] }
+      }
+    op: {op: moveElement, node: "tags[0]", index: 4}
+    refused: "'tags[0]' can move only among this document's prepend elements, indices 0..0"
+
+  - name: move an inherited element is refused
+    config: |
+      app {}
+    op: {op: moveElement, node: "tags[1]", index: 2}
+    refused: "'tags[1]' is inherited; only this document's elements move"
+  # endregion
+
+  # region own
+
+  - name: own an inherited list writes its content as a reset
+    config: |
+      app {}
+    op: {op: own, node: tags}
+    label: Own tags
+    select: tags
+    result: |
+      app {
+        tags { reset ["first", "p", "q"] }
+      }
+
+  - name: own keeps this document's elements verbatim and drops the removed ones
+    config: |
+      app {
+        tags { append ["c"], remove ["p"] }
+      }
+    op: {op: own, node: tags}
+    select: tags
+    result: |
+      app {
+        tags { reset ["first", "q", "c"] }
+      }
+
+  - name: own a multi-line value writes one element per line
+    config: |
+      app {
+        tags {
+          append ["c"]
+        }
+      }
+    op: {op: own, node: tags}
+    select: tags
+    result: |
+      app {
+        tags {
+          reset [
+            "first",
+            "p",
+            "q",
+            "c"
+          ]
+        }
+      }
+
+  - name: own a list with nothing inherited is refused
+    config: |
+      app {
+        labels ["a"]
+      }
+    op: {op: own, node: labels}
+    refused: "'labels' shows only this document's content"
+
+  - name: dropping own content is reset
+    config: |
+      app {
+        tags { reset ["first", "p", "q"] }
+      }
+    op: {op: reset, node: tags}
+    result: |
+      app {
+      }
+  # endregion

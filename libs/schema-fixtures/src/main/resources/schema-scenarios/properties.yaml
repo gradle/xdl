@@ -1,0 +1,126 @@
+# See `README.md`, "Properties".
+
+- name: required property
+  schema: |
+    root T {
+      t {
+        x: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Int @3:8
+
+- name: optional property
+  schema: |
+    root T {
+      t {
+        x: Int?
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" optional @3:5
+            Primitive Int @3:8
+
+- name: int default
+  schema: |
+    root T {
+      t {
+        x: Int = 8
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Int @3:8
+            default:
+              IntLiteral 8 @3:14
+
+- name: bool default
+  schema: |
+    root T {
+      t {
+        x: Bool = true
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Bool @3:8
+            default:
+              BoolLiteral true @3:15
+
+- name: float default
+  schema: |
+    root T {
+      t {
+        x: Float = 1.5
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Float @3:8
+            default:
+              FloatLiteral 1.5 @3:16
+
+- name: string default
+  schema: |
+    root T {
+      t {
+        x: String = "hi"
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive String @3:8
+            default:
+              StringLiteral "hi" @3:17
+
+- name: raw-string default preserves backslashes
+  # The dump shows the backslash of the body `\d+` as `\\`.
+  schema: |
+    root T {
+      t {
+        pattern: String = r"\d+"
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "pattern" @3:5
+            Primitive String @3:14
+            default:
+              StringLiteral "\\d+" @3:23
+
+- name: symbol default
+  schema: |
+    root T {
+      t {
+        x: Symbol = :hello
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "x" @3:5
+            Primitive Symbol @3:8
+            default:
+              SymbolLiteral :hello @3:17

@@ -1,0 +1,28 @@
+id: R08
+class: rules-presets
+title: 'the hub uses the big resources preset'
+workspace: p-apply-presets
+source: 'apply-presets.yaml: an unwritten property gets the invocation'
+prompt: |
+  Give the hub service the big resources setup from settings.
+outcome: edit
+expected:
+  app/build.gradle.xdl: |
+    // The hub service.
+    app {
+      port 1
+      res big {}
+    }
+wrong:
+  - why: 'copies the preset''s CPUs, so the hub does not follow a change to big'
+    files:
+      app/build.gradle.xdl: |
+        // The hub service.
+        app {
+          port 1
+          res { cpu 8 }
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'big: Res { cpu 8 }'
+      to: 'big: Res { cpu 16 }'

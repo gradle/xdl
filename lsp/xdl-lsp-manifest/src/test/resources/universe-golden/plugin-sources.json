@@ -1,0 +1,38 @@
+{
+  "formatVersion": 9,
+  "kind": "plugin-sources",
+  "build": {
+    "path": ":",
+    "rootDir": "__ROOT__/lib"
+  },
+  "project": ":lib",
+  "selectors": [
+    {
+      "kind": "plugin-sources",
+      "root": "__ROOT__/lib/build/generated/xdl/resources/META-INF/xdl",
+      "glob": [
+        "**/*.xdls",
+        "**/*.xdl"
+      ],
+      "role": "generated"
+    },
+    {
+      "kind": "plugin-sources",
+      "root": "__ROOT__/lib/src/main/xdl",
+      "glob": [
+        "*.xdls",
+        "*.xdl"
+      ],
+      "role": "source"
+    }
+  ],
+  "members": [
+    {
+      "documentName": "settings-bootstrap.xdls",
+      "path": "__ROOT__/.gradle/xdl/bootstrap/settings-bootstrap.xdls",
+      "role": "library",
+      "readOnly": true,
+      "owner": "gradle-bootstrap"
+    }
+  ]
+}

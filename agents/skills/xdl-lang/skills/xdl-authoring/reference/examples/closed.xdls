@@ -1,0 +1,58 @@
+// `closed` withdraws a BODY from extension. It is a modifier spelled before the declaration
+// keyword (after any `///` run) and applies to `root`, `record`, `trait` and `extension` —
+// there is no `closed type`. It changes nothing else: a closed declaration still merges in its
+// `with`-clause traits, still carries them, and still evaluates like any other body.
+
+trait Auditable
+
+trait Buildable {
+  /// The JVM release the sources target.
+  javaVersion: Int
+}
+
+/// The build's root manifest. Closed: its shape is fixed, so nothing splices a block into it.
+///
+/// It still carries [Auditable] — the trait relation is untouched, and an `Auditable`-headed
+/// defaults rule still reaches this root. What it refuses is a spliced-in block.
+closed root Manifest with Auditable {
+  manifest {
+    name: String
+    coordinates: Coordinates
+  }
+}
+
+/// Closed: coordinates are three strings and nothing else.
+closed record Coordinates {
+  group: String
+  artifact: String
+  version: String
+}
+
+/// An OPEN root, for contrast — both extensions below splice into this one.
+root Component with Auditable & Buildable {
+  component {
+    name: String
+  }
+}
+
+/// Audit notes, as a plugin would contribute them. Applicable to [Component] and NOT to
+/// [Manifest]: both carry [Auditable], but [Manifest] is closed. Nothing warns — an extension
+/// left with no body to splice into is as quiet as one whose target trait nobody carries.
+extension Notes for Auditable {
+  notes {
+    text: String
+    reviewed: Bool = false
+  }
+}
+
+/// A closed EXTENSION. It splices into its own target exactly as an open one does; what it
+/// refuses is being extended further. Its `with Buildable` clause would otherwise invite a
+/// `for Buildable` extension into `provenance { … }`.
+///
+/// Writing `extension E for Provenance` — or `for Coordinates`, or `for Manifest` — fails the
+/// schema build at the `for` reference: `'Provenance' is closed and cannot be extended`.
+closed extension Provenance with Buildable for Auditable {
+  provenance {
+    sourceUrl: String?
+  }
+}

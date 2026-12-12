@@ -1,0 +1,89 @@
+# The docs of a node, its display name and its summary (`docs/specs/visual-editor-model.md` §3 and §7).
+schemas:
+  - name: app.xdls
+    text: |
+      /// # Java application
+      /// A runnable application.
+      root App {
+        app {
+          /// # Java version
+          /// Language level.
+          version: Int = 17
+          /// Just docs, no heading.
+          plain: Bool = true
+          bare: String?
+          /// # Port
+          /// The port the server listens on,
+          /// on every interface.
+          ///
+          /// Ports below 1024 need extra permissions.
+          port: Int = 8080
+          /// Accepted values:
+          /// - `fast`
+          /// - `slow`
+          mode: String?
+          /// ```
+          /// app { opts ["-v"] }
+          /// ```
+          opts: [String]?
+          deps: [Dep]?
+        }
+      }
+
+      /// # Dependency
+      /// A library the application uses.
+      record Dep {
+        id: String
+      }
+
+      /// # Fast mode
+      extension Fast for App {
+        fast {
+          delay: Int = 0
+        }
+      }
+
+cases:
+  - name: display names and docs come from the schema
+    config: |
+      app {}
+    model: |
+      app "Java application"  root App  ACTIVE
+        ~ A runnable application.
+        version "Java version": Int  INHERITED  = 17  (schema default)
+          ~ Language level.
+        plain: Bool  INHERITED  = true  (schema default)
+          ~ Just docs, no heading.
+        bare: String?  NOT_SET
+        port "Port": Int  INHERITED  = 8080  (schema default)
+          ~ The port the server listens on, on every interface. [more]
+        mode: String?  NOT_SET
+          ~ Accepted values: [more]
+        opts: [String]?  NOT_SET
+          ~ [more]
+        deps: [Dep]?  NOT_SET
+        +fast "Fast mode"  extension Fast  AVAILABLE
+          delay: Int  INHERITED  = 0  (schema default)
+
+  - name: a record element is headed by its record's display name
+    config: |
+      app { deps [{ id "a" }] }
+    model: |
+      app "Java application"  root App  ACTIVE
+        ~ A runnable application.
+        version "Java version": Int  INHERITED  = 17  (schema default)
+          ~ Language level.
+        plain: Bool  INHERITED  = true  (schema default)
+          ~ Just docs, no heading.
+        bare: String?  NOT_SET
+        port "Port": Int  INHERITED  = 8080  (schema default)
+          ~ The port the server listens on, on every interface. [more]
+        mode: String?  NOT_SET
+          ~ Accepted values: [more]
+        opts: [String]?  NOT_SET
+          ~ [more]
+        deps: [Dep]?  SET_HERE  (config)
+          [0] "Dependency": Dep  SET_HERE  (config)  {seed removable}
+            id: String  SET_HERE  = "a"  (config)
+        +fast "Fast mode"  extension Fast  AVAILABLE
+          delay: Int  INHERITED  = 0  (schema default)

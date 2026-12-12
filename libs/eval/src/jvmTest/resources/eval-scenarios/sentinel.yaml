@@ -1,0 +1,10 @@
+# The error of an empty configuration, in an environment with no schema.
+
+environment:
+  schemas: []
+
+invalid:
+  - name: empty configuration
+    config: ""
+    evalErrors: |
+      config:1:1:configuration is empty; expected a top-level body block

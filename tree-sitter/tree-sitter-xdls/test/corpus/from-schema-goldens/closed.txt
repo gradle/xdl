@@ -1,0 +1,343 @@
+==================
+closed root
+==================
+
+closed root T {
+  t {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+closed record with a with-clause
+==================
+
+trait Hot
+
+closed record R with Hot {
+  x: Int
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier))
+  (record_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+closed trait without a body
+==================
+
+closed trait Sealed
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)))
+
+==================
+closed trait with a body
+==================
+
+closed trait Sealed {
+  x: Int
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+closed extension with a with-clause and a for-clause
+==================
+
+trait Hot
+
+trait Target
+
+closed extension E with Hot for Target {
+  e {
+    x: Int
+  }
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier))
+  (trait_decl
+    name: (identifier))
+  (extension_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+doc comments precede the closed modifier
+==================
+
+/// A closed root.
+/// Not extensible.
+closed root T {
+  t {
+  }
+}
+
+---
+
+(source_file
+  (doc_comment)
+  (doc_comment)
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+closed and open declarations in one file
+==================
+
+trait Hot
+
+closed trait Cold
+
+root Open {
+  o {
+  }
+}
+
+closed root Shut {
+  s {
+  }
+}
+
+record OpenRec {
+  x: Int
+}
+
+closed record ShutRec {
+  x: Int
+}
+
+type Alias = Int
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier))
+  (trait_decl
+    name: (identifier))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)))
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)))
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)))
+  (type_alias_decl
+    name: (identifier)
+    type: (primitive_type)))
+
+==================
+closed names a root, its body and its property
+==================
+
+root closed {
+  closed {
+    closed: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+closed names a trait, and a with-clause references it
+==================
+
+trait closed
+
+record R with closed {
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier))
+  (record_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))))
+
+==================
+closed names an extension target
+==================
+
+trait closed
+
+extension E for closed {
+  e {
+  }
+}
+
+---
+
+(source_file
+  (trait_decl
+    name: (identifier))
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+closed is a qualified-name segment
+==================
+
+import pkg.closed
+
+record R {
+  x: pkg.closed
+}
+
+---
+
+(source_file
+  (import_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)))
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (type_ref
+        (qualified_name
+          (identifier)
+          (identifier))))))
+
+==================
+closed names a union branch
+==================
+
+record closed {
+}
+
+type U = closed | Int
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier))
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier))))
+      (union_branch
+        (primitive_type)))))
+
+==================
+closed declaration after a union with a trailing pipe
+==================
+
+type U = Int |
+closed root T {
+  t {
+  }
+}
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+closed trait after a union with a trailing pipe
+==================
+
+type U = Int |
+closed trait Y
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))))
+  (trait_decl
+    name: (identifier)))

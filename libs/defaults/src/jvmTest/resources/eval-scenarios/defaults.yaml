@@ -1,0 +1,234 @@
+# The projection of a default at each kind of rule head (`docs/specs/defaults-as-typed-data.md` §3.1): a root, an
+# extension, a trait, a trait intersection and a record.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        trait Testable { runTests: Bool? }
+        root JavaLibrary with Component {
+          javaLibrary {
+            name: String
+            version: String = "1.0"
+            javaVersion: Int = 8
+          }
+        }
+        root JavaApp with Component & Testable {
+          javaApp {
+            name: String
+            javaVersion: Int = 8
+          }
+        }
+        extension Checkstyle for Component {
+          checkstyle {
+            configFile: String?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: an empty defaults block contributes no defaults (every property keeps its schema default / config value)
+    defaults: |
+      host {
+        defaults []
+      }
+    config: |
+      javaLibrary { name "app" }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 8 (default)
+
+  - name: L1 root-block name default overrides the schema default
+    defaults: |
+      host {
+        defaults [
+          javaLibrary { javaVersion 17 }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 17 (settings default for root javaLibrary)
+
+  - name: L4 single-trait default fans out to a carrying root
+    defaults: |
+      host {
+        defaults [
+          Component { publishJavadoc true }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 8 (default)
+        publishJavadoc: Bool = true (settings default for trait Component)
+
+  - name: L5 trait-intersection default applies to a root with both traits
+    defaults: |
+      host {
+        defaults [
+          Component & Testable { runTests true }
+        ]
+      }
+    config: |
+      javaApp { name "svc" }
+    definition: |
+      javaApp (root JavaApp)
+        name: String = "svc" (config)
+        javaVersion: Int = 8 (default)
+        runTests: Bool = true (settings default for trait Component & Testable)
+
+  - name: L5 intersection does not apply to a root carrying only one trait
+    defaults: |
+      host {
+        defaults [
+          Component & Testable { runTests true }
+        ]
+      }
+    config: |
+      javaLibrary { name "app" }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 8 (default)
+
+  - name: config value overrides a user default
+    defaults: |
+      host {
+        defaults [
+          javaLibrary { javaVersion 17 }
+        ]
+      }
+    config: |
+      javaLibrary { name "app", javaVersion 21 }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 21 (config)
+
+  - name: L3 extension-keyed default projects onto an activated extension
+    defaults: |
+      host {
+        defaults [
+          checkstyle { configFile "cfg/cs.xml" }
+        ]
+      }
+    config: |
+      javaLibrary { name "app", checkstyle { } }
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 8 (default)
+        checkstyle (extension Checkstyle)
+          configFile: String = "cfg/cs.xml" (settings default for extension checkstyle)
+
+  - name: for <Record> projects onto every value of that record type
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Library {
+            module: String
+            ref: String?
+          }
+          root Catalog {
+            catalog {
+              lib: Library
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          Library { ref "1.0" }
+        ]
+      }
+    config: |
+      catalog {
+        lib { module "g:a" }
+      }
+    definition: |
+      catalog (root Catalog)
+        lib: Library (config)
+          module: String = "g:a" (config)
+          ref: String = "1.0" (settings default for record Library)
+
+  - name: for <Record> supplies a required property to an explicitly-given empty record value
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          root T {
+            t {
+              r: R?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+        r {}
+      }
+    definition: |
+      t (root T)
+        r: R (config)
+          p: String = "42" (settings default for record R)
+
+  - name: for <Record> does NOT materialize an absent optional record property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record R { p: String }
+          root T {
+            t {
+              r: R?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    defaults: |
+      host {
+        defaults [
+          R { p "42" }
+        ]
+      }
+    config: |
+      t {
+      }
+    definition: |
+      t (root T)

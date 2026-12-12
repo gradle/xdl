@@ -1,0 +1,168 @@
+cases:
+  - name: unknown root with did-you-mean suggestion
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLibrary {
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [0, 0, 0, 11]
+          severity: Error
+          source: "xdl-eval"
+          message: "'javaLibrary' is not a valid root; did you mean 'javaLib'?"
+
+  - name: unknown root without suggestion
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          webApp {
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [0, 0, 0, 6]
+          severity: Error
+          source: "xdl-eval"
+          message: "'webApp' is not a valid root"
+
+  - name: type mismatch on Int property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version "x"
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [1, 10, 1, 13]
+          severity: Error
+          source: "xdl-eval"
+          message: "type mismatch: expected Int, got String"
+
+  - name: missing required property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [0, 0, 1, 1]
+          severity: Error
+          source: "xdl-eval"
+          message: "missing required property 'version' on 'javaLib'"
+
+  - name: unknown property in body
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int = 8
+              debug: Bool = true
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+            bogus 1
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [2, 2, 2, 7]
+          severity: Error
+          source: "xdl-eval"
+          message: "unknown property 'bogus'"
+
+  - name: clean schema and config produces no diagnostics
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int = 8
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+          }
+    expectedDiagnostics: {}
+
+  - name: refinement violation produces a diagnostic spanning the offending literal
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it in 1..65535
+
+          root Server {
+            server {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          server {
+            port 70000
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [1, 7, 1, 12]
+          severity: Error
+          source: "xdl-eval"
+          message: "value does not satisfy refinement 'Port': expected it in 1..65535; did you mean '65535'?"
+
+  - name: regex refinement violation
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type PackageName = String where it matches r"[a-z][a-z0-9-]*"
+
+          root Pkg {
+            pkg {
+              name: PackageName
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          pkg {
+            name "BadName"
+          }
+    expectedDiagnostics:
+      file:///app.xdl:
+        - range: [1, 7, 1, 16]
+          severity: Error
+          source: "xdl-eval"
+          message: "value does not satisfy refinement 'PackageName': expected it to match \"[a-z][a-z0-9-]*\""

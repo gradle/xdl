@@ -1,0 +1,7 @@
+package com.example
+
+root Lib {
+  lib {
+    name: String?
+  }
+}

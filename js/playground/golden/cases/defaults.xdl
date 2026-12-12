@@ -1,0 +1,5 @@
+webApp {
+  javaVersion 17
+  defaults [hotReload { reloadDelayMs 200 }]
+  hotReload {} // effective definition should show reloadDelayMs == 200
+}

@@ -1,0 +1,79 @@
+==================
+dependencies inside javaLib
+==================
+
+javaLib {
+  javaVersion 8
+  dependencies {
+    api ["a", "b"]
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (list_value
+            (string_literal)
+            (string_literal)))))))
+
+==================
+deeply nested records
+==================
+
+a {
+  b {
+    c {
+      d 1
+    }
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (anonymous_block
+            (property_assignment
+              name: (identifier)
+              value: (int_literal))))))))
+
+==================
+webApp with hotReload
+==================
+
+webApp {
+  hotReload {
+    reloadDelayMs 200
+  }
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (anonymous_block
+        (property_assignment
+          name: (identifier)
+          value: (int_literal))))))

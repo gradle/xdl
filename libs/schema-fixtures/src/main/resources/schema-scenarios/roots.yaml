@@ -1,0 +1,90 @@
+# See `README.md`, "Root".
+
+- name: empty source
+  schema: ""
+  ast: |
+    SchemaFile @1:1
+
+- name: empty root body
+  schema: |
+    root Foo {
+      foo {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "Foo" @1:1
+        Body "foo" @2:3
+
+- name: root with one property
+  schema: |
+    root JavaLibrary {
+      javaLib {
+        version: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "JavaLibrary" @1:1
+        Body "javaLib" @2:3
+          Property "version" @3:5
+            Primitive Int @3:14
+
+- name: root with multiple properties
+  schema: |
+    root T {
+      t {
+        a: Int
+        b: String
+        c: Bool
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "a" @3:5
+            Primitive Int @3:8
+          Property "b" @4:5
+            Primitive String @4:8
+          Property "c" @5:5
+            Primitive Bool @5:8
+
+- name: multiple top-level roots
+  schema: |
+    root A {
+      a {
+      }
+    }
+    root B {
+      b {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "A" @1:1
+        Body "a" @2:3
+      Root "B" @5:1
+        Body "b" @6:3
+
+- name: root body with a comma per line
+  # `parsePropertyList` in `:xdl-schema` reads the properties of a body block (`BodyBlock` in `:xdl-schema`) as it reads
+  # a record's.
+  schema: |
+    root T {
+      t {
+        a: Int,
+        b: String,
+        c: Bool
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "a" @3:5
+            Primitive Int @3:8
+          Property "b" @4:5
+            Primitive String @4:8
+          Property "c" @5:5
+            Primitive Bool @5:8

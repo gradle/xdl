@@ -1,0 +1,146 @@
+# The names `defaults`, `extension` and `for`, which the parser reads as any other name
+# (`README.md`, "Names And Keywords"). The scenarios use them as property names and map keys, and give a `defaults`
+# property a list, a record or a scalar as its value. The type of a property in the schema, not its name, makes its
+# list one of defaults rules (`docs/specs/defaults-as-typed-data.md` §3.1).
+
+- name: defaults is an ordinary list of discriminated records
+  source: |
+    settings {
+      defaults [
+        RootProject { name "foo" }
+        javaLib { debug true }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "RootProject" @3:5
+              Property "name" @3:19
+                StringValue "foo" @3:24
+            TypedRecord "javaLib" @4:5
+              Property "debug" @4:15
+                BoolValue true @4:21
+
+- name: nested rule body
+  source: |
+    settings {
+      defaults [
+        javaLibrary {
+          javaVersion 17
+          checkstyle {
+            configFile "config/checkstyle.xml"
+          }
+        }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "javaLibrary" @3:5
+              Property "javaVersion" @4:7
+                IntValue 17 @4:19
+              Property "checkstyle" @5:7
+                Record @5:18
+                  Property "configFile" @6:9
+                    StringValue "config/checkstyle.xml" @6:20
+
+- name: empty defaults list
+  source: |
+    settings {
+      defaults []
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+
+- name: a defaults property with a block value is an ordinary record
+  source: |
+    foo {
+      defaults {
+        x 1
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "defaults" @2:3
+          Record @2:12
+            Property "x" @3:5
+              IntValue 1 @3:7
+
+- name: defaults carrying an ordinary scalar
+  source: |
+    foo {
+      defaults 1
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "defaults" @2:3
+          IntValue 1 @2:12
+
+- name: an empty defaults block is an empty record
+  source: |
+    settings { defaults {} }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @1:12
+          Record @1:21
+
+- name: defaults as a map key
+  source: |
+    foo {
+      m [defaults: 1]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                IdentifierValue "defaults" @2:6
+              value:
+                IntValue 1 @2:16
+
+- name: for and extension are plain identifiers
+  source: |
+    foo {
+      for 1
+      extension 2
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "for" @2:3
+          IntValue 1 @2:7
+        Property "extension" @3:3
+          IntValue 2 @3:13
+
+- name: for and extension as map keys
+  source: |
+    foo {
+      m [for: 1, extension: 2]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @2:6
+              key:
+                IdentifierValue "for" @2:6
+              value:
+                IntValue 1 @2:11
+            Entry @2:14
+              key:
+                IdentifierValue "extension" @2:14
+              value:
+                IntValue 2 @2:25

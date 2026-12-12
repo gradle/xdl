@@ -1,0 +1,87 @@
+id: U14
+class: user-request
+title: 'drop the demo tag from the app'
+workspace: greeting
+prompt: |
+  The app shouldn't carry the #demo tag any more. Keep #release.
+outcome: edit
+expected:
+  app/build.gradle.xdl: |
+    // A project script (app/build.gradle.xdl) that configures the demo plugin's GreetingApp
+    // root and activates its `linting` extension. See reference/build-scripts.md.
+    // Note: no `plugins {}` block — plugins are declared once in settings.plugins.
+    greetingApp {
+      recipient "world"
+      greeting "Hey"
+      // A property whose name is a Java keyword is written verbatim here — the escaping is the
+      // generated facade's business (`for_()`), never the config's.
+      for "the 1.0 release"
+      letterCase {
+        upper true
+      }
+      // A list property COMPOSES across layers: settings seeded `tags ["demo"]`, and `append` adds to
+      // that instead of replacing it. (A bare `tags ["release"]` here would be a new seed — it wins the
+      // base value, but sticky `prepend`/`append` contributions from below would still survive.)
+      // The greet task prints the composed list: "... #demo #release". See reference/defaults.md.
+      tags { append ["release"] remove ["demo"] }
+      linting {
+        strict true
+      }
+    }
+wrong:
+  - why: 'a plain list throws away every tag the settings file gives, not just "demo"'
+    files:
+      app/build.gradle.xdl: |
+        // A project script (app/build.gradle.xdl) that configures the demo plugin's GreetingApp
+        // root and activates its `linting` extension. See reference/build-scripts.md.
+        // Note: no `plugins {}` block — plugins are declared once in settings.plugins.
+        greetingApp {
+          recipient "world"
+          greeting "Hey"
+          // A property whose name is a Java keyword is written verbatim here — the escaping is the
+          // generated facade's business (`for_()`), never the config's.
+          for "the 1.0 release"
+          letterCase {
+            upper true
+          }
+          // A list property COMPOSES across layers: settings seeded `tags ["demo"]`, and `append` adds to
+          // that instead of replacing it. (A bare `tags ["release"]` here would be a new seed — it wins the
+          // base value, but sticky `prepend`/`append` contributions from below would still survive.)
+          // The greet task prints the composed list: "... #demo #release". See reference/defaults.md.
+          tags ["release"]
+          linting {
+            strict true
+          }
+        }
+  - why: 'removes "demo" from the settings defaults, so the greeter loses it too'
+    files:
+      settings.gradle.xdl: |
+        // A settings script that applies the demo plugin from an included build and seeds a
+        // settings-layer default. See reference/settings-schema.md and reference/defaults.md.
+        settings {
+          rootProject {
+            name "greeting-demo"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [
+            { id "com.example.greeting" }
+          ]
+          // Settings-layer defaults: seed conventions for the plugin's types build-wide.
+          // `defaults` is a list of scope-headed rules; the head is just a name (no `for`/`extension`
+          // keyword), bare or qualified as `pkg.Name`.
+          defaults [
+            greetingApp {                      // root-block name rule
+              greeting "Hi"                    // a scalar: the highest layer that sets it wins outright
+              tags []                    // a list: a SEED that project scripts append to (reference/defaults.md)
+            }
+            Documented { publishDocs true }    // single-trait rule
+          ]
+          // `app` configures greetingApp directly; `greeter` invokes the plugin's `friendlyGreeting` preset.
+          include ["app", "greeter"]
+        }
+perturb:
+  settings.gradle.xdl:
+    - from: 'tags ["demo"]'
+      to: 'tags ["demo", "showcase"]'

@@ -1,0 +1,4 @@
+// The search indexer.
+app {
+  debug false // off for now
+}

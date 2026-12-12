@@ -1,0 +1,9 @@
+package acme.app
+
+/// # Application
+root App {
+  app {
+    /// # Tags
+    tags: [String]?
+  }
+}

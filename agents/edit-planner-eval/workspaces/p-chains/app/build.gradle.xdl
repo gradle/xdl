@@ -1,0 +1,4 @@
+// The renderer.
+app {
+  a 1
+}

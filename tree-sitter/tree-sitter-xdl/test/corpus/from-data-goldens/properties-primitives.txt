@@ -1,0 +1,159 @@
+==================
+bool true
+==================
+
+foo {
+  x true
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (bool_literal))))
+
+==================
+bool false
+==================
+
+foo {
+  x false
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (bool_literal))))
+
+==================
+int property
+==================
+
+foo {
+  x 42
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+float property
+==================
+
+foo {
+  x 1.5
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (float_literal))))
+
+==================
+string property
+==================
+
+foo {
+  x "hello"
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (string_literal))))
+
+==================
+raw-string property preserves backslashes literally
+==================
+
+foo {
+  path r"C:\projects\foo"
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (raw_string_literal))))
+
+==================
+symbol property
+==================
+
+foo {
+  x :sym
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (symbol_literal))))
+
+==================
+mixed primitives
+==================
+
+foo {
+  a true
+  b 1
+  c 1.5
+  d "s"
+  e :sym
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (bool_literal))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (property_assignment
+      name: (identifier)
+      value: (float_literal))
+    (property_assignment
+      name: (identifier)
+      value: (string_literal))
+    (property_assignment
+      name: (identifier)
+      value: (symbol_literal))))

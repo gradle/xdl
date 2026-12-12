@@ -1,0 +1,5 @@
+// The docs generator.
+app {
+  port 1
+  res { cpu 2 }
+}

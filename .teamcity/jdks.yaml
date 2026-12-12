@@ -1,0 +1,25 @@
+# The JDK of each build on an agent, for the operating system of that agent. The project turns on the JDK provider
+# plugin of the TeamCity server of Gradle (`JdkProviderEnabled` in `Project.kt`). The plugin sets the parameters of an
+# entry to the home of its JDK. Gradle runs on the JDK of `env.JAVA_HOME`, and, in a check build, takes the JDK of
+# `env.JDK17` as the toolchain (`toolchainConfiguration` in `extensions.kt`). The JDK of an entry is the toolchain of
+# every module (`JVM_TOOLCHAIN_VERSION` in `buildSrc`), since the build has no resolver that downloads a toolchain.
+#
+# The entries are the JDK 17 for Linux and for Windows of `.teamcity/jdks.yaml` of gradle/gradle-profiler.
+version: "v1"
+jdks:
+  - params:
+      - "env.JAVA_HOME"
+      - "env.JDK17"
+    os: "linux"
+    arch: "amd64"
+    vendor: "temurin"
+    version: "jdk-17.0.21.1+2"
+    sha256: "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4"
+  - params:
+      - "env.JAVA_HOME"
+      - "env.JDK17"
+    os: "windows"
+    arch: "amd64"
+    vendor: "temurin"
+    version: "jdk-17.0.21.1+2"
+    sha256: "eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87"

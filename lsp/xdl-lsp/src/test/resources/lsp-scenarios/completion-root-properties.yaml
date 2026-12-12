@@ -1,0 +1,624 @@
+cases:
+  - name: empty top-level body offers all root properties
+    # The items are in the order of the response (`SortTier` in `Completions.kt` of `:xdl-lsp-core`).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: debug
+        kind: Property
+        detail: "Bool = true"
+        sortText: "1debug"
+      - label: version
+        kind: Property
+        detail: "Int"
+        sortText: "0version"
+
+  - name: completions ranked required-first via sortText (required < defaulted < optional < extension)
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Service {
+            service {
+              port: Int
+              host: String = "localhost"
+              alias: String?
+            }
+          }
+          extension Metrics for Service {
+            metrics {
+              enabled: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          service {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: alias
+        kind: Property
+        detail: "String?"
+        sortText: "2alias"
+        labelDetails:
+          detail: ": String?"
+      - label: host
+        kind: Property
+        detail: 'String = "localhost"'
+        sortText: "1host"
+        labelDetails:
+          detail: ': String = "localhost"'
+      - label: metrics
+        kind: Module
+        detail: "extension Metrics"
+        sortText: "3metrics"
+      - label: port
+        kind: Property
+        detail: "Int"
+        sortText: "0port"
+        labelDetails:
+          detail: ": Int"
+
+  - name: trait-supplied property shows its origin in labelDetails.description
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaLibrary with JavaComponent {
+            javaLib {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: javaVersion
+        kind: Property
+        detail: "Int (from JavaComponent)"
+        sortText: "0javaVersion"
+        labelDetails:
+          detail: ": Int"
+          description: "from JavaComponent"
+      - label: name
+        kind: Property
+        detail: "String"
+        sortText: "0name"
+        labelDetails:
+          detail: ": String"
+
+  - name: already-supplied properties are filtered out
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+              mainClass: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: debug
+        kind: Property
+        detail: "Bool = true"
+      - label: mainClass
+        kind: Property
+        detail: "String?"
+
+  - name: properties supplied after the cursor are also filtered out
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+              mainClass: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 17
+            <CURSOR>
+            mainClass "x"
+          }
+    expectedCompletions:
+      - label: debug
+        kind: Property
+        detail: "Bool = true"
+
+  - name: extension activation supplied after the cursor is filtered out
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with Trait1 {
+            javaLib {
+              version: Int
+              debug: Bool = true
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            version 8
+            <CURSOR>
+            dependencies {}
+          }
+    expectedCompletions:
+      - label: debug
+        kind: Property
+        detail: "Bool = true"
+
+  - name: optional property type renders with trailing question mark
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              opt: Int?
+              req: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: opt
+        kind: Property
+        detail: "Int?"
+      - label: req
+        kind: Property
+        detail: "String"
+
+  - name: applicable extensions appear as Module-kind completions alongside properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with Trait1 {
+            javaLib {
+              version: Int
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: dependencies
+        kind: Module
+        detail: "extension Dependencies"
+      - label: version
+        kind: Property
+        detail: "Int"
+
+  - name: unknown root block name yields no completions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          unknownRoot {
+            <CURSOR>
+          }
+    expectedCompletions: []
+
+  - name: cursor outside any body yields root block-name suggestions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          <CURSOR>
+    expectedCompletions:
+      - label: javaLib
+        kind: Class
+        detail: "root JavaLibrary"
+        insertText: "javaLib {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: cursor inside a list of unconstrained String emits a String placeholder snippet
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              tags: [String]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            tags [<CURSOR>]
+          }
+    expectedCompletions:
+      - label: "String"
+        kind: Value
+        insertText: "\"$1\""
+        insertTextFormat: Snippet
+
+  - name: root-body property completion surfaces property doc comments
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              /// The major version number.
+              version: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: version
+        kind: Property
+        detail: "Int"
+        documentation: |
+          The major version number.
+
+  - name: trait-declared property completion surfaces the trait's doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            /// The Java language version this component targets.
+            javaVersion: Int
+          }
+          root JavaLibrary with JavaComponent {
+            javaLib {
+              name: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: javaVersion
+        kind: Property
+        detail: "Int (from JavaComponent)"
+        documentation: |
+          The Java language version this component targets.
+      - label: name
+        kind: Property
+        detail: "String"
+
+  - name: property detail echoes the schema-declared default
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              version: Int = 8
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: version
+        kind: Property
+        detail: "Int = 8"
+
+  - name: optional property without default keeps the bare ? detail
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              hint: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: hint
+        kind: Property
+        detail: "String?"
+
+  - name: trait-contributed property carries (from TraitName) provenance
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait JavaComponent {
+            javaVersion: Int
+          }
+          root JavaApp with JavaComponent {
+            javaApp {
+              mainClassName: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaApp {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: javaVersion
+        kind: Property
+        detail: "Int (from JavaComponent)"
+      - label: mainClassName
+        kind: Property
+        detail: "String"
+
+  - name: anonymous block of a record-typed property offers the record's properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Dependencies {
+            api: [String]?
+            implement: [String]?
+          }
+          root JavaLibrary {
+            javaLib {
+              dependencies: Dependencies?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            dependencies {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: api
+        kind: Property
+        detail: "[String]?"
+      - label: implement
+        kind: Property
+        detail: "[String]?"
+
+  - name: undocumented property falls back to its record type's doc comment
+    # See `SchemaDecls.docsForPropertyItem` in `:xdl-lsp-core`, for this scenario and the next six.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A pinned dependency entry.
+          record Dependency {
+            name: String
+          }
+          root T {
+            t {
+              dep: Dependency
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: dep
+        kind: Property
+        detail: "Dependency"
+        documentation: |
+          A pinned dependency entry.
+
+  - name: a property's own doc comment wins over its type's
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A pinned dependency entry.
+          record Dependency {
+            name: String
+          }
+          root T {
+            t {
+              /// The one dependency this build cares about.
+              dep: Dependency
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: dep
+        kind: Property
+        detail: "Dependency"
+        documentation: |
+          The one dependency this build cares about.
+
+  - name: union-alias-typed property falls back to the alias doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Either a plain version string or a build number.
+          type Version = String | Int
+          root T {
+            t {
+              version: Version
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: version
+        kind: Property
+        detail: "Version"
+        documentation: |
+          Either a plain version string or a build number.
+
+  - name: refinement-alias-typed property falls back to the alias doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// TCP/UDP port number — must fit in `1..65535`.
+          type Port = Int where it in 1..65535
+          root T {
+            t {
+              port: Port
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: port
+        kind: Property
+        detail: "Port"
+        documentation: |
+          TCP/UDP port number — must fit in `1..65535`.
+
+  - name: transparent-alias-typed property falls back to the alias doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// An opaque artifact identifier.
+          type Id = String
+          root T {
+            t {
+              id: Id
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: id
+        kind: Property
+        detail: "String"
+        documentation: |
+          An opaque artifact identifier.
+
+  - name: undocumented property with an undocumented type carries no documentation
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Dependency {
+            name: String
+          }
+          root T {
+            t {
+              dep: Dependency
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: dep
+        kind: Property
+        detail: "Dependency"
+        noDocumentation: true
+
+  - name: container-typed property does not inherit its element type's doc comment
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A pinned dependency entry.
+          record Dependency {
+            name: String
+          }
+          root T {
+            t {
+              deps: [Dependency]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: deps
+        kind: Property
+        detail: "[Dependency]"
+        noDocumentation: true
+
+  - name: extension activation surfaces extension doc comments
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with C {
+            t {}
+          }
+          trait C
+          /// Knobs for hot-reload behavior.
+          extension Reload for C {
+            reload {
+              ms: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: reload
+        kind: Module
+        detail: "extension Reload"
+        documentation: |
+          Knobs for hot-reload behavior.
+

@@ -1,0 +1,16 @@
+settings {
+  rootProject {
+    name "catalog"
+  }
+  pluginManagement {
+    includedBuilds ["build-logic"]
+  }
+  plugins [{ id "acme.app" }]
+  include ["app", "web", "cli", "docs", "api"]
+
+  defaults [
+    app {
+      other { remove ["r"] }
+    }
+  ]
+}

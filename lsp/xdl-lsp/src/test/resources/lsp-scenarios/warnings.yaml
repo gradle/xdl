@@ -1,0 +1,29 @@
+cases:
+  - name: W1 extension block name collision is reported as a Warning
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            body {
+            }
+          }
+
+          trait Trait1
+
+          extension E1 for Trait1 {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for Trait1 {
+            shared {
+              b: Int = 2
+            }
+          }
+    expectedDiagnostics:
+      file:///s.xdls:
+        - range: [7, 0, 7, 0]
+          severity: Warning
+          source: "xdl-eval"
+          message: "in root 'T': extensions 'E1' and 'E2' (declared at file:///s.xdls:14:1) both declare block name 'shared'; both will be unusable in this scope until renamed"

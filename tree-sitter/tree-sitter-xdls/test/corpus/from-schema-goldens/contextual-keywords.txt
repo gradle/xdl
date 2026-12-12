@@ -1,0 +1,355 @@
+==================
+declaration names may be contextual keywords
+==================
+
+root type {
+  t {
+  }
+}
+record record {
+  x: Int
+}
+trait with {
+}
+extension closed for with {
+  e {
+  }
+}
+type type = Int
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)))
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)))
+  (trait_decl
+    name: (identifier))
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier)))
+  (type_alias_decl
+    name: (identifier)
+    type: (primitive_type)))
+
+==================
+extension named for with a keyword-named target
+==================
+
+extension for for with {
+  ext {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+with clause and intersection use keyword-named traits
+==================
+
+root with with for & with {
+  t {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+body block name and property names may be contextual keywords
+==================
+
+root T {
+  type {
+    package: String
+    import: Int
+    for: Bool
+    with: Symbol
+    root: Float
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+qualified names may use contextual keyword segments
+==================
+
+package for.type
+
+import with.record
+
+root T {
+  t {
+    x: with.record.Thing
+    y: for.type
+  }
+}
+
+---
+
+(source_file
+  (package_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)))
+  (import_decl
+    name: (qualified_name
+      (identifier)
+      (identifier)))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (type_ref
+          (qualified_name
+            (identifier)
+            (identifier)
+            (identifier))))
+      (property_decl
+        name: (identifier)
+        type: (type_ref
+          (qualified_name
+            (identifier)
+            (identifier)))))))
+
+==================
+container element and map value types may be keyword-named
+==================
+
+record for {
+  xs: [type]
+  m: [String: record]
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (list_type
+        element: (type_ref
+          (qualified_name
+            (identifier)))))
+    (property_decl
+      name: (identifier)
+      type: (map_type
+        key: (primitive_type)
+        value: (type_ref
+          (qualified_name
+            (identifier)))))))
+
+==================
+union branches may be named by contextual keywords
+==================
+
+type Kind = record | String | type
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier))))
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier)))))))
+
+==================
+keyword-named branch at end of input
+==================
+
+type X = String | record
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier)))))))
+
+==================
+keyword-named qualified branch after a pipe
+==================
+
+type X = String | for.type
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier)
+            (identifier)))))))
+
+==================
+trailing pipe before a declaration still ends the union
+==================
+
+type X =
+  String |
+  Int |
+record R {
+  x: Int
+}
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (primitive_type))))
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+keyword-named branch followed by a doc-commented declaration
+==================
+
+type X = String | record
+/// A trait.
+trait for
+
+---
+
+(source_file
+  (type_alias_decl
+    name: (identifier)
+    type: (union_type
+      (union_branch
+        (primitive_type))
+      (union_branch
+        (type_ref
+          (qualified_name
+            (identifier))))))
+  (doc_comment)
+  (trait_decl
+    name: (identifier)))
+
+==================
+documented property named by a contextual keyword
+==================
+
+root T {
+  t {
+    /// The kind.
+    type: String
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        (doc_comment)
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+keyword-named property after a comma separator
+==================
+
+record R { a: Int, type: String, for: Bool }
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))

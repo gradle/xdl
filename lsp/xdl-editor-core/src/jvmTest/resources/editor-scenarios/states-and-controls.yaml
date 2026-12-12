@@ -1,0 +1,88 @@
+# See `docs/specs/visual-editor-model.md` §4 and §5. No host contributes defaults.
+schemas:
+  - name: app.xdls
+    text: |
+      type Level = Symbol where it in [:low, :high]
+      type Version = Int where it in 8..25
+      type Port = Int where it in 1..65535
+      type Name = String where it matches r"^[a-z]+$"
+      type Notation = String | Symbol
+
+      record Res {
+        cpu: Int = 1
+      }
+
+      trait Big
+
+      root App with Big {
+        app {
+          version: Version
+          port: Port = 8080
+          level: Level = :low
+          name: Name?
+          label: String
+          res: Res?
+          deps: [Notation]?
+          env: [String: String]?
+        }
+      }
+
+      extension Fast for Big {
+        fast {
+          delay: Int = 0
+        }
+      }
+
+      extension Slow for Big {
+        slow {
+          delay: Int = 5
+        }
+      }
+
+cases:
+  - name: every property of the scope appears, whatever the document writes
+    config: |
+      app {
+        version 21
+        res { cpu 2 }
+        fast { delay 3 }
+      }
+    model: |
+      app  root App  ACTIVE
+        version: Version  SET_HERE  = 21  (config)  [slider 8..25]
+        port: Port  INHERITED  = 8080  (schema default)  [1..65535]
+        level: Level  INHERITED  = :low  (schema default)  [choice :low :high]
+        name: Name?  NOT_SET  [matches ^[a-z]+$]
+        label: String  MISSING
+          ! missing required property 'label' on 'app'
+        res: Res?  SET_HERE  (config)
+          cpu: Int  SET_HERE  = 2  (config)
+        deps: [Notation]?  NOT_SET  [list of union String | Symbol]
+        env: [String: String]?  NOT_SET
+        +fast  extension Fast  ACTIVE
+          delay: Int  SET_HERE  = 3  (config)
+        +slow  extension Slow  AVAILABLE
+          delay: Int  INHERITED  = 5  (schema default)
+
+  - name: an invalid value stays in the tree with its error
+    config: |
+      app {
+        version 30
+        label "x"
+      }
+    model: |
+      app  root App  ACTIVE
+        version: Version  INVALID  = 30  [slider 8..25]
+          ! value does not satisfy refinement 'Version': expected it in 8..25; did you mean '25'?
+        port: Port  INHERITED  = 8080  (schema default)  [1..65535]
+        level: Level  INHERITED  = :low  (schema default)  [choice :low :high]
+        name: Name?  NOT_SET  [matches ^[a-z]+$]
+        label: String  SET_HERE  = "x"  (config)
+        res: Res?  NOT_SET
+          cpu: Int  INHERITED  = 1  (schema default)
+        deps: [Notation]?  NOT_SET  [list of union String | Symbol]
+        env: [String: String]?  NOT_SET
+        +fast  extension Fast  AVAILABLE
+          delay: Int  INHERITED  = 0  (schema default)
+        +slow  extension Slow  AVAILABLE
+          delay: Int  INHERITED  = 5  (schema default)

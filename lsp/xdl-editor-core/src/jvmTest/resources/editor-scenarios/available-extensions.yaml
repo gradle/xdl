@@ -1,0 +1,75 @@
+# See `docs/specs/visual-editor-model.md` §10. `Deep` targets `Outer`, and `Outer` targets itself.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+      }
+
+      /// # Outer block
+      /// Shown before it is activated.
+      extension Outer for App & Outer {
+        outer {
+          /// # Level
+          level: Int = 3
+          name: String
+          note: String?
+          res: Res?
+        }
+      }
+
+      extension Deep for Outer {
+        deep {
+          on: Bool = true
+        }
+      }
+
+      root App {
+        app {
+          port: Int = 8080
+        }
+      }
+
+cases:
+  - name: an available extension shows its properties, one level deep
+    config: |
+      app {}
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        +outer "Outer block"  extension Outer  AVAILABLE
+          ~ Shown before it is activated.
+          level "Level": Int  INHERITED  = 3  (schema default)
+          name: String  MISSING
+          note: String?  NOT_SET
+          res: Res?  NOT_SET
+          +outer "Outer block"  extension Outer  AVAILABLE
+            ~ Shown before it is activated.
+          +deep  extension Deep  AVAILABLE
+
+  - name: once active the ids are the same, and the nested ones show one level
+    config: |
+      app {
+        outer { name "n" }
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 8080  (schema default)
+        +outer "Outer block"  extension Outer  ACTIVE
+          ~ Shown before it is activated.
+          level "Level": Int  INHERITED  = 3  (schema default)
+          name: String  SET_HERE  = "n"  (config)
+          note: String?  NOT_SET
+          res: Res?  NOT_SET
+            cpu: Int  INHERITED  = 1  (schema default)
+          +outer "Outer block"  extension Outer  AVAILABLE
+            ~ Shown before it is activated.
+            level "Level": Int  INHERITED  = 3  (schema default)
+            name: String  MISSING
+            note: String?  NOT_SET
+            res: Res?  NOT_SET
+            +outer "Outer block"  extension Outer  AVAILABLE
+              ~ Shown before it is activated.
+            +deep  extension Deep  AVAILABLE
+          +deep  extension Deep  AVAILABLE
+            on: Bool  INHERITED  = true  (schema default)

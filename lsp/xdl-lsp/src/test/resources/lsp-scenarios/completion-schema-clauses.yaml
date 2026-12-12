@@ -1,0 +1,708 @@
+# See `Completions.computeForSchema` in `:xdl-lsp-core`.
+cases:
+  # region The for clause
+  # A `for` target names a trait or a body (`docs/specs/extension-targets.md` §2.1). The type aliases and the
+  # primitives of these scenarios stand for the names that a target cannot be.
+
+  - name: Cursor after `extension … for` offers traits, roots, extensions and records (not aliases/primitives)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+          type Mode = Int
+      - uri: file:///s.xdls
+        text: "extension Foo for <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+      - label: Sensor
+        kind: Struct
+        detail: "record"
+      - label: Server
+        kind: Class
+        detail: "root"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+
+  - name: Root target in a `for` clause inserts the bare name (no body scaffold)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Server
+        kind: Class
+        detail: "root"
+        insertText: "Server"
+        insertTextFormat: PlainText
+
+  - name: Extension target in a `for` clause inserts the bare name (no body scaffold)
+    # A `for` target spells the declared name of an extension (`docs/specs/extension-targets.md` §2.2).
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for Side<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+        insertText: "Sidecar"
+        insertTextFormat: PlainText
+
+  - name: Cursor after `&` in a `for` intersection still offers traits, roots, extensions and records
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for Cacheable & <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+      - label: Sensor
+        kind: Struct
+        detail: "record"
+      - label: Server
+        kind: Class
+        detail: "root"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+
+  - name: Partial identifier in a `for` clause filters traits, roots, extensions and records by subsequence
+    # `Ser` is a subsequence of the names of the record, the root and the extension, and of no trait's name.
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for Ser<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Sensor
+        kind: Struct
+        detail: "record"
+      - label: Server
+        kind: Class
+        detail: "root"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+
+  - name: A `for` clause following a `with` clause still offers traits, roots, extensions and records
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Dep with Cacheable for <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+      - label: Sensor
+        kind: Struct
+        detail: "record"
+      - label: Server
+        kind: Class
+        detail: "root"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+  # endregion
+
+  # region The with clause
+  # A `with` clause names the traits that a body carries (`README.md`, "Traits").
+
+  - name: Cursor after `root … with` offers traits only — not roots, extensions or records
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+          type Mode = Int
+      - uri: file:///s.xdls
+        text: "root T with <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+
+  - name: Cursor after `record … with` offers traits only
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+      - uri: file:///s.xdls
+        text: "record R with <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+
+  - name: Cursor after `extension … with` (before a `for`) offers traits only
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+      - uri: file:///s.xdls
+        text: "extension E with <CURSOR> for Server {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+
+  - name: Cursor after `&` in a `with` intersection offers traits only
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+      - uri: file:///s.xdls
+        text: "root T with Auditable & <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+
+  - name: Partial identifier in a `with` clause filters traits by subsequence
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+      - uri: file:///s.xdls
+        text: "root T with Aud<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+  # endregion
+
+  - name: A stray `for` keyword inside a body offers nothing (clause detection is header-only)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+      - uri: file:///s.xdls
+        text: "record R {\n  for <CURSOR>\n}"
+    expectedCompletions: []
+
+  # region Qualified targets
+  - name: Qualified-name target mid-typed in a `for` clause still offers every target kind
+    # `Se` is a subsequence of every declared name but the trait's.
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          package org.a
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for org.a.Se<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Sensor
+        kind: Struct
+        detail: "record (org.a)"
+      - label: Server
+        kind: Class
+        detail: "root (org.a)"
+      - label: Sidecar
+        kind: Class
+        detail: "extension (org.a)"
+
+  - name: Cursor right after a qualified-name dot in a `for` clause offers every target kind (with package suffix)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          package org.a
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for org.a.<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Cacheable
+        kind: Interface
+        detail: "trait (org.a)"
+      - label: Sensor
+        kind: Struct
+        detail: "record (org.a)"
+      - label: Server
+        kind: Class
+        detail: "root (org.a)"
+      - label: Sidecar
+        kind: Class
+        detail: "extension (org.a)"
+
+  - name: Qualified-name target on the left of `&` in a `with` clause still finds the clause
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          package org.a
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+      - uri: file:///s.xdls
+        text: "root T with org.a.Cacheable & <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait (org.a)"
+      - label: Cacheable
+        kind: Interface
+        detail: "trait (org.a)"
+  # endregion
+
+  # region A partial identifier after an ampersand
+  - name: Partial identifier after `&` in a `for` intersection filters every target kind
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for Cacheable & Ser<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Sensor
+        kind: Struct
+        detail: "record"
+      - label: Server
+        kind: Class
+        detail: "root"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+
+  - name: Partial identifier after `&` in a `with` intersection filters traits only
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          trait Auditable {
+            on: Bool
+          }
+      - uri: file:///s.xdls
+        text: "root T with Cacheable & Aud<CURSOR> {\n}"
+    expectedCompletions:
+      - label: Auditable
+        kind: Interface
+        detail: "trait"
+  # endregion
+
+  # region Empty candidate sets and bare-name insertion
+  - name: A `for` clause in a workspace declaring only a type alias offers nothing
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          type Mode = Int
+      - uri: file:///s.xdls
+        text: "extension Foo for <CURSOR> {\n}"
+    expectedCompletions: []
+
+  - name: A trait target in a `with` clause inserts the bare name (no body scaffold)
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+      - uri: file:///s.xdls
+        text: "root T with <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+        insertText: "Cacheable"
+        insertTextFormat: PlainText
+  # endregion
+
+  - name: A completed name followed by whitespace in a `for` clause does not offer names
+    # A completed target, after which another target needs an `&`. The cursor is at the top level of the file.
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for Cacheable <CURSOR> {\n}"
+    expectedCompletions:
+      - label: "///"
+        kind: Snippet
+      - label: closed-extension
+        kind: Snippet
+      - label: closed-record
+        kind: Snippet
+      - label: closed-root
+        kind: Snippet
+      - label: closed-trait
+        kind: Snippet
+      - label: extension
+        kind: Snippet
+      - label: import
+        kind: Snippet
+      - label: package
+        kind: Snippet
+      - label: record
+        kind: Snippet
+      - label: root
+        kind: Snippet
+      - label: root-with
+        kind: Snippet
+      - label: trait
+        kind: Snippet
+      - label: type
+        kind: Snippet
+      - label: type-comparison
+        kind: Snippet
+      - label: type-length
+        kind: Snippet
+      - label: type-matches
+        kind: Snippet
+      - label: type-range
+        kind: Snippet
+      - label: type-set
+        kind: Snippet
+
+  - name: Cursor after `root with with` offers traits only
+    # The first `with` is the declared name of the root (`README.md`, "Names And Keywords").
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+          root Server {
+            server {
+              port: Int
+            }
+          }
+      - uri: file:///s.xdls
+        text: "root with with <CURSOR> {\n  t {\n  }\n}"
+    expectedCompletions:
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+
+  # region Closed declarations
+  # A `for` clause cannot name a closed declaration (`docs/specs/extension-targets.md` §4.2). A `with` clause can
+  # name a closed trait.
+
+  - name: A `for` clause omits closed roots, traits, extensions and records
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          root Server {
+            server {
+              port: Int
+            }
+          }
+          closed root Shut {
+            shut {
+              port: Int
+            }
+          }
+          trait Cacheable {
+            ttl: Int
+          }
+          closed trait Sealed {
+            s: Int
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          closed extension Fixed for Cacheable {
+            fixed {
+              v: Int
+            }
+          }
+          record Sensor {
+            reading: Int
+          }
+          closed record Locked {
+            l: Int
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+      - label: Sensor
+        kind: Struct
+        detail: "record"
+      - label: Server
+        kind: Class
+        detail: "root"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+
+  - name: A `for` intersection after `&` also omits the closed declarations
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+          closed trait Sealed {
+            s: Int
+          }
+          extension Sidecar for Cacheable {
+            sidecar {
+              image: String
+            }
+          }
+          closed extension Fixed for Cacheable {
+            fixed {
+              v: Int
+            }
+          }
+      - uri: file:///s.xdls
+        text: "extension Foo for Cacheable & <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+      - label: Sidecar
+        kind: Class
+        detail: "extension"
+
+  - name: A `with` clause still offers a closed trait
+    docs:
+      - uri: file:///workspace.xdls
+        text: |
+          trait Cacheable {
+            ttl: Int
+          }
+          closed trait Sealed {
+            s: Int
+          }
+      - uri: file:///s.xdls
+        text: "root T with <CURSOR> {\n}"
+    expectedCompletions:
+      - label: Cacheable
+        kind: Interface
+        detail: "trait"
+      - label: Sealed
+        kind: Interface
+        detail: "trait"
+  # endregion

@@ -1,0 +1,20 @@
+package acme.app
+
+/// A Java release this build can compile for.
+type Version = Int where it in 8..25
+
+/// # Application
+root App {
+  app {
+    /// # Java version
+    version: Version = 17
+    /// # Display name
+    name: String?
+    /// # Run mode
+    mode: Symbol?
+    /// # Debug
+    debug: Bool = false
+    /// # Tags
+    tags: [String]?
+  }
+}

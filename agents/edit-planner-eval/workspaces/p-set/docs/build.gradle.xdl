@@ -1,0 +1,4 @@
+// The documentation site.
+app {
+  tags ["a", "b"]
+}

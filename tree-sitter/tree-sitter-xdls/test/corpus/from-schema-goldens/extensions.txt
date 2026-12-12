@@ -1,0 +1,233 @@
+==================
+extension for a root
+==================
+
+extension Dependencies for JavaLibrary {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+extension for a trait
+==================
+
+extension Dependencies for JavaComponent {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+extension for trait intersection
+==================
+
+extension HotReloadExtension for JavaComponent & HotReloadable {
+  hotReload {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+extension with property and default
+==================
+
+extension HotReloadExtension for HotReloadable {
+  hotReload {
+    reloadDelayMs: Int = 0
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (int_literal)))))
+
+==================
+extension with body trait via with
+==================
+
+extension Dependencies with HasArtifacts for JavaComponent {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+extension with intersection in with clause
+==================
+
+extension Dependencies with A & B for JavaComponent {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+extension with intersection in both clauses
+==================
+
+extension Dependencies with A & B for X & Y {
+  dependencies {
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier))))
+
+==================
+extension with body trait and properties
+==================
+
+extension Dependencies with HasArtifacts for JavaComponent {
+  dependencies {
+    api: [String]?
+  }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (list_type
+          element: (primitive_type))))))
+
+==================
+extension body with inline comma-separated properties
+==================
+
+extension HotReloadExtension for HotReloadable {
+  hotReload { enabled: Bool = true, reloadDelayMs: Int = 0 }
+}
+
+---
+
+(source_file
+  (extension_decl
+    name: (identifier)
+    targets: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (bool_literal))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)
+        default: (int_literal)))))

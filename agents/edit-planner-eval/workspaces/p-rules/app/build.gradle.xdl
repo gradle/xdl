@@ -1,0 +1,4 @@
+// The fleet manager.
+app {
+  res { cpu 2 }
+}

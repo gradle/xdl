@@ -1,0 +1,145 @@
+# `override` and `reset` (`docs/specs/visual-editor-edits.md` §2). The plugin host contributes a default for
+# `port`.
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          port: Int = 8080
+          debug: Bool = true
+          res: Res?
+          owner: String
+          tags: [String]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            port 9090
+            tags ["p", "q"]
+          }
+        ]
+      }
+
+cases:
+  - name: override a schema default writes it before the next written sibling
+    config: |
+      app {
+        owner "me"
+      }
+    op: {op: override, node: debug}
+    label: Override debug
+    result: |
+      app {
+        debug true
+        owner "me"
+      }
+
+  - name: override a plugin default writes the plugin's value into an empty block
+    config: |
+      app {}
+    op: {op: override, node: port}
+    result: |
+      app {
+        port 9090
+      }
+
+  - name: override an inherited list writes its elements
+    config: |
+      app {
+        owner "me"
+      }
+    op: {op: override, node: tags}
+    result: |
+      app {
+        owner "me"
+        tags ["p", "q"]
+      }
+
+  - name: override a written property is refused
+    config: |
+      app {
+        port 1
+      }
+    op: {op: override, node: port}
+    refused: "'port' is already written in this document"
+
+  - name: override a property nothing sets is refused
+    config: |
+      app {}
+    op: {op: override, node: res}
+    refused: "'res' has no inherited value to override"
+
+  - name: reset brings the plugin's value back
+    config: |
+      app {
+        port 1
+        owner "me"
+      }
+    op: {op: reset, node: port}
+    label: Reset port
+    result: |
+      app {
+        owner "me"
+      }
+
+  - name: reset a required property with no fallback leaves it missing
+    config: |
+      app {
+        owner "me"
+      }
+    op: {op: reset, node: owner}
+    result: |
+      app {
+      }
+
+  - name: reset an unwritten property is refused
+    config: |
+      app {}
+    op: {op: reset, node: port}
+    refused: "'port' is not written in this document"
+
+  - name: set a missing required property writes it
+    config: |
+      app {
+        port 1
+      }
+    op: {op: set, node: owner, literal: '"me"'}
+    result: |
+      app {
+        port 1
+        owner "me"
+      }
+
+  - name: set an inherited property writes it where override would
+    config: |
+      app {
+        owner "me"
+      }
+    op: {op: set, node: port, literal: "7070"}
+    result: |
+      app {
+        port 7070
+        owner "me"
+      }
+
+  - name: add an inherited property is refused
+    config: |
+      app {}
+    op: {op: add, node: port}
+    refused: "'port' is inherited; override it instead"

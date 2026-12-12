@@ -1,0 +1,1377 @@
+# The composition of a list cell and of a map cell, with no configuration (`docs/specs/composable-defaults-spec.md` §5
+# and §6). Its scenarios:
+#
+# - a scalar cell, for the coherence property of §2;
+# - a scenario for each case of the conflict tables of §5.4 and §6.4, but the agreement of one contributor's own rules,
+#   whose list case is in `defaults-redundancy.yaml`;
+# - the worked examples of §5.3, §6.3 and §6.5;
+# - the composition of the order of a map's entries (`docs/specs/map-ordering-spec.md` §1).
+#
+# The composition warns of each poison (`docs/specs/composable-defaults-spec.md` §2), which `defaultsWarnings:`
+# asserts. Most contributors are at the plugin layer with no `dependsOn`, so two of them are incomparable.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Tags { tags: [String]? }
+        root Lib with Tags {
+          lib {
+            name: String
+          }
+        }
+        trait Versions { versions: [String: String]? }
+        root Catalog with Versions {
+          catalog {
+            name: String
+          }
+        }
+        trait Deps { deps: [String: [String]]? }
+        root Project with Deps {
+          project {
+            name: String
+          }
+        }
+        trait Level { level: Int? }
+        root Widget with Level {
+          widget {
+            name: String
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: "scalar-coherence pin: layer-dominance still resolves a scalar cell byte-identically"
+    # See the coherence property of `docs/specs/composable-defaults-spec.md` §2, which `composition-harness.yaml`
+    # asserts for more kinds of leaf.
+    contributors:
+      - documentName: plugin-level
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Level { level 1 }
+            ]
+          }
+      - documentName: settings-level
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Level { level 2 }
+            ]
+          }
+    resolution: |
+      root Widget
+        level: 2 (settings)
+
+  - name: "sort over restrict: a lower restrict seals away a higher sort (restrict's order wins, no error)"
+    # See the window of `docs/specs/composable-defaults-spec.md` §5.1 and §6.1, and the order edges of
+    # `docs/specs/map-ordering-spec.md` §1.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { restrict [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Versions { versions { sort ["b", "a"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "a": "1" (plugin-a, plugin)
+          "b": "2" (plugin-a, plugin)
+
+  - name: "restrict over put: a lower restrict seals away a higher put's values AND new keys (silent)"
+    # See the window of `docs/specs/composable-defaults-spec.md` §6.1.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { restrict [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "99", c: "3"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "a": "1" (plugin-a, plugin)
+          "b": "2" (plugin-a, plugin)
+
+  # region The list algebra
+  # See `docs/specs/composable-defaults-spec.md` §5.
+
+  - name: "XC0 identity: an empty-payload append does not interact with a real one"
+    contributors:
+      - documentName: plugin-empty
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append [] } }
+            ]
+          }
+      - documentName: plugin-real
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "x" (plugin-real, plugin)
+
+  - name: "XC1 agreement: two incomparable, byte-identical appends — one instance stands"
+    # The agreeing rules come from two contributors, so the composition gives no `W-DEFAULT-REDUNDANT`
+    # (`docs/specs/composable-defaults-spec.md` §12.6). The scenario of one contributor is
+    # "an agreeing same-specificity container tie composes and warns", in `defaults-redundancy.yaml`.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["x"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "x" (plugin-a, plugin)
+
+  - name: "XC2 prepend vs append commute — opposite ends never contend"
+    contributors:
+      - documentName: plugin-prepend
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { prepend ["p"] } }
+            ]
+          }
+      - documentName: plugin-append
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "p" (plugin-prepend, plugin)
+          [1]: "a" (plugin-append, plugin)
+
+  - name: "XC3 remove commutes: two incomparable plugins each remove a DIFFERENT element below them"
+    contributors:
+      - documentName: plugin-base
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["x", "y"] }
+            ]
+          }
+      - documentName: plugin-a
+        layer: plugin
+        dependsOn: [plugin-base]
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["x"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-base]
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["y"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          removed: "x" (removed by plugin-a, plugin; added by plugin-base, plugin) "y" (removed by plugin-b, plugin; added by plugin-base, plugin)
+
+  - name: "XC4 seed vs seed, different payload — poison the cell"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["a"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags ["b"] }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+
+  - name: "XC5 prepend vs prepend — poison the cell (outward order undefined)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { prepend ["a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { prepend ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+
+  - name: "XC6 append vs append — poison the cell (two uncoordinated plugins)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+
+  - name: "XC6 dissolved by a config-side reset — the escape (documented, not exercised — B4 projects config)"
+    # A `reset` at a strictly higher point is an escape from the poison of the scenario above
+    # (`docs/specs/composable-defaults-spec.md` §5.4). Here the `reset` is a rule of the settings layer, since the
+    # scenarios of this file have no configuration.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["b"] } }
+            ]
+          }
+      - documentName: settings-reset
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["c"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "c" (settings-reset, settings)
+
+  - name: "XC6 (same-contributor same-rank tie): one contributor's own two Tags rules poison"
+    # TODO: Expect a reset at a strictly higher point and the opposite plane among the escapes of the detail.
+    # `detailFor` in `ContainerCellComposer.kt` names them when its `TODO` is done. Today the detail names only a
+    # differentiating rank.
+    contributors:
+      - documentName: settings-mixed
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["a"] } }
+              Tags { tags { append ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings-mixed:4:12:conflicting defaults for property 'tags' on root 'Lib': trait Tags and trait Tags (defined at the same specificity; escape: a differentiating specificity rank)
+    resolution: |
+      root Lib
+        tags: (poisoned: trait Tags vs trait Tags — defined at the same specificity; escape: a differentiating specificity rank)
+
+  - name: "XC7 reset vs reset, different E — poison the cell (no highest)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+
+  - name: "XC8 restrict vs restrict, different E — poison the cell (competing permanence claims)"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["a"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+
+  - name: "XC8 comparable by AUTHORITY: a restrict above a restrict, different E — poison the cell"
+    # In this scenario and the next two, a `restrict` is above another by authority, by layer and by specificity rank
+    # (`docs/specs/composable-defaults-spec.md` §2). Two such locks collide, while two comparable resets nest (§5.4).
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["a"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-lower:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-higher vs plugin-lower — a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+
+  - name: "XC8 comparable by LAYER: a restrict above a restrict, different E — poison the cell"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["a"] } }
+            ]
+          }
+      - documentName: settings-a
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      settings-a:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-a and settings-a (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-a vs settings-a — a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+
+  - name: "XC8 comparable by RANK: one contributor's trait restrict vs its own root restrict — poison"
+    # The rule headed by the root ranks above the rule headed by the trait (`docs/specs/composable-defaults-spec.md`
+    # §2).
+    contributors:
+      - documentName: plugin-mixed
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["a"] } }
+              Lib { tags { restrict ["b"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-mixed:3:12:conflicting defaults for property 'tags' on root 'Lib': root lib and trait Tags (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    resolution: |
+      root Lib
+        tags: (poisoned: root lib vs trait Tags — a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+
+  - name: "clean seal: comparable AGREEING restricts compose silently — agreement exempts XC8"
+    # The restricts of the scenario by authority above, with one payload (`docs/specs/composable-defaults-spec.md`
+    # §5.4).
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["a"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["a"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "a" (plugin-lower, plugin)
+
+  - name: "XC9 reset above a restrict, different E — poison the cell (each targets the other)"
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["y"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-lower:3:12:conflicting defaults for property 'tags' on root 'Lib': plugin-higher and plugin-lower (a reset sits above a restrict — the floor discards the lock, the lock forbids the floor; this is a genuine ordering, not an incomparability — drop one of the two ops, or change which one ends up on top (reverse the dependency, or move one to a different layer))
+    resolution: |
+      root Lib
+        tags: (poisoned: plugin-higher vs plugin-lower — a reset sits above a restrict — the floor discards the lock, the lock forbids the floor; this is a genuine ordering, not an incomparability — drop one of the two ops, or change which one ends up on top (reverse the dependency, or move one to a different layer))
+
+  - name: "clean seal: multiple COMPARABLE resets — highest wins, not a conflict"
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["a"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["b"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "b" (plugin-higher, plugin)
+
+  - name: "clean seal: a restrict ABOVE a reset wins on priority, not a conflict"
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { reset ["a"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["b"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "b" (plugin-higher, plugin)
+
+  - name: "clean seal: a single restrict wins its region — a higher append is locked out"
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { restrict ["x"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Tags { tags { append ["ignored"] } }
+            ]
+          }
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "x" (plugin-lower, plugin)
+
+  - name: "§5.3 worked example: the full list fold, verbatim"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Tags { tags { prepend ["1", "2"] append ["max"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["max", "one"] } }
+            ]
+          }
+      - documentName: settings-tags
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Tags { tags { prepend ["one"] append ["3"] } }
+            ]
+          }
+      - documentName: project-tags
+        layer: project
+        source: |
+          host {
+            defaults [
+              Tags { tags { remove ["1"] prepend ["zero"] append ["four"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:12:'remove' "one" in property 'tags' on root 'Lib' (plugin-b, plugin) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+    resolution: |
+      root Lib
+        tags: (composed)
+          [0]: "zero" (project-tags, project)
+          [1]: "one" (settings-tags, settings)
+          [2]: "2" (plugin-a, plugin)
+          [3]: "3" (settings-tags, settings)
+          [4]: "four" (project-tags, project)
+          removed: "max" (removed by plugin-b, plugin; added by plugin-a, plugin) "1" (removed by project-tags, project; added by plugin-a, plugin)
+
+  # endregion
+
+  # region The map algebra
+  # See `docs/specs/composable-defaults-spec.md` §6.
+
+  - name: "XM0 identity: an empty-payload put does not interact with a real one"
+    contributors:
+      - documentName: plugin-empty
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [:] } }
+            ]
+          }
+      - documentName: plugin-real
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": "4.0" (plugin-real, plugin)
+
+  - name: "XM1 agreement: two incomparable, byte-identical puts — one instance stands"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": "4.0" (plugin-a, plugin)
+
+  - name: "XM2 disjoint keys commute — unrelated plugins accumulate safely"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [kotlin: "1.9"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": "4.0" (plugin-a, plugin)
+          "kotlin": "1.9" (plugin-b, plugin)
+
+  - name: "XM3 same-key put conflict poisons only that KEY'S value — the rest of the map composes"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0", junit: "5.10"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "5.0"] } }
+            ]
+          }
+    # The poison of a key's value names the value of each contributor; see `poisonFromKeyValue` in
+    # `ContainerCellComposer.kt`.
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' key "groovy" on root 'Catalog': plugin-a = "4.0" and plugin-b = "5.0" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    # The poisoned key keeps its place in the fold (`MapComposedCell.fold` in `DefaultsEnvironment.kt`).
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": (poisoned: plugin-a = "4.0" vs plugin-b = "5.0" — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+          "junit": "5.10" (plugin-a, plugin)
+
+  - name: "XM3 escape (owner ruling 2026-07-31): a mention struck by a valid directional remove does not leaf-conflict with the survivor"
+    # The `remove` of `plugin-b` strikes the mention of `plugin-a`, which is below it. It does not reach the mention
+    # of `plugin-c`, which is incomparable to both (`docs/specs/composable-defaults-spec.md` §12.12).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "1.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              Versions { versions { remove ["groovy"] } }
+            ]
+          }
+      - documentName: plugin-c
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "2.0"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": "2.0" (plugin-c, plugin)
+          removed: "groovy" (removed by plugin-b, plugin; added by plugin-a, plugin)
+
+  - name: "XM3 escape guard (owner ruling 2026-07-31): a NOOP remove must not suppress a genuine leaf conflict"
+    # The `remove` of `plugin-b` is incomparable to both mentions and strikes neither
+    # (`docs/specs/composable-defaults-spec.md` §12.12).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "1.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { remove ["groovy"] } }
+            ]
+          }
+      - documentName: plugin-c
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "2.0"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:16:'remove' "groovy" in property 'versions' on root 'Catalog' (plugin-b, plugin) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+      plugin-c:3:16:conflicting defaults for property 'versions' key "groovy" on root 'Catalog': plugin-a = "1.0" and plugin-c = "2.0" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": (poisoned: plugin-a = "1.0" vs plugin-c = "2.0" — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+
+  - name: "XM4 seed vs seed, different payload map — poison the cell"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "3.0"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "4.0"] }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' on root 'Catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root Catalog
+        versions: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+
+  - name: "XM5 seal conflicts follow §5.4's escapes exactly — two incomparable resets, different E"
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { reset [groovy: "3.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { reset [groovy: "4.0"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:16:conflicting defaults for property 'versions' on root 'Catalog': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    resolution: |
+      root Catalog
+        versions: (poisoned: plugin-a vs plugin-b — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+
+  - name: "XM6 incomparable entry-order conflict — values agree, order poisons the cell"
+    # See `docs/specs/map-ordering-spec.md` §1. `GoldenResolutionDumper` writes the cell as one line, though its fold
+    # keeps the entries (`MapComposedCell.orderPoisons` in `DefaultsEnvironment.kt`).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "1.0", kotlin: "2.0", junit: "5.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [kotlin: "2.0", groovy: "1.0"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:16:map 'versions' has no defined entry order: "groovy" → "kotlin" → "groovy" forms a cycle:
+        plugin-a requires "groovy" before "kotlin"
+        plugin-b requires "kotlin" before "groovy"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    resolution: |
+      root Catalog
+        versions: (order poisoned: "groovy" → "kotlin" → "groovy" — plugin-a, plugin-b incomparable)
+
+  - name: "sort: a higher-layer sort reorders a lower put's keys (ordering-only)"
+    # See `docs/specs/map-ordering-spec.md` §1.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "1.0", kotlin: "2.0"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Versions { versions { sort ["kotlin", "groovy"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "kotlin": "2.0" (plugin-a, plugin)
+          "groovy": "1.0" (plugin-a, plugin)
+
+  - name: "sort: a higher-layer sort resolves a lower incomparable order poison (a, b)"
+    # Without the `sort` of settings, the two plugins make an order conflict. The `sort` is above both, and resolves
+    # the conflict in the composition (`docs/specs/map-ordering-spec.md` §2).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [b: "2", a: "1"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Versions { versions { sort ["a", "b"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "a": "1" (plugin-b, plugin)
+          "b": "2" (plugin-b, plugin)
+
+  - name: "XM5 comparable by AUTHORITY: a restrict above a restrict, different payload — poison the cell"
+    # The list scenario of a `restrict` above another by authority, for a map (`docs/specs/composable-defaults-spec.md`
+    # §6.4).
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { restrict [groovy: "3.0"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { restrict [groovy: "4.0"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-lower:3:16:conflicting defaults for property 'versions' on root 'Catalog': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    resolution: |
+      root Catalog
+        versions: (poisoned: plugin-higher vs plugin-lower — a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+
+  - name: "§6.3 worked example: the full map fold, verbatim"
+    contributors:
+      - documentName: com.acme.core
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [groovy: "3.0", kotlin: "1.9", scala: "2.13"] }
+            ]
+          }
+      - documentName: com.example.conventions
+        layer: plugin
+        dependsOn: [com.acme.core]
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "4.0"] remove ["scala", "junit"] } }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [junit: "5.10"] } }
+            ]
+          }
+      - documentName: config
+        layer: project
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [kotlin: "2.0"] } }
+            ]
+          }
+    defaultsWarnings: |
+      com.example.conventions:3:16:'remove' "junit" in property 'versions' on root 'Catalog' (com.example.conventions, plugin) matches nothing below it (W-COMPOSE-NOOP-REMOVE)
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "groovy": "4.0" (com.example.conventions, plugin)
+          "kotlin": "2.0" (config, project)
+          "junit": "5.10" (settings.gradle.xdl, settings)
+          removed: "scala" (removed by com.example.conventions, plugin; added by com.acme.core, plugin)
+
+  - name: "§6.5 recursive value example: [K: [T]] composes each key's value by the list algebra"
+    contributors:
+      - documentName: com.acme.core
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: ["core"]] } }
+            ]
+          }
+      - documentName: com.example.conv
+        layer: plugin
+        dependsOn: [com.acme.core]
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { append ["conv"] }] put [kotlin: ["k"]] } }
+            ]
+          }
+      - documentName: config
+        layer: project
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { append ["cfg"] }] } }
+            ]
+          }
+    resolution: |
+      root Project
+        deps: (composed)
+          "groovy": ["core", "conv", "cfg"]
+          "kotlin": ["k"]
+
+  - name: "§6.5 poison stays local to the value: two incomparable appends at a nested key poison only it"
+    contributors:
+      - documentName: plugin-x
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { append ["a"] }] } }
+            ]
+          }
+      - documentName: plugin-y
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { append ["b"] } ] put [kotlin: ["k"]] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-y:3:12:conflicting defaults for property 'deps' key "groovy" on root 'Project': plugin-x and plugin-y (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+    # The poisoned key keeps its place in the fold (`MapComposedCell.fold` in `DefaultsEnvironment.kt`).
+    resolution: |
+      root Project
+        deps: (composed)
+          "groovy": (poisoned: plugin-x vs plugin-y — incomparable — neither depends on the other; escapes: a reset at a strictly higher point, an authority edge between them, or switching one side to the opposite plane (prepend/append))
+          "kotlin": ["k"]
+
+  # endregion
+
+  # region Map entry ordering
+  # Each scenario asserts the order of a map's entries, or its order poison (`docs/specs/map-ordering-spec.md` §1 and
+  # §2). The scenarios of a configuration in which the map is written are in `map-ordering.yaml`.
+
+  - name: "map order §1: a struck intermediate key leaves the transitive edge (a, c survive ordered)"
+    # TODO: Add a contribution below `plugin-lower` that orders `c` before `a`, so that the scenario fails for a merge
+    # of adjacent pairs. Today a merge of adjacent pairs also gives `a`, `c`, from the order of insertion.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2", c: "3"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { remove ["b"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "a": "1" (plugin-lower, plugin)
+          "c": "3" (plugin-lower, plugin)
+          removed: "b" (removed by plugin-higher, plugin; added by plugin-lower, plugin)
+
+  - name: "map order §2 Case B: three incomparable plugins forming an order cycle poison the entry order"
+    # See `docs/specs/map-ordering-spec.md` §2.
+    contributors:
+      - documentName: plugin-ab
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-bc
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [b: "2", c: "3"] } }
+            ]
+          }
+      - documentName: plugin-ca
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [c: "3", a: "1"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-ca:3:16:map 'versions' has no defined entry order: "a" → "b" → "c" → "a" forms a cycle:
+        plugin-ab requires "a" before "b"
+        plugin-bc requires "b" before "c"
+        plugin-ca requires "c" before "a"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    resolution: |
+      root Catalog
+        versions: (order poisoned: "a" → "b" → "c" → "a" — plugin-ab, plugin-bc, plugin-ca incomparable)
+
+  - name: "map order §2 Case E: a higher seed replaces a lower one — losing seed's keys and order vanish"
+    # TODO: Put the keys of the lower seed in other contributions, in an order that its edge contradicts. The scenario
+    # then fails while `foldMap` takes the edges of a losing seed (its `TODO`, in `ContainerFold.kt`). Today the edge
+    # of the lower seed names `a`, which only that seed writes, and the fold drops the edge either way.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { seed [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { seed [b: "9", c: "3"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "b": "9" (plugin-higher, plugin)
+          "c": "3" (plugin-higher, plugin)
+
+  - name: "map order §2 Case E: a higher reset seals away the lower seed's order"
+    # See `docs/specs/map-ordering-spec.md` §2.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { seed [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { reset [b: "2", c: "3"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "b": "2" (plugin-higher, plugin)
+          "c": "3" (plugin-higher, plugin)
+
+  - name: "map order §2 Case D: a higher seed's order beats a lower put's (b, a; values intact)"
+    # See `docs/specs/map-ordering-spec.md` §2.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { seed [b: "2", a: "1"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "b": "2" (plugin-higher, plugin)
+          "a": "1" (plugin-higher, plugin)
+
+  - name: "map order §2 Case D (differing values): a higher seed wins value and order; a porous put key survives"
+    # The values follow `docs/specs/composable-defaults-spec.md` §0 and §6.1, and the order
+    # `docs/specs/map-ordering-spec.md` §2.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "putA", b: "putB", c: "putC"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { seed [b: "seedB", a: "seedA"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "b": "seedB" (plugin-higher, plugin)
+          "a": "seedA" (plugin-higher, plugin)
+          "c": "putC" (plugin-lower, plugin)
+
+  - name: "map order §1: two incomparable puts agreeing on order compose cleanly (a, b)"
+    # See `docs/specs/map-ordering-spec.md` §1.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "a": "1" (plugin-a, plugin)
+          "b": "2" (plugin-a, plugin)
+
+  - name: "map order §1: two incomparable bare seeds in opposite order poison on order"
+    # The two seeds agree on their values and are incomparable, so the order edges of each count
+    # (`docs/specs/map-ordering-spec.md` §1).
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [a: "1", b: "2"] }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions [b: "2", a: "1"] }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:16:map 'versions' has no defined entry order: "b" → "a" → "b" forms a cycle:
+        plugin-b requires "b" before "a"
+        plugin-a requires "a" before "b"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    resolution: |
+      root Catalog
+        versions: (order poisoned: "b" → "a" → "b" — plugin-b, plugin-a incomparable)
+
+  - name: "map order §1: contradicting puts that are comparable resolve higher-wins (b, a; no poison)"
+    # See `docs/specs/map-ordering-spec.md` §1.
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [b: "2", a: "1"] } }
+            ]
+          }
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "b": "2" (plugin-higher, plugin)
+          "a": "1" (plugin-higher, plugin)
+
+  - name: "map order §1: a sort naming a never-put key is a no-op warning"
+    # See `docs/specs/map-ordering-spec.md` §1.
+    contributors:
+      - documentName: plugin-put
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-sort
+        layer: plugin
+        dependsOn: [plugin-put]
+        source: |
+          host {
+            defaults [
+              Versions { versions { sort ["a", "zzz"] } }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-sort:3:16:'sort' "zzz" in property 'versions' on root 'Catalog' (plugin-sort, plugin) matches no contributed key (W-COMPOSE-NOOP-SORT)
+    resolution: |
+      root Catalog
+        versions: (composed)
+          "a": "1" (plugin-put, plugin)
+          "b": "2" (plugin-put, plugin)
+
+  # endregion

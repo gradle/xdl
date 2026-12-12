@@ -1,0 +1,207 @@
+# See `docs/specs/root-block-names.md` §6.1.
+cases:
+  - name: a shared root block name is not offered at top level
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+          root App {
+            app {
+              fromA: Int?
+            }
+          }
+          root Solo {
+            solo {
+              s: Int?
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: "<CURSOR>"
+    expectedCompletions:
+      - label: solo
+        kind: Class
+        detail: "root Solo"
+        insertText: "solo {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: a shared root block name is not offered at a rule head
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+          root AppA {
+            app {
+              fromA: Int?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+          root AppB {
+            app {
+              fromB: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: AppA
+        kind: Class
+        detail: "root AppA"
+        insertText: "AppA {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: AppB
+        kind: Class
+        detail: "root AppB"
+        insertText: "AppB {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: Host
+        kind: Class
+        detail: "root Host"
+        insertText: "Host {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: host
+        kind: Class
+        detail: "root Host"
+        insertText: "host {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: a shared root block name is not offered at a named rule head
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+          root AppA {
+            app {
+              fromA: Int?
+            }
+          }
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+          root AppB {
+            app {
+              fromB: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            presets [
+              k: <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: AppA
+        kind: Class
+        detail: "root AppA"
+        insertText: "AppA {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: AppB
+        kind: Class
+        detail: "root AppB"
+        insertText: "AppB {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: Host
+        kind: Class
+        detail: "root Host"
+        insertText: "Host {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: host
+        kind: Class
+        detail: "root Host"
+        insertText: "host {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: a shared root block name is offered qualified once its package is typed
+    # See `QualifiedContinuation` in `:xdl-lsp-core`, for this scenario and the next.
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+          root App {
+            app {
+              fromA: Int?
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: "a.<CURSOR>"
+    expectedCompletions:
+      - label: app
+        kind: Class
+        detail: "root App"
+        insertText: "app {\n  $0\n}"
+        insertTextFormat: Snippet
+
+  - name: a qualified rule head is offered the package's declared names
+    docs:
+      - uri: file:///a.xdls
+        text: |
+          package a
+          root AppA {
+            app {
+              fromA: Int?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+      - uri: file:///b.xdls
+        text: |
+          package b
+          root AppB {
+            app {
+              fromB: Int?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          host {
+            defaults [
+              a.<CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: AppA
+        kind: Class
+        detail: "root AppA"
+        insertText: "AppA {\n  $0\n}"
+        insertTextFormat: Snippet
+      - label: Host
+        kind: Class
+        detail: "root Host"
+        insertText: "Host {\n  $0\n}"
+        insertTextFormat: Snippet

@@ -1,0 +1,8 @@
+webApp {
+  javaVersion 17
+  defaults [
+    hotReload { reloadDelayMs 200 },
+    hotReload { reloadDelayMs 300 },
+  ]
+  hotReload {}
+}

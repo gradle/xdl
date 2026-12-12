@@ -1,0 +1,90 @@
+# The doc comment of a rule in the declaration-site dump, `EffectiveDefinitionDumper` in `:xdl-eval`
+# (`docs/specs/presets-spec.md` §13). Each scenario writes its rules in the `config:` document, and the evaluation
+# resolves them with `DefaultsComposer.ruleResolver`, the hook that `DefaultsGoldenSpec` passes.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 11
+            debug: Bool = true
+          }
+        }
+
+valid:
+  - name: a documented preset entry dumps its doc above the entry; a doc-less sibling entry is unchanged
+    # The doc of a map entry is on the `MapEntry`, and not on its rule (`docs/specs/xdl-doc-comments.md` §3).
+    config: |
+      host {
+        presets [
+          /// A Java library compiled to Java 21, checkstyle enabled.
+          java21Lib: javaLib { javaVersion 21 }
+          java17Lib: javaLib { javaVersion 17 }
+        ]
+      }
+    definition: |
+      host (root Host)
+        presets: [String: default] (config)
+          /// A Java library compiled to Java 21, checkstyle enabled.
+          "java21Lib": javaLib (root javaLib)
+            javaVersion: Int = 21 (config)
+          "java17Lib": javaLib (root javaLib)
+            javaVersion: Int = 17 (config)
+
+  - name: a multi-line documented preset entry dumps one '///' line per doc line
+    config: |
+      host {
+        presets [
+          /// Line one.
+          /// Line two.
+          javaTool: javaLib { javaVersion 17 }
+        ]
+      }
+    definition: |
+      host (root Host)
+        presets: [String: default] (config)
+          /// Line one.
+          /// Line two.
+          "javaTool": javaLib (root javaLib)
+            javaVersion: Int = 17 (config)
+
+  - name: a documented ambient defaults rule dumps its doc above the entry; a doc-less sibling rule is unchanged
+    # The doc of a list element is on its rule, which `DefaultsEntryResolver.buildEntry` reads.
+    config: |
+      host {
+        defaults [
+          /// Always keep debug off in this project.
+          javaLib { debug false }
+          javaLib { javaVersion 17 }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          /// Always keep debug off in this project.
+          [0]: javaLib (root javaLib)
+            debug: Bool = false (config)
+          [1]: javaLib (root javaLib)
+            javaVersion: Int = 17 (config)
+
+  - name: a doc-less presets map renders unchanged
+    config: |
+      host {
+        presets [
+          javaTool: javaLib { javaVersion 17 }
+        ]
+      }
+    definition: |
+      host (root Host)
+        presets: [String: default] (config)
+          "javaTool": javaLib (root javaLib)
+            javaVersion: Int = 17 (config)

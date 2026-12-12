@@ -1,0 +1,4 @@
+// The stock counter.
+app {
+  count 1
+}

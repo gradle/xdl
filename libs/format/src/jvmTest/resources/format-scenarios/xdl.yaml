@@ -1,0 +1,505 @@
+cases:
+  - name: empty top-level body
+    input: |
+      javaLib {}
+    output: |
+      javaLib {}
+
+  - name: single property
+    input: |
+      javaLib { version 8 }
+    output: |
+      javaLib { version 8 }
+
+  - name: multiple primitive properties
+    input: |
+      javaLib {
+        version 8
+        debug true
+        mainClass "Main"
+        flag :on
+      }
+    output: |
+      javaLib {
+        version 8
+        debug true
+        mainClass "Main"
+        flag :on
+      }
+
+  - name: nested anonymous block
+    input: |
+      javaLib {
+        config { api "x" }
+      }
+    output: |
+      javaLib {
+        config { api "x" }
+      }
+
+  - name: empty nested anonymous block
+    input: |
+      javaLib {
+        config {}
+      }
+    output: |
+      javaLib {
+        config {}
+      }
+
+  - name: typed-record value inline
+    input: |
+      t {
+        p Pizza { name "X" }
+      }
+    output: |
+      t {
+        p Pizza { name "X" }
+      }
+
+  - name: short list inline
+    input: |
+      t {
+        items [1, 2, 3]
+      }
+    output: |
+      t {
+        items [1, 2, 3]
+      }
+
+  - name: empty list
+    input: |
+      t {
+        items []
+      }
+    output: |
+      t {
+        items []
+      }
+
+  - name: empty map sentinel
+    input: |
+      t {
+        byName [:]
+      }
+    output: |
+      t {
+        byName [:]
+      }
+
+  - name: short map inline
+    input: |
+      t {
+        byName ["a": 1, "b": 2]
+      }
+    output: |
+      t {
+        byName ["a": 1, "b": 2]
+      }
+
+  - name: long list breaks with trailing comma
+    input: |
+      t {
+        items ["alpha-one", "beta-two", "gamma-three", "delta-four", "epsilon-five", "zeta-six", "eta-seven", "theta-eight", "iota-nine", "kappa-ten"]
+      }
+    output: |
+      t {
+        items [
+          "alpha-one",
+          "beta-two",
+          "gamma-three",
+          "delta-four",
+          "epsilon-five",
+          "zeta-six",
+          "eta-seven",
+          "theta-eight",
+          "iota-nine",
+          "kappa-ten",
+        ]
+      }
+
+  - name: list of records
+    input: |
+      t {
+        pizzas [{ name "A" }, { name "B" }]
+      }
+    output: |
+      t {
+        pizzas [{ name "A" }, { name "B" }]
+      }
+
+  - name: blank line right after opening brace is preserved
+    input: |
+      versionCatalog {
+
+        versions [groovy: "1.0"]
+      }
+    output: |
+      versionCatalog {
+
+        versions [groovy: "1.0"]
+      }
+
+  - name: multiple blank lines after opening brace collapse to one
+    input: |
+      versionCatalog {
+
+
+
+        versions [groovy: "1.0"]
+      }
+    output: |
+      versionCatalog {
+
+        versions [groovy: "1.0"]
+      }
+
+  - name: blank line after opening brace of a nested anonymous block is preserved
+    input: |
+      t {
+        config {
+
+          api "x"
+        }
+      }
+    output: |
+      t {
+        config {
+
+          api "x"
+        }
+      }
+
+  - name: single blank line between properties is preserved
+    input: |
+      javaLib {
+        version 8
+
+        debug true
+      }
+    output: |
+      javaLib {
+        version 8
+
+        debug true
+      }
+
+  - name: multiple blank lines collapse to a single blank line
+    input: |
+      javaLib {
+        version 8
+
+
+
+        debug true
+      }
+    output: |
+      javaLib {
+        version 8
+
+        debug true
+      }
+
+  - name: no blank stays no blank
+    input: |
+      javaLib {
+        version 8
+        debug true
+      }
+    output: |
+      javaLib {
+        version 8
+        debug true
+      }
+
+  - name: trailing comma in short list forces multi-line shape
+    input: |
+      t {
+        items [1, 2, 3,]
+      }
+    output: |
+      t {
+        items [
+          1,
+          2,
+          3,
+        ]
+      }
+
+  - name: trailing comma in short map forces multi-line shape
+    input: |
+      t {
+        byName ["a": 1, "b": 2,]
+      }
+    output: |
+      t {
+        byName [
+          "a": 1,
+          "b": 2,
+        ]
+      }
+
+  - name: trailing comma in already-multi-line list round-trips
+    input: |
+      t {
+        items [
+          1,
+          2,
+          3,
+        ]
+      }
+    output: |
+      t {
+        items [
+          1,
+          2,
+          3,
+        ]
+      }
+
+  - name: identifier value at map-key position
+    input: |
+      t {
+        byName [groovy-core: "v"]
+      }
+    output: |
+      t {
+        byName [groovy-core: "v"]
+      }
+
+  - name: single-line record stays single-line
+    input: |
+      r { id "foo" version "1.0" }
+    output: |
+      r { id "foo" version "1.0" }
+
+  - name: single-line record normalizes interior whitespace
+    input: |
+      r {id "foo"    version "1.0"  }
+    output: |
+      r { id "foo" version "1.0" }
+
+  - name: newline before the first property opts into multi-line
+    input: |
+      r {
+        id "foo" version "1.0" }
+    output: |
+      r {
+        id "foo"
+        version "1.0"
+      }
+
+  - name: newline after the last property opts into multi-line
+    input: |
+      r { id "foo" version "1.0"
+      }
+    output: |
+      r {
+        id "foo"
+        version "1.0"
+      }
+
+  - name: single-line record over the canonical width stays single-line
+    input: |
+      deps { implementation "com.example:very-long-artifact-name:1.2.3" testImplementation "org.junit:junit-jupiter:5.10" }
+    output: |
+      deps { implementation "com.example:very-long-artifact-name:1.2.3" testImplementation "org.junit:junit-jupiter:5.10" }
+
+  - name: single-line outer record wrapping a multi-line child keeps the ragged shape
+    input: |
+      a { b {
+        c 1
+      } }
+    output: |
+      a { b {
+        c 1
+      } }
+
+  - name: float literals preserve their source notation
+    input: |
+      t {
+        small 0.000001
+        big 100000000000000000000.0
+        pi 3.14
+      }
+    output: |
+      t {
+        small 0.000001
+        big 100000000000000000000.0
+        pi 3.14
+      }
+
+  # region Compound heads
+  # See `headText` in `:xdl-data`. Beyond these scenarios, `FidelitySpec` checks that the formatter keeps the head.
+
+  - name: compound head inline
+    input: |
+      settings {
+        defaults [A & B { x 1 }]
+      }
+    output: |
+      settings {
+        defaults [A & B { x 1 }]
+      }
+
+  - name: compound head at top level
+    input: |
+      A & B {
+        x 1
+      }
+    output: |
+      A & B {
+        x 1
+      }
+
+  - name: compound head normalizes spacing around the ampersand
+    input: |
+      settings {
+        defaults [A&B{x 1}]
+      }
+    output: |
+      settings {
+        defaults [A & B { x 1 }]
+      }
+
+  - name: three-name compound head
+    input: |
+      settings {
+        defaults [A & B & C { x 1 }]
+      }
+    output: |
+      settings {
+        defaults [A & B & C { x 1 }]
+      }
+  # endregion
+
+  # region Defaults rules
+  # A `defaults` property is an ordinary property, whose value is a list of rules. An author writes each rule as a
+  # typed record (`docs/specs/defaults-as-typed-data.md` §1). In the last scenario, its value is a record. The printer
+  # lays it out as any such value, as in the scenarios "list of records" and
+  # "trailing comma in short list forces multi-line shape".
+
+  - name: short defaults rule list inlines like any list of records
+    input: |
+      settings {
+        defaults [
+          RootProject { name "foo" }
+          javaLib { debug true }
+        ]
+      }
+    output: |
+      settings {
+        defaults [RootProject { name "foo" }, javaLib { debug true }]
+      }
+
+  - name: defaults rule list keeps its broken shape on a trailing comma
+    input: |
+      settings {
+        defaults [
+          RootProject { name "foo" },
+          javaLib { debug true },
+        ]
+      }
+    output: |
+      settings {
+        defaults [
+          RootProject { name "foo" },
+          javaLib { debug true },
+        ]
+      }
+
+  - name: defaults as an ordinary record
+    input: |
+      foo {
+        defaults { x 1 }
+      }
+    output: |
+      foo {
+        defaults { x 1 }
+      }
+  # endregion
+
+  # region Commas in a block
+  # A comma is an optional separator (`README.md`, "Separators And Newlines"). See
+  # `docs/specs/canonical-format.md` §3.2.
+
+  - name: inline comma separators are dropped from a record body
+    input: |
+      foo { a 1, b 2 }
+    output: |
+      foo { a 1 b 2 }
+
+  - name: a trailing comma opens a single-line top-level body
+    input: |
+      foo { a 1, b 2, }
+    output: |
+      foo {
+        a 1
+        b 2
+      }
+
+  - name: a trailing comma opens a single-line typed record value
+    input: |
+      t {
+        p Pizza { name "X", }
+      }
+    output: |
+      t {
+        p Pizza {
+          name "X"
+        }
+      }
+
+  - name: a trailing comma opens a single-line anonymous block value
+    input: |
+      foo {
+        p { a 1, }
+      }
+    output: |
+      foo {
+        p {
+          a 1
+        }
+      }
+
+  - name: a trailing comma opens a single-line extension activation block
+    # An extension activation, which the parser reads as an `AnonymousBlock`, as it reads a record value.
+    input: |
+      javaLib {
+        dependencies { api "x", }
+      }
+    output: |
+      javaLib {
+        dependencies {
+          api "x"
+        }
+      }
+
+  - name: a trailing comma opens an anonymous block used as a list element
+    # The line breaks of the block put the list in its broken form (`fits` in `Renderer.kt`).
+    input: |
+      foo {
+        xs [{ a 1, }]
+      }
+    output: |
+      foo {
+        xs [
+          {
+            a 1
+          },
+        ]
+      }
+
+  - name: only the inner block carries the trailing comma
+    # See `docs/specs/canonical-format.md` §3.1.
+    input: |
+      foo {
+        outer { inner { a 1, } b 2 }
+      }
+    output: |
+      foo {
+        outer { inner {
+          a 1
+        } b 2 }
+      }
+  # endregion

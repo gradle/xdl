@@ -1,0 +1,52 @@
+# See `README.md`, "Typed Record Definition".
+
+- name: typed record in list
+  source: |
+    foo {
+      items [This {id :one}, That {id :two}]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "items" @2:3
+          List @2:9
+            TypedRecord "This" @2:10
+              Property "id" @2:16
+                SymbolValue :one @2:19
+            TypedRecord "That" @2:26
+              Property "id" @2:32
+                SymbolValue :two @2:35
+
+- name: mixed anonymous and typed in list
+  source: |
+    foo {
+      items [{a 1}, This {b 2}]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "items" @2:3
+          List @2:9
+            Record @2:10
+              Property "a" @2:11
+                IntValue 1 @2:13
+            TypedRecord "This" @2:17
+              Property "b" @2:23
+                IntValue 2 @2:25
+
+- name: typed record nested
+  source: |
+    foo {
+      v Outer {
+        inner Inner {x 1}
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "v" @2:3
+          TypedRecord "Outer" @2:5
+            Property "inner" @3:5
+              TypedRecord "Inner" @3:11
+                Property "x" @3:18
+                  IntValue 1 @3:20

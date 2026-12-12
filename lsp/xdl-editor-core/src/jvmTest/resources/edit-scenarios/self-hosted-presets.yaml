@@ -1,0 +1,51 @@
+# A document that hosts its own defaults and presets (`docs/specs/visual-editor-edits.md` §9), and activates an
+# extension by the invocation of one of its presets.
+schemas:
+  - name: app.xdls
+    text: |
+      trait Defaults {
+        defaults: [default]?
+      }
+
+      trait Presets {
+        presets: [String: default]?
+      }
+
+      root App with Defaults & Presets {
+        app {
+          port: Int = 8080
+        }
+      }
+
+      extension Hot for App {
+        hot {
+          delay: Int = 0
+          state: Symbol = :preserve
+        }
+      }
+
+cases:
+  - name: a property of a self-hosted preset's activation is set through the invocation
+    config: |
+      app {
+        defaults [
+          hot { delay 200 },
+        ]
+        presets [
+          fast: hot { delay 50 },
+        ]
+        fast {}
+      }
+    op: {op: set, node: hot.state, literal: ":clear"}
+    result: |
+      app {
+        defaults [
+          hot { delay 200 },
+        ]
+        presets [
+          fast: hot { delay 50 },
+        ]
+        fast {
+          state :clear
+        }
+      }

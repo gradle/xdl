@@ -1,0 +1,16 @@
+id: S05
+class: written-value
+title: 'display name for the API'
+workspace: p-set
+source: 'set.yaml: set a property the document does not write inserts it in schema order'
+prompt: |
+  Give the public API the display name "Public API".
+outcome: edit
+expected:
+  api/build.gradle.xdl: |
+    // The public API.
+    app {
+      version 11
+      name "Public API"
+      debug true
+    }

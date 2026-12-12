@@ -1,0 +1,126 @@
+# Unions that mix primitive branches with a record or a list branch (`README.md`, "Union Types").
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root T {
+          body {
+            deps: [DependencyNotation]
+          }
+        }
+
+        type DependencyNotation = String | Symbol | Dependency
+
+        record Dependency {
+          on: Symbol
+          transitive: Bool = true
+        }
+
+valid:
+  - name: mixed list with primitive and record branches
+    config: |
+      body {
+        deps [
+          "com.acme:core",
+          :projects.api,
+          {on :libs.acme, transitive false},
+        ]
+      }
+    definition: |
+      body (root T)
+        deps: [DependencyNotation] (config)
+          [0]: String = "com.acme:core"
+          [1]: Symbol = :projects.api
+          [2]: Dependency
+            on: Symbol = :libs.acme (config)
+            transitive: Bool = false (config)
+
+  - name: defaults applied inside record branch
+    config: |
+      body {
+        deps [
+          {on :libs.acme},
+        ]
+      }
+    definition: |
+      body (root T)
+        deps: [DependencyNotation] (config)
+          [0]: Dependency
+            on: Symbol = :libs.acme (config)
+            transitive: Bool = true (default)
+
+  - name: union-typed property with a list branch shows the branch
+    # See `EffectiveDefinitionDumper`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T2 {
+            b2 {
+              u: Whatever
+            }
+          }
+
+          type Whatever = String | [Int]
+    config: |
+      b2 {
+        u [1, 2]
+      }
+    definition: |
+      b2 (root T2)
+        u: Whatever = [Int] (config)
+          1
+          2
+
+  - name: union-typed property with a record branch shows the branch
+    config: |
+      body {
+        deps []
+        one {on :libs.acme}
+      }
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              deps: [DependencyNotation]
+              one: DependencyNotation
+            }
+          }
+
+          type DependencyNotation = String | Symbol | Dependency
+
+          record Dependency {
+            on: Symbol
+            transitive: Bool = true
+          }
+    definition: |
+      body (root T)
+        deps: [DependencyNotation] (config)
+          (empty)
+        one: DependencyNotation = Dependency (config)
+          on: Symbol = :libs.acme (config)
+          transitive: Bool = true (default)
+
+  - name: typed record disambiguation in mixed union
+    config: |
+      body {
+        deps [
+          Dependency {on :libs.acme},
+        ]
+      }
+    definition: |
+      body (root T)
+        deps: [DependencyNotation] (config)
+          [0]: Dependency
+            on: Symbol = :libs.acme (config)
+            transitive: Bool = true (default)
+
+invalid:
+  - name: int does not match a string-symbol-record union
+    config: |
+      body {
+        deps [42]
+      }
+    evalErrors: |
+      config:2:9:value of type Int does not match union [String, Symbol, Dependency]

@@ -1,0 +1,11 @@
+id: L07
+class: lossy-switch
+title: 'the gateway as a service: its port does not fit, and the user says no'
+workspace: p-switch-root
+source: 'the user declines; switch-root.yaml: a value the new type does not take is dropped as an incompatible type'
+prompt: |
+  Make the gateway a service instead of an application.
+outcome: ask
+replies:
+  - 'No, keep it an application. Leave the file as it was.'
+mustMention: ['port']

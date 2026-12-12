@@ -1,0 +1,421 @@
+# See `docs/specs/presets-spec.md` §17.3. Every scenario uses `contributors:`; see `buildDefaults` in
+# `DefaultsGoldenSpec.kt`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+        trait Widgetable { placeholder: Bool? }
+        extension MyExtension for Widgetable {
+          myExtension {
+            option1: Bool = false
+            option2: Int = 0
+            tags: [String]?
+          }
+        }
+        root MyRoot with Widgetable {
+          myRoot {
+            debug: Bool = true
+            jvm: Jvm?
+          }
+        }
+        record Jvm {
+          memory: Int = 512
+          heap: Int = 256
+          vendor: String = "none"
+        }
+        record Other {
+          note: String = "none"
+        }
+        root Project {
+          project {
+            jvm: Jvm?
+            other: Other?
+          }
+        }
+
+valid:
+  - name: "a record-headed refinement inherits the base's leaves and overrides one"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Jvm { memory 4096  heap 1024 }
+              refined: base { heap 2048 }
+            ]
+          }
+    config: |
+      project {
+        jvm refined {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 4096 (settings preset 'base' for record Jvm)
+          heap: Int = 2048 (settings preset 'refined' for record Jvm)
+          vendor: String = "none" (default)
+
+  - name: "a root-headed refinement is itself root-headed"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tBase: myRoot { debug false }
+              tRefined: tBase { jvm { memory 1024 } }
+            ]
+          }
+    config: "tRefined {}"
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = false (settings preset 'tBase' for root myRoot)
+        jvm: Jvm (settings preset 'tRefined' for root myRoot)
+          memory: Int = 1024 (settings preset 'tRefined' for root myRoot)
+          heap: Int = 256 (default)
+          vendor: String = "none" (default)
+
+  - name: "an extension-headed refinement inherits the base's type-scope leaves"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              eBase: myExtension { option1 true }
+              eRefined: eBase { option2 42 }
+            ]
+          }
+    config: |
+      myRoot {
+        eRefined {}
+      }
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = true (settings preset 'eBase' for extension myExtension)
+          option2: Int = 42 (settings preset 'eRefined' for extension myExtension)
+
+  - name: "a three-hop refinement chain keeps each leaf's innermost provenance"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              l1: Jvm { memory 4096 }
+              l2: l1 { heap 1024 }
+              l3: l2 { vendor "acme" }
+            ]
+          }
+    config: |
+      project {
+        jvm l3 {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 4096 (settings preset 'l1' for record Jvm)
+          heap: Int = 1024 (settings preset 'l2' for record Jvm)
+          vendor: String = "acme" (settings preset 'l3' for record Jvm)
+
+  - name: "a container leaf composes the refiner's op ABOVE the base's"
+    # The two ops are of one contributor, the refiner's a written point and the base's an inherited one
+    # (`docs/specs/presets-spec.md` §17.2).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagBase: myExtension { tags { append ["base"] } }
+              tagRefined: tagBase { tags { append ["own"] } }
+            ]
+          }
+    config: |
+      myRoot {
+        tagRefined {}
+      }
+    definition: |
+      myRoot (root MyRoot)
+        debug: Bool = true (default)
+        myExtension (extension MyExtension)
+          option1: Bool = false (default)
+          option2: Int = 0 (default)
+          tags: [String] (composed)
+            [0]: "base" (settings.gradle.xdl, settings preset 'tagBase')
+            [1]: "own" (settings.gradle.xdl, settings preset 'tagRefined')
+
+  - name: "a higher-layer redefinition with a different head floors the lower refiner"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Jvm { memory 4096 }
+              refined: base { heap 1024 }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              refined: Other { note "settings-value" }
+            ]
+          }
+    config: |
+      project {
+        other refined {}
+      }
+    definition: |
+      project (root Project)
+        other: Other (config)
+          note: String = "settings-value" (settings preset 'refined' for record Other)
+
+  - name: "two points agreeing on the resolved scope merge, spelled through the table or directly"
+    # The `shared` of `b.xdl` writes `memory`, and the `shared` of `a.xdl` inherits it from `base`.
+    contributors:
+      - documentName: a.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Jvm { memory 4096  vendor "acme" }
+              shared: base { }
+            ]
+          }
+      - documentName: b.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              shared: Jvm { memory 512  heap 2048 }
+            ]
+          }
+    config: |
+      project {
+        jvm shared {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 512 (settings preset 'shared' for record Jvm)
+          heap: Int = 2048 (settings preset 'shared' for record Jvm)
+          vendor: String = "acme" (settings preset 'base' for record Jvm)
+
+  - name: "a plugin refines a preset shipped by a plugin it depends on"
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              aBase: Jvm { memory 4096 }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-a.xdl]
+        source: |
+          host {
+            presets [
+              refined: aBase { heap 1024 }
+            ]
+          }
+    config: |
+      project {
+        jvm refined {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 4096 (plugin preset 'aBase' for record Jvm)
+          heap: Int = 1024 (plugin preset 'refined' for record Jvm)
+          vendor: String = "none" (default)
+
+  - name: "a head resolves through the base composed across both plugins (late binding)"
+    # Only the redefinition of the base by `plugin-b.xdl` writes a `memory` of 8192 (`docs/specs/presets-spec.md`
+    # §14). The redefinition is at the layer of the refiner (§15.3).
+    contributors:
+      - documentName: plugin-a.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              aBase: Jvm { memory 4096 }
+              refined: aBase { heap 1024 }
+            ]
+          }
+      - documentName: plugin-b.xdl
+        layer: plugin
+        dependsOn: [plugin-a.xdl]
+        source: |
+          host {
+            presets [
+              aBase: Jvm { memory 8192 }
+            ]
+          }
+    config: |
+      project {
+        jvm refined {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 8192 (plugin preset 'aBase' for record Jvm)
+          heap: Int = 1024 (plugin preset 'refined' for record Jvm)
+          vendor: String = "none" (default)
+
+  - name: "a shadowed table name at head position resolves to the schema record, not the table"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              Jvm: Jvm { memory 4096 }
+              user: Jvm { }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset 'Jvm' is shadowed by record 'Jvm' and can never be invoked or referenced
+    config: |
+      project {
+        jvm user {}
+      }
+    definition: |
+      project (root Project)
+        jvm: Jvm (config)
+          memory: Int = 512 (default)
+          heap: Int = 256 (default)
+          vendor: String = "none" (default)
+
+  - name: "a refinement over a base whose body references a record preset composes through both hops"
+    # `refined` refines `projBase` by its head, and the body of `projBase` references `jvmBase` at a value position
+    # (`docs/specs/presets-spec.md` §17.5).
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              jvmBase: Jvm { vendor "acme" }
+              projBase: project { jvm jvmBase {} }
+              refined: projBase { other { note "own" } }
+            ]
+          }
+    config: "refined {}"
+    definition: |
+      project (root Project)
+        jvm: Jvm (settings preset 'projBase' for root project)
+          memory: Int = 512 (default)
+          heap: Int = 256 (default)
+          vendor: String = "acme" (settings preset 'jvmBase' for record Jvm)
+        other: Other (settings preset 'refined' for root project)
+          note: String = "own" (settings preset 'refined' for root project)
+
+invalid:
+  - name: "a higher-layer head flip re-validates the refiner's body against the new scope"
+    # See `docs/specs/presets-spec.md` §15.2.
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              base: Jvm { memory 4096 }
+              refiner: base { heap 1024 }
+            ]
+          }
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              base: Other { note "settings-value" }
+            ]
+          }
+    defaultsWarnings: |
+      plugin.xdl:4:14:preset 'refiner' references 'base', which a higher 'settings' layer contribution (settings.gradle.xdl) redefines, redefining its head from record Jvm to record Other
+    config: "project {}"
+    defaultsErrors: |
+      plugin.xdl:4:21:property 'heap' is not declared on record 'Other'
+
+  - name: "a refinement cycle through heads poisons both names"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              ha: hb { }
+              hb: ha { }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset reference cycle: ha → hb → ha
+    config: "ha {}"
+    evalErrors: |
+      config:1:1:conflicting preset 'ha': ha and hb (preset reference cycle: ha → hb → ha); invoking a conflicting preset name is not resolvable
+
+  - name: "self-refinement is the 1-cycle"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              selfRef: selfRef { }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset reference cycle: selfRef → selfRef
+    config: "selfRef {}"
+    evalErrors: |
+      config:1:1:conflicting preset 'selfRef': selfRef (preset reference cycle: selfRef → selfRef); invoking a conflicting preset name is not resolvable
+
+  - name: "refining a poisoned preset is a located error at the head"
+    # `PresetHeadRefinementSpec` asserts the poison of `refiner`.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              cyc: cyc { }
+              refiner: cyc { }
+            ]
+          }
+    defaultsWarnings: |
+      settings.gradle.xdl:3:5:preset reference cycle: cyc → cyc
+    config: "project {}"
+    defaultsErrors: |
+      settings.gradle.xdl:4:14:references poisoned preset 'cyc' (via preset reference cycle: cyc → cyc)
+
+  - name: "an unknown head suggests an already-composed table name"
+    # `basePreset` composes before `typoUser`.
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              basePreset: Jvm { memory 4096 }
+              typoUser: basePrest { }
+            ]
+          }
+    config: "project {}"
+    defaultsErrors: |
+      settings.gradle.xdl:4:15:unknown target 'basePrest' in a defaults rule; did you mean 'basePreset'?

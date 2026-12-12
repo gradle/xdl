@@ -1,0 +1,13 @@
+package sample.reload
+
+import sample.jvm
+
+/// # Hot reload
+/// Reload classes in a running application after a change.
+extension HotReloadExtension for JavaComponent & HotReloadable {
+  hotReload {
+    /// # Reload delay (ms)
+    /// How long to wait after a change before reloading.
+    reloadDelayMs: Int = 0
+  }
+}

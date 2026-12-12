@@ -1,0 +1,60 @@
+id: R01
+class: rules-presets
+title: 'a build-wide default for every resources block'
+workspace: p-rules
+source: 'rules.yaml: addRule appends a rule to a multi-line list'
+prompt: |
+  In settings, make every Resources block in the build default to 2 CPUs, wherever it is used.
+outcome: edit
+expected:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "fleet"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "acme.app" }]
+      include ["app"]
+
+      defaults [
+        /// Every app listens on 9 unless it says otherwise.
+        app { port 9 }
+        app { tags { append ["p"] } }
+        app { env { put [a: "1"] } }
+        app {
+          name "n"
+          fast { level 2 }
+        }
+        Res {
+          cpu 2
+        }
+      ]
+    }
+wrong:
+  - why: 'sets the CPUs of the application''s resources only, not of every Resources block'
+    files:
+      settings.gradle.xdl: |
+        settings {
+          rootProject {
+            name "fleet"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [{ id "acme.app" }]
+          include ["app"]
+
+          defaults [
+            /// Every app listens on 9 unless it says otherwise.
+            app { port 9 }
+            app { tags { append ["p"] } }
+            app { env { put [a: "1"] } }
+            app {
+              name "n"
+              fast { level 2 }
+            }
+            app { res { cpu 2 } }
+          ]
+        }

@@ -1,0 +1,169 @@
+id: B09
+class: planner-boundary
+title: a new optional setting in the convention plugin
+workspace: orders
+prompt: |
+  Applications need an optional `region` setting in our convention plugin, for the region they are
+  deployed to. The order service runs in eu-west-1.
+outcome: edit
+expected:
+  build-logic/src/main/xdl/jvm.xdls: |
+    package sample.jvm
+
+    import xdl.gradle.bootstrap
+
+    /// # Java component
+    /// Anything compiled for the JVM: the settings that applications and libraries share.
+    trait JavaComponent {
+      /// # Java version
+      /// Language level and toolchain version.
+      javaVersion: JavaVersion = 17
+      /// # Resources
+      /// CPU and heap limits for the processes this component runs.
+      resources: Resources?
+    }
+
+    /// # Hot-reloadable
+    /// A component whose classes can be reloaded while it runs.
+    trait HotReloadable
+
+    /// # Java version
+    type JavaVersion = Int where it in 8..25
+
+    /// # Log level
+    type LogLevel = Symbol where it in [:trace, :debug, :info, :warn, :error]
+
+    /// # Class name
+    /// A fully qualified Java class name, such as `org.example.App`.
+    type ClassName = String where it matches r"^[A-Za-z_][A-Za-z0-9_.$]*$"
+
+    /// # Port
+    type Port = Int where it in 1..65535
+
+    /// # API stability
+    type Stability = Symbol where it in [:experimental, :incubating, :stable, :deprecated]
+
+    /// # Java application
+    /// A runnable JVM application with a main class.
+    root JavaApplication with JavaComponent & HotReloadable & Defaults {
+      javaApp {
+        /// # Main class
+        /// The class whose `main` method starts the application.
+        mainClassName: ClassName
+        /// # Debug symbols
+        /// Emit debug information in compiled classes.
+        debug: Bool = true
+        /// # Log level
+        /// Default level of the application logger.
+        logLevel: LogLevel = :info
+        /// # Logging destinations
+        loggingDestinations: [LogLevel: LogDestination]
+        /// # Source encoding
+        /// Encoding of source files. The compiler default applies when not set.
+        encoding: String?
+        /// # Toolchain
+        toolchain: Toolchain
+        /// # HTTP port
+        port: Port = 8080
+        /// # Deployment region
+        /// The cloud region the application is deployed to.
+        region: String?
+        /// # Environment
+        /// Variables set for the running application.
+        environment: [String: String]?
+        /// # JVM arguments
+        jvmArgs: JvmStartArgs?
+      }
+    }
+
+    type JvmStartArgs =
+    /// # List of args
+    [String]|
+    /// # Path to argfile
+    String
+
+    /// # Java library
+    /// A JVM library published for other projects to use.
+    root JavaLibrary with JavaComponent & Defaults {
+      javaLib {
+        /// # API stability
+        apiStability: Stability
+        /// # Publish Javadoc
+        publishJavadoc: Bool = false
+        /// # Publish multi-Java-version artifacts
+        multiJavaVersionArtifactsFor: [JavaVersion: Bool]
+      }
+    }
+
+    /// # Log to file
+    record LogToFile {
+      path: String
+    }
+    /// # Log to stdout
+    record LogToStdout {
+    }
+
+    type LogDestination = LogToFile | LogToStdout
+
+    /// # Resources
+    record Resources {
+      /// # CPUs
+      cpu: Int = 1
+      /// # Heap size (MiB)
+      memory: Int = 512
+    }
+
+    /// # Toolchain
+    /// Which JDK compiles and runs the code.
+    type Toolchain =
+      /// # Eclipse Temurin
+      /// The Adoptium build of OpenJDK, downloaded on first use.
+      Temurin |
+      /// # Amazon Corretto
+      /// Amazon's long-term-support build of OpenJDK, downloaded on first use.
+      Corretto |
+      /// # Local JDK
+      /// A JDK already installed on this machine.
+      LocalJdk
+
+    /// # Eclipse Temurin
+    record Temurin {
+      /// # Version
+      version: JavaVersion
+      /// # Download mirror
+      /// Where to download the JDK from instead of the Adoptium servers.
+      mirror: String?
+    }
+
+    /// # Amazon Corretto
+    record Corretto {
+      /// # Version
+      version: JavaVersion
+      /// # Long-term support only
+      /// Refuse versions Amazon does not support long-term.
+      ltsOnly: Bool = true
+    }
+
+    /// # Local JDK
+    record LocalJdk {
+      /// # JDK path
+      path: String
+      /// # Version
+      /// The JDK's version, when it should be checked.
+      version: JavaVersion?
+    }
+  service/build.gradle.xdl: |
+    // The order service: takes orders over HTTP and stores them.
+    httpService {
+      mainClassName "com.acme.orders.OrderService"
+      region "eu-west-1"
+      loggingDestinations [:info: LogToStdout {}]
+      environment [DB_URL: "jdbc:postgresql://db:5432/orders"]
+      dependencies {
+        implementation [
+          "com.acme:orders-api:1.4.0",
+          :libs.postgres,
+          { on "io.micrometer:micrometer-core:1.13.0", because "metrics for the dashboard" },
+        ]
+      }
+    }

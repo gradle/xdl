@@ -1,0 +1,104 @@
+==================
+bool property
+==================
+
+root T {
+  t {
+    x: Bool
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+int property
+==================
+
+root T {
+  t {
+    x: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+float property
+==================
+
+root T {
+  t {
+    x: Float
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+string property
+==================
+
+root T {
+  t {
+    x: String
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+symbol property
+==================
+
+root T {
+  t {
+    x: Symbol
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))

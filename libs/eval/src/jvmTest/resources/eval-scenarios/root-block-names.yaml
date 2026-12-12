@@ -1,0 +1,335 @@
+# A block name that two or more roots declare (`docs/specs/root-block-names.md` §4). `BlockNames` in `:xdl-eval` makes
+# the messages, and `bareTopLevelRoot` and `qualifiedTopLevelRoot` in `EvaluatorImpl.kt` read the top-level head.
+
+environment:
+  schemas:
+    - documentName: a.xdls
+      schema: |
+        package a
+        root App {
+          app {
+            fromA: Int?
+          }
+        }
+        root Solo {
+          solo {
+            s: Int?
+          }
+        }
+    - documentName: b.xdls
+      schema: |
+        package b
+        root App {
+          app {
+            fromB: Int?
+          }
+        }
+
+valid:
+  - name: a root whose block name nothing else declares is untouched by a shared one
+    config: |
+      solo {
+        s 1
+      }
+    definition: |
+      solo (root Solo)
+        s: Int = 1 (config)
+    warnings: &sharedByAB |
+      a.xdls:3:3:roots 'a.App' (at a.xdls:3:3) and 'b.App' (at b.xdls:3:3) both declare block name 'app'; a top-level body must write it qualified, as 'a.app' or 'b.app'
+      b.xdls:3:3:roots 'a.App' (at a.xdls:3:3) and 'b.App' (at b.xdls:3:3) both declare block name 'app'; a top-level body must write it qualified, as 'a.app' or 'b.app'
+
+  - name: a qualified block name reaches the first declarer
+    config: |
+      a.app {
+        fromA 1
+      }
+    definition: |
+      app (root App)
+        fromA: Int = 1 (config)
+    warnings: *sharedByAB
+
+  - name: a qualified block name reaches the second declarer
+    config: |
+      b.app {
+        fromB 2
+      }
+    definition: |
+      app (root App)
+        fromB: Int = 2 (config)
+    warnings: *sharedByAB
+
+invalid:
+  - name: a bare shared block name names every declarer and how to qualify each
+    config: |
+      app {
+        fromA 1
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'a.App' (at a.xdls:3:3) and 'b.App' (at b.xdls:3:3) both declare this block name; qualify it as 'a.app' or 'b.app'
+    warnings: *sharedByAB
+
+  - name: a declarer's type qname at top level suggests its qualified block name
+    config: |
+      a.App {
+        fromA 1
+      }
+    evalErrors: |
+      config:1:1:'a.App' is not a valid root; a top-level body names a root by its block name; did you mean 'a.app'?
+    warnings: *sharedByAB
+
+  - name: a misspelled bare head is never offered a shared block name
+    # See `bareTopLevelRoot` in `EvaluatorImpl.kt`.
+    config: |
+      ap {
+      }
+    evalErrors: |
+      config:1:1:'ap' is not a valid root
+    warnings: *sharedByAB
+
+  - name: a block name qualified with a package that declares none names no root
+    config: |
+      c.app {
+      }
+    evalErrors: |
+      config:1:1:'c.app' is not a valid root
+    warnings: *sharedByAB
+
+  - name: a compound top-level head is no root, shared block name or not
+    config: |
+      app & solo {
+      }
+    evalErrors: |
+      config:1:1:'app & solo' is not a valid root
+    warnings: *sharedByAB
+
+  - name: a declarer in no package can only be reached by renaming it
+    schemas: &emptyPackageAndB
+      - documentName: b.xdls
+        schema: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+      - documentName: root.xdls
+        schema: |
+          root App {
+            app {
+              fromRoot: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'b.App' (at b.xdls:3:3) and 'App' (at root.xdls:2:3) both declare this block name; qualify it as 'b.app'; 'App' is in no package and cannot be qualified, so reaching it requires renaming it
+    warnings: |
+      root.xdls:2:3:roots 'b.App' (at b.xdls:3:3) and 'App' (at root.xdls:2:3) both declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'App' is in no package and cannot be qualified, so reaching it requires renaming it
+      b.xdls:3:3:roots 'b.App' (at b.xdls:3:3) and 'App' (at root.xdls:2:3) both declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'App' is in no package and cannot be qualified, so reaching it requires renaming it
+
+  - name: a block name one package declares twice must be renamed, bare
+    # The two roots share the qualified block name `d.app` too.
+    schemas: &samePackage
+      - documentName: d.xdls
+        schema: |
+          package d
+          root One {
+            app {
+              one: Int?
+            }
+          }
+          root Two {
+            app {
+              two: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare this block name; they cannot be qualified apart, so one of them must be renamed
+    warnings: &samePackageWarnings |
+      d.xdls:3:3:roots 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare block name 'app'; they cannot be qualified apart, so one of them must be renamed before a top-level body can use it
+      d.xdls:8:3:roots 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare block name 'app'; they cannot be qualified apart, so one of them must be renamed before a top-level body can use it
+
+  - name: a block name one package declares twice must be renamed, qualified
+    schemas: *samePackage
+    config: |
+      d.app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'd.app': 'd.One' (at d.xdls:3:3) and 'd.Two' (at d.xdls:8:3) both declare this block name; they cannot be qualified apart, so one of them must be renamed
+    warnings: *samePackageWarnings
+
+  - name: a same-package pair beside a qualifiable declarer
+    schemas:
+      - documentName: b.xdls
+        schema: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+      - documentName: d.xdls
+        schema: |
+          package d
+          root One {
+            app {
+              one: Int?
+            }
+          }
+          root Two {
+            app {
+              two: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'b.App' (at b.xdls:3:3), 'd.One' (at d.xdls:3:3), and 'd.Two' (at d.xdls:8:3) all declare this block name; qualify it as 'b.app'; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one
+    warnings: |
+      b.xdls:3:3:roots 'b.App' (at b.xdls:3:3), 'd.One' (at d.xdls:3:3), and 'd.Two' (at d.xdls:8:3) all declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one
+      d.xdls:3:3:roots 'b.App' (at b.xdls:3:3), 'd.One' (at d.xdls:3:3), and 'd.Two' (at d.xdls:8:3) all declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one
+      d.xdls:8:3:roots 'b.App' (at b.xdls:3:3), 'd.One' (at d.xdls:3:3), and 'd.Two' (at d.xdls:8:3) all declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one
+
+  - name: three declarers are all named and all offered
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+          root App {
+            app {
+              fromA: Int?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+      - documentName: c.xdls
+        schema: |
+          package c
+          root App {
+            app {
+              fromC: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'a.App' (at a.xdls:3:3), 'b.App' (at b.xdls:3:3), and 'c.App' (at c.xdls:3:3) all declare this block name; qualify it as 'a.app', 'b.app', or 'c.app'
+    warnings: |
+      a.xdls:3:3:roots 'a.App' (at a.xdls:3:3), 'b.App' (at b.xdls:3:3), and 'c.App' (at c.xdls:3:3) all declare block name 'app'; a top-level body must write it qualified, as 'a.app', 'b.app', or 'c.app'
+      b.xdls:3:3:roots 'a.App' (at a.xdls:3:3), 'b.App' (at b.xdls:3:3), and 'c.App' (at c.xdls:3:3) all declare block name 'app'; a top-level body must write it qualified, as 'a.app', 'b.app', or 'c.app'
+      c.xdls:3:3:roots 'a.App' (at a.xdls:3:3), 'b.App' (at b.xdls:3:3), and 'c.App' (at c.xdls:3:3) all declare block name 'app'; a top-level body must write it qualified, as 'a.app', 'b.app', or 'c.app'
+
+  - name: two same-package pairs are two renames, one per package
+    schemas: &twoPackagePairs
+      - documentName: d.xdls
+        schema: |
+          package d
+          root One {
+            app {
+              one: Int?
+            }
+          }
+          root Two {
+            app {
+              two: Int?
+            }
+          }
+      - documentName: e.xdls
+        schema: |
+          package e
+          root One {
+            app {
+              one: Int?
+            }
+          }
+          root Two {
+            app {
+              two: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'd.One' (at d.xdls:3:3), 'd.Two' (at d.xdls:8:3), 'e.One' (at e.xdls:3:3), and 'e.Two' (at e.xdls:8:3) all declare this block name; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one; 'e.One' and 'e.Two' cannot be qualified apart, so reaching them requires renaming one
+    warnings: &twoPackagePairsWarnings |
+      d.xdls:3:3:roots 'd.One' (at d.xdls:3:3), 'd.Two' (at d.xdls:8:3), 'e.One' (at e.xdls:3:3), and 'e.Two' (at e.xdls:8:3) all declare block name 'app'; a top-level body can reach none of them; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one; 'e.One' and 'e.Two' cannot be qualified apart, so reaching them requires renaming one
+      e.xdls:3:3:roots 'd.One' (at d.xdls:3:3), 'd.Two' (at d.xdls:8:3), 'e.One' (at e.xdls:3:3), and 'e.Two' (at e.xdls:8:3) all declare block name 'app'; a top-level body can reach none of them; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one; 'e.One' and 'e.Two' cannot be qualified apart, so reaching them requires renaming one
+      d.xdls:8:3:roots 'd.One' (at d.xdls:3:3), 'd.Two' (at d.xdls:8:3), 'e.One' (at e.xdls:3:3), and 'e.Two' (at e.xdls:8:3) all declare block name 'app'; a top-level body can reach none of them; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one; 'e.One' and 'e.Two' cannot be qualified apart, so reaching them requires renaming one
+      e.xdls:8:3:roots 'd.One' (at d.xdls:3:3), 'd.Two' (at d.xdls:8:3), 'e.One' (at e.xdls:3:3), and 'e.Two' (at e.xdls:8:3) all declare block name 'app'; a top-level body can reach none of them; 'd.One' and 'd.Two' cannot be qualified apart, so reaching them requires renaming one; 'e.One' and 'e.Two' cannot be qualified apart, so reaching them requires renaming one
+
+  - name: a qualified head beside another package's pair names its own pair alone
+    schemas: *twoPackagePairs
+    config: |
+      e.app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'e.app': 'e.One' (at e.xdls:3:3) and 'e.Two' (at e.xdls:8:3) both declare this block name; they cannot be qualified apart, so one of them must be renamed
+    warnings: *twoPackagePairsWarnings
+
+  - name: two declarers in no package beside a qualifiable one each need their own block name
+    schemas:
+      - documentName: b.xdls
+        schema: |
+          package b
+          root App {
+            app {
+              fromB: Int?
+            }
+          }
+      - documentName: root.xdls
+        schema: |
+          root App {
+            app {
+              fromRoot: Int?
+            }
+          }
+          root Other {
+            app {
+              fromOther: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'b.App' (at b.xdls:3:3), 'App' (at root.xdls:2:3), and 'Other' (at root.xdls:7:3) all declare this block name; qualify it as 'b.app'; 'App' and 'Other' are in no package and cannot be qualified, so reaching each requires renaming it
+    warnings: |
+      root.xdls:2:3:roots 'b.App' (at b.xdls:3:3), 'App' (at root.xdls:2:3), and 'Other' (at root.xdls:7:3) all declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'App' and 'Other' are in no package and cannot be qualified, so reaching each requires renaming it
+      b.xdls:3:3:roots 'b.App' (at b.xdls:3:3), 'App' (at root.xdls:2:3), and 'Other' (at root.xdls:7:3) all declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'App' and 'Other' are in no package and cannot be qualified, so reaching each requires renaming it
+      root.xdls:7:3:roots 'b.App' (at b.xdls:3:3), 'App' (at root.xdls:2:3), and 'Other' (at root.xdls:7:3) all declare block name 'app'; a top-level body must write it qualified, as 'b.app'; 'App' and 'Other' are in no package and cannot be qualified, so reaching each requires renaming it
+
+  - name: two declarers in no package alone must be renamed apart
+    schemas:
+      - documentName: root.xdls
+        schema: |
+          root App {
+            app {
+              fromRoot: Int?
+            }
+          }
+          root Other {
+            app {
+              fromOther: Int?
+            }
+          }
+    config: |
+      app {
+      }
+    evalErrors: |
+      config:1:1:ambiguous block name 'app': 'App' (at root.xdls:2:3) and 'Other' (at root.xdls:7:3) both declare this block name; they cannot be qualified apart, so one of them must be renamed
+    warnings: |
+      root.xdls:2:3:roots 'App' (at root.xdls:2:3) and 'Other' (at root.xdls:7:3) both declare block name 'app'; they cannot be qualified apart, so one of them must be renamed before a top-level body can use it
+      root.xdls:7:3:roots 'App' (at root.xdls:2:3) and 'Other' (at root.xdls:7:3) both declare block name 'app'; they cannot be qualified apart, so one of them must be renamed before a top-level body can use it

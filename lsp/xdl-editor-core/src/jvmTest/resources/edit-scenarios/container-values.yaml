@@ -1,0 +1,177 @@
+# Container edits whose elements are records, unions or other containers, and the refusals of what the planner
+# cannot write (`docs/specs/visual-editor-edits.md` §7).
+schemas:
+  - name: app.xdls
+    text: |
+      record Svc {
+        name: String
+        port: Int = 80
+      }
+
+      record Coords {
+        lat: Float
+        lon: Float
+      }
+
+      record Address {
+        street: String
+      }
+
+      type Place = Coords | Address | String
+
+      type Shape = Int | [Int]
+
+      root Host {
+        host {
+          defaults: [default]?
+        }
+      }
+
+      root App {
+        app {
+          services: [Svc]?
+          places: [Place]?
+          matrix: [[Int]]?
+          shape: Shape?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            services { append [{ name "base", port 81 }] }
+            matrix [[1, 2]]
+          }
+        ]
+      }
+
+cases:
+  - name: add a record element writes it empty, its required properties left missing
+    config: |
+      app {}
+    op: {op: addElement, node: services}
+    select: "services[1]"
+    result: |
+      app {
+        services { append [{}] }
+      }
+
+
+  - name: add a record element from a literal
+    config: |
+      app {
+        services { append [{ name "a" }] }
+      }
+    op: {op: addElement, node: services, literal: '{ name "b", port 90 }'}
+    select: "services[2]"
+    result: |
+      app {
+        services { append [{ name "a" }, { name "b", port 90 }] }
+      }
+
+  - name: add a union element of a chosen branch
+    config: |
+      app {}
+    op: {op: addElement, node: places, branch: Address}
+    select: "places[0]"
+    result: |
+      app {
+        places [Address {}]
+      }
+
+
+  - name: a union element with no branch chosen is refused
+    config: |
+      app {
+        places ["here"]
+      }
+    op: {op: addElement, node: places}
+    refused: "a new item of 'places' needs a branch; its branches are Coords, Address, String"
+
+  - name: a literal of another branch than the chosen one is refused
+    config: |
+      app {}
+    op: {op: addElement, node: places, literal: '"x"', branch: Address}
+    refused: "'\"x\"' is String, not Address"
+
+  - name: remove an inherited record element writes its non-default leaves
+    config: |
+      app {}
+    op: {op: removeElement, node: "services[0]"}
+    select: services
+    result: |
+      app {
+        services { remove [{ name "base", port 81 }] }
+      }
+
+  - name: own a list of records
+    config: |
+      app {
+        services { append [{ name "a" }] }
+      }
+    op: {op: own, node: services}
+    select: services
+    result: |
+      app {
+        services { reset [{ name "base", port 81 }, { name "a" }] }
+      }
+
+  - name: add to a nested list this document writes
+    config: |
+      app {
+        matrix [[3]]
+      }
+    op: {op: addElement, node: "matrix[0]", literal: "4"}
+    select: "matrix[0][1]"
+    result: |
+      app {
+        matrix [[3, 4]]
+      }
+
+  - name: add to a nested list this document does not write is refused
+    config: |
+      app {}
+    op: {op: addElement, node: "matrix[0]", literal: "4"}
+    refused: "'matrix[0]' is a list element this document does not write"
+
+  - name: remove from a nested list this document does not write is refused
+    config: |
+      app {}
+    op: {op: removeElement, node: "matrix[0][0]"}
+    refused: "'matrix[0]' is a list element this document does not write"
+
+  - name: a leaf of an inherited list element is refused
+    config: |
+      app {}
+    op: {op: set, node: "services[0].port", literal: "82"}
+    refused: "'services[0].port' is inside a list element or map entry this document does not write"
+
+  - name: a list branch of a union takes an element as a list does
+    config: |
+      app {
+        shape [1]
+      }
+    op: {op: addElement, node: shape, literal: "2"}
+    select: "shape[1]"
+    result: |
+      app {
+        shape [1, 2]
+      }
+
+  - name: a union in a scalar branch takes no element until its branch is switched
+    config: |
+      app {
+        shape 3
+      }
+    op: {op: addElement, node: shape, literal: "2"}
+    refused: "'shape' is a union whose value is its Int branch, not a list or a map; switch its branch first"
+
+  - name: an unset union takes no element
+    config: |
+      app {}
+    op: {op: addElement, node: shape, literal: "2"}
+    refused: "'shape' is a union whose value is not set, not a list or a map; switch its branch first"

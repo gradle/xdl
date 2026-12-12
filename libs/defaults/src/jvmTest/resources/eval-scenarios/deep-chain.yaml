@@ -1,0 +1,75 @@
+# A chain of bodies deeper than the initial capacity of the evaluator's chain, four bodies (`CHAIN_INITIAL` in
+# `EvaluatorImpl.kt`, `docs/specs/composable-defaults-spec.md` §7.2). Six bodies, `root` and five nested records, grow
+# the chain once, so that a scenario runs the growth. The second scenario invokes a preset at the sixth body, which
+# rebuilds the cursors of every frame (`recomputeCursors`) after the growth.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        record L5 { v: Int = 0 }
+        record L4 { l5: L5? }
+        record L3 { l4: L4? }
+        record L2 { l3: L3? }
+        record L1 { l2: L2? }
+        root Root {
+          root {
+            name: String
+            l1: L1?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  - name: "a six-body chain reads a leaf keyed at path length five"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              root { l1 { l2 { l3 { l4 { l5 { v 7 } } } } } }
+            ]
+          }
+    config: |
+      root { name "r" l1 { l2 { l3 { l4 { l5 { } } } } } }
+    definition: |
+      root (root Root)
+        name: String = "r" (config)
+        l1: L1 (config)
+          l2: L2 (config)
+            l3: L3 (config)
+              l4: L4 (config)
+                l5: L5 (config)
+                  v: Int = 7 (settings default for root root)
+
+  - name: "a preset invoked at the sixth body rebuilds the whole chain"
+    contributors:
+      - documentName: settings.gradle.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              root { l1 { l2 { l3 { l4 { l5 { v 7 } } } } } }
+            ]
+            presets [
+              leaf: L5 { v 9 }
+            ]
+          }
+    config: |
+      root { name "r" l1 { l2 { l3 { l4 { l5 leaf { } } } } } }
+    definition: |
+      root (root Root)
+        name: String = "r" (config)
+        l1: L1 (config)
+          l2: L2 (config)
+            l3: L3 (config)
+              l4: L4 (config)
+                l5: L5 (config)
+                  v: Int = 9 (settings preset 'leaf' for record L5)

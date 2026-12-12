@@ -1,0 +1,698 @@
+# See `docs/specs/xdls-doc-references.md` §5.
+cases:
+  - name: doc reference to a declaration in the same package
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [Ba<CURSOR>kery].
+          record Cake {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedHover:
+      contents: "**Bakery** (root)\n\nThe place."
+      range: [0, 13, 0, 21]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [6, 5, 6, 11]
+
+  - name: doc reference to an imported declaration
+    docs:
+      - uri: file:///lib.xdls
+        text: |
+          package lib
+
+          /// A dependency.
+          record Dep {
+            name: String
+          }
+      - uri: file:///app.xdls
+        text: |
+          package app
+
+          import lib
+
+          /// Holds a [D<CURSOR>ep].
+          record Box {
+            dep: Dep
+          }
+    expectedHover:
+      contents: "**lib.Dep** (record)\n\nA dependency."
+      range: [4, 12, 4, 17]
+    expectedDefinition:
+      uri: file:///lib.xdls
+      range: [3, 7, 3, 10]
+
+  - name: bare doc reference to a property of the enclosing declaration
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Big when [si<CURSOR>ze] is.
+          record Cake {
+            /// How many centimetres.
+            size: Int
+          }
+    expectedHover:
+      contents: "**Cake.size**: `Int`\n\nHow many centimetres."
+      range: [0, 13, 0, 19]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [3, 2, 3, 6]
+
+  - name: dotted doc reference to another declaration's property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record Cake {
+            /// How many centimetres.
+            size: Int
+          }
+
+          /// As wide as [Cake.si<CURSOR>ze].
+          record Tray {
+            width: Int
+          }
+    expectedHover:
+      contents: "**Cake.size**: `Int`\n\nHow many centimetres."
+      range: [5, 15, 5, 26]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 6]
+
+  - name: doc reference to a trait-supplied property
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Sized {
+            /// The measured size.
+            size: Int
+          }
+
+          /// Measured by [Cake.si<CURSOR>ze].
+          record Cake with Sized {
+            flavour: String
+          }
+    expectedHover:
+      contents: "**Cake.size**: `Int` *(from Sized)*\n\nThe measured size."
+      range: [5, 16, 5, 27]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 6]
+
+  - name: doc reference to a primitive union branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            /// A plain number of centimetres.
+            Int |
+            Label
+
+          record Label { text: String }
+
+          /// Small ones are [Size.I<CURSOR>nt].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**Int** (branch of Size)\n\nA plain number of centimetres."
+      range: [7, 19, 7, 29]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 5]
+
+  - name: doc reference to a record union branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            Int |
+            /// A named size.
+            Label
+
+          record Label { text: String }
+
+          /// Named ones are [Size.La<CURSOR>bel].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**Label** (branch of Size)\n\nA named size."
+      range: [7, 19, 7, 31]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [3, 2, 3, 7]
+
+  - name: doc reference to a structural (list) union branch
+    # A shape addresses a list or a map branch (`docs/specs/xdls-doc-references.md` §7), in this scenario and the
+    # next two.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Size =
+            /// Several centimetres, in order.
+            [Int] |
+            Label
+
+          record Label { text: String }
+
+          /// Many are [Size.[<CURSOR>]].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**[Int]** (branch of Size)\n\nSeveral centimetres, in order."
+      range: [7, 13, 7, 22]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 7]
+
+  - name: two-part doc reference to a structural (map) union branch
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Pairs =
+            Int |
+            /// Centimetres by name.
+            [String: Int]
+
+          /// Or [by name][Pairs.[:]<CURSOR>].
+          record Cake { size: Pairs }
+    expectedHover:
+      contents: "**[String: Int]** (branch of Pairs)\n\nCentimetres by name."
+      range: [5, 7, 5, 27]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [3, 2, 3, 15]
+
+  - name: a hover links a shape reference like any other branch reference
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// One of [Size.[]] or [Size.Label].
+          record Ca<CURSOR>ke {
+            size: Size
+          }
+
+          type Size =
+            [Int] |
+            Label
+
+          record Label { text: String }
+    expectedHover:
+      contents: "**Cake** (record)\n\nOne of [Size.[]](file:///s.xdls#L7:2) or [Size.Label](file:///s.xdls#L8:2)."
+      range: [1, 7, 1, 11]
+
+  - name: doc reference to an extension by block name
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          trait Reloadable { marker: Bool }
+
+          /// Reloads on change.
+          extension HotReload for Reloadable {
+            hotReload {
+              enabled: Bool
+            }
+          }
+
+          /// Toggle with [extension:hotRe<CURSOR>load].
+          root App with Reloadable {
+            app {
+              name: String
+            }
+          }
+    expectedHover:
+      contents: "**HotReload** (extension)\n\n- for `Reloadable`\n- applies to: `app`\n\nReloads on change."
+      range: [9, 16, 9, 37]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [3, 10, 3, 19]
+
+  - name: an unresolved doc reference hovers its diagnostic and navigates nowhere
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [Bak<CURSOR>ry].
+          record Cake {
+            size: Int
+          }
+
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedHover:
+      contents: "unresolved doc reference 'Bakry'; did you mean 'Bakery'?"
+      range: [0, 13, 0, 20]
+    expectedDefinition: null
+
+  - name: two-part doc reference keeps the author's display text
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [the shop][Bake<CURSOR>ry].
+          record Cake {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedHover:
+      contents: "**Bakery** (root)\n\nThe place."
+      range: [0, 13, 0, 31]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [6, 5, 6, 11]
+
+  - name: doc reference on a continuation line of a /// run
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// A cake.
+          ///
+          /// Baked by [Bak<CURSOR>ery].
+          record Cake {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedHover:
+      contents: "**Bakery** (root)\n\nThe place."
+      range: [2, 13, 2, 21]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [8, 5, 8, 11]
+
+  - name: a documented declaration's own hover links its resolved references
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Baked by [Bakery], sized by [size], not by [Nope].
+          record Ca<CURSOR>ke {
+            size: Int
+          }
+
+          /// The place.
+          root Bakery {
+            bakery {
+              cake: Cake
+            }
+          }
+    expectedHover:
+      contents: "**Cake** (record)\n\nBaked by [Bakery](file:///s.xdls#L7:5), sized by [size](file:///s.xdls#L3:2), not by [Nope]."
+      range: [1, 7, 1, 11]
+
+  - name: a kind-prefixed reference renders without its prefix in a hover link
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Toggle with [extension:hotReload].
+          root Ap<CURSOR>p with Reloadable {
+            app {
+              name: String
+            }
+          }
+
+          trait Reloadable { marker: Bool }
+
+          extension HotReload for Reloadable {
+            hotReload {
+              enabled: Bool
+            }
+          }
+    expectedHover:
+      contents: "**App** (root)\n\nToggle with [hotReload](file:///s.xdls#L10:10)."
+      range: [1, 5, 1, 8]
+
+  - name: doc reference to a defaults quotation slot hovers and navigates like any property
+    # A quotation slot is a property for a doc reference (`docs/specs/xdls-doc-references.md` §7), in this scenario
+    # and the next.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Rules live in [def<CURSOR>aults].
+          root App {
+            app {
+              /// Ambient rules for this build.
+              defaults: [default]?
+            }
+          }
+    expectedHover:
+      contents: "**App.defaults**: `[default]?`\n\nAmbient rules for this build."
+      range: [0, 18, 0, 28]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [4, 4, 4, 12]
+
+  - name: a hover links a quotation-slot reference like any other property reference
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// Rules live in [defaults].
+          root A<CURSOR>pp {
+            app {
+              defaults: [default]?
+            }
+          }
+    expectedHover:
+      contents: "**App** (root)\n\nRules live in [defaults](file:///s.xdls#L4:4)."
+      range: [1, 5, 1, 8]
+
+  - name: doc reference to a branch composed in from a nested union alias
+    # Unions that compose another union, in this scenario and the next five (`docs/specs/union-branches.md` §1).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Small =
+            /// A plain number.
+            Int |
+            /// Words.
+            String
+
+          type Size = Small | Bool
+
+          /// Small ones are [Size.I<CURSOR>nt].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**Int** (branch of Size)\n\nA plain number."
+      range: [8, 19, 8, 29]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 5]
+
+  - name: doc reference to a later branch of a nested union alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Small =
+            /// A plain number.
+            Int |
+            /// Words.
+            String
+
+          type Size = Small | Bool
+
+          /// Named ones are [Size.St<CURSOR>ring].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**String** (branch of Size)\n\nWords."
+      range: [8, 19, 8, 32]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [4, 2, 4, 8]
+
+  - name: doc reference to the outer union's own branch beside a nested alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Small =
+            /// A plain number.
+            Int |
+            /// Words.
+            String
+
+          type Size = Small | Bool
+
+          /// Flags are [Size.Bo<CURSOR>ol].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**Bool** (branch of Size)"
+      range: [8, 14, 8, 25]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [6, 20, 6, 24]
+
+  - name: doc reference to a branch declared in another document
+    docs:
+      - uri: file:///lib.xdls
+        text: |
+          package lib
+
+          type Small =
+            /// A plain number.
+            Int |
+            String
+      - uri: file:///app.xdls
+        text: |
+          package app
+
+          import lib
+
+          type Size = lib.Small | Bool
+
+          /// Small ones are [Size.I<CURSOR>nt].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**Int** (branch of app.Size)\n\nA plain number."
+      range: [6, 19, 6, 29]
+    expectedDefinition:
+      uri: file:///lib.xdls
+      range: [4, 2, 4, 5]
+
+  - name: doc reference to a branch two composed unions share resolves to the first
+    # See `docs/specs/union-branches.md` §1.3.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type U1 =
+            /// From one.
+            R |
+            S
+
+          type U2 =
+            /// From two.
+            R |
+            /// Only in two.
+            T
+
+          type U3 = U1 | U2
+
+          record R { a: Int }
+          record S { b: Int }
+          record T { c: Int }
+
+          /// Shared [U3.<CURSOR>R] and unique [U3.T].
+          record Box { u: U3 }
+    expectedHover:
+      contents: "**R** (branch of U3)\n\nFrom one."
+      range: [17, 11, 17, 17]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 3]
+
+  - name: doc reference to a branch only the second composed union declares
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type U1 =
+            /// From one.
+            R |
+            S
+
+          type U2 =
+            /// From two.
+            R |
+            /// Only in two.
+            T
+
+          type U3 = U1 | U2
+
+          record R { a: Int }
+          record S { b: Int }
+          record T { c: Int }
+
+          /// Shared [U3.R] and unique [U3.<CURSOR>T].
+          record Box { u: U3 }
+    expectedHover:
+      contents: "**T** (branch of U3)\n\nOnly in two."
+      range: [17, 29, 17, 35]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [9, 2, 9, 3]
+
+  - name: doc reference to a record branch reached through a transparent alias
+    # A branch written through a transparent alias, in this scenario and the next (`docs/specs/union-branches.md`
+    # §2.2).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          record R { a: Int }
+          record S { b: Int }
+
+          type AR = R
+
+          type U =
+            /// Reached through an alias.
+            AR |
+            S
+
+          /// One is [U.<CURSOR>R].
+          record Box { u: U }
+    expectedHover:
+      contents: "**AR** (branch of U)\n\nReached through an alias."
+      range: [10, 11, 10, 16]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [7, 2, 7, 4]
+
+  - name: doc reference to a refinement branch reached through a transparent alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Port = Int where it > 0
+          type AP = Port
+
+          record S { b: Int }
+
+          type U =
+            /// A port, aliased.
+            AP |
+            S
+
+          /// Ports are [U.A<CURSOR>P].
+          record Box { u: U }
+    expectedHover:
+      contents: "**AP** (branch of U)\n\nA port, aliased."
+      range: [10, 14, 10, 20]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [7, 2, 7, 4]
+
+  - name: doc reference to a list branch composed in from a nested union alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Inner =
+            /// Several in order.
+            [Int] |
+            /// By name.
+            [String: Int]
+
+          type Outer = Inner | Bool
+
+          /// Many are [Outer.[<CURSOR>]] or [Outer.[:]].
+          record Cake { size: Outer }
+    expectedHover:
+      contents: "**[Int]** (branch of Outer)\n\nSeveral in order."
+      range: [8, 13, 8, 23]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [2, 2, 2, 7]
+
+  - name: doc reference to a map branch composed in from a nested union alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type Inner =
+            /// Several in order.
+            [Int] |
+            /// By name.
+            [String: Int]
+
+          type Outer = Inner | Bool
+
+          /// Many are [Outer.[]] or [Outer.[:<CURSOR>]].
+          record Cake { size: Outer }
+    expectedHover:
+      contents: "**[String: Int]** (branch of Outer)\n\nBy name."
+      range: [8, 27, 8, 38]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [4, 2, 4, 15]
+
+  - name: doc reference to a list branch reached through a transparent container alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type L = [Int]
+
+          record Label { text: String }
+
+          type Size =
+            Label |
+            /// Several, by alias.
+            L
+
+          /// Many are [Size.[<CURSOR>]].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**L** (branch of Size)\n\nSeveral, by alias."
+      range: [9, 13, 9, 22]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [7, 2, 7, 3]
+
+  - name: doc reference to a branch of a union an alias merely names
+    # The branches of `C` are those of `B`, with their `///` and their positions.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          type B =
+            Int |
+            /// Yes or no.
+            Bool
+
+          type C = B
+
+          /// Either [C.B<CURSOR>ool].
+          record Cake { flag: C }
+    expectedHover:
+      contents: "**Bool** (branch of C)\n\nYes or no."
+      range: [7, 11, 7, 19]
+    expectedDefinition:
+      uri: file:///s.xdls
+      range: [3, 2, 3, 6]
+
+  - name: a hover links a branch reference through a nested union alias
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          /// One of [Size.Int] or [Size.Bool].
+          record Ca<CURSOR>ke {
+            size: Size
+          }
+
+          type Small =
+            Int |
+            String
+
+          type Size = Small | Bool
+    expectedHover:
+      contents: "**Cake** (record)\n\nOne of [Size.Int](file:///s.xdls#L7:2) or [Size.Bool](file:///s.xdls#L10:20)."
+      range: [1, 7, 1, 11]
+
+  - name: a composed branch's own docs resolve in the document that declares the branch
+    # `app.xdls` does not import `lib`, and names the union by its qualified name.
+    docs:
+      - uri: file:///lib.xdls
+        text: |
+          package lib
+
+          record Dep { name: String }
+
+          type Small =
+            /// A plain [Dep] number.
+            Int |
+            String
+      - uri: file:///app.xdls
+        text: |
+          package app
+
+          type Size = lib.Small | Bool
+
+          /// Small ones are [Size.I<CURSOR>nt].
+          record Cake { size: Size }
+    expectedHover:
+      contents: "**Int** (branch of app.Size)\n\nA plain [Dep](file:///lib.xdls#L3:7) number."
+      range: [4, 19, 4, 29]

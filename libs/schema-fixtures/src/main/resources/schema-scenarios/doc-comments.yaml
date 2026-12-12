@@ -1,0 +1,162 @@
+# The `///` runs (`DocComment` in `:xdl-schema`) that document a declaration or a property (`README.md`,
+# "Documentation").
+
+- name: doc on root
+  schema: |
+    /// A library root.
+    root Foo {
+      foo {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "Foo" @2:1
+        docs:
+          Doc @1:1
+            | A library root.
+        Body "foo" @3:3
+
+- name: doc on record
+  schema: |
+    /// A pizza.
+    record Pizza {
+      name: String
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "Pizza" @2:1
+        docs:
+          Doc @1:1
+            | A pizza.
+        Property "name" @3:3
+          Primitive String @3:9
+
+- name: doc on property
+  schema: |
+    root Foo {
+      foo {
+        /// The version.
+        version: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "Foo" @1:1
+        Body "foo" @2:3
+          Property "version" @4:5
+            docs:
+              Doc @3:5
+                | The version.
+            Primitive Int @4:14
+
+- name: doc on type alias
+  schema: |
+    /// Either a string or a symbol.
+    type StringOrSymbol = String | Symbol
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "StringOrSymbol" @2:1
+        docs:
+          Doc @1:1
+            | Either a string or a symbol.
+        Union @2:23
+          Branch @2:23
+            Primitive String @2:23
+          Branch @2:32
+            Primitive Symbol @2:32
+
+- name: multi-line doc with markdown
+  schema: |
+    /// Defines a root for foos.
+    /// Example:
+    /// foo {
+    ///   bar 42
+    /// }
+    root Foo {
+      foo {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "Foo" @6:1
+        docs:
+          Doc @1:1
+            | Defines a root for foos.
+            | Example:
+            | foo {
+            |   bar 42
+            | }
+        Body "foo" @7:3
+
+- name: doc on extension
+  schema: |
+    /// Adds dependencies.
+    extension Dependencies for JavaLibrary {
+      dependencies {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "Dependencies" @2:1
+        docs:
+          Doc @1:1
+            | Adds dependencies.
+        targetTraits:
+          Ref "JavaLibrary" @2:28
+        Body "dependencies" @3:3
+
+- name: multi-line doc on a nested property
+  schema: |
+    root Foo {
+      foo {
+        /// How long to wait after a change
+        /// before the component reloads.
+        version: Int
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "Foo" @1:1
+        Body "foo" @2:3
+          Property "version" @5:5
+            docs:
+              Doc @3:5
+                | How long to wait after a change
+                | before the component reloads.
+            Primitive Int @5:14
+
+- name: doc after a comma separator between properties
+  # The same case in a map of a configuration is "doc after trailing comma separator in a map", in
+  # `libs/data-fixtures/src/main/resources/data-scenarios/doc-comments.yaml`.
+  schema: |
+    record R {
+      a: Int,
+      /// The name.
+      name: String
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "R" @1:1
+        Property "a" @2:3
+          Primitive Int @2:6
+        Property "name" @4:3
+          docs:
+            Doc @3:3
+              | The name.
+          Primitive String @4:9
+
+- name: doc followed by a comma still documents the next property
+  # See `parsePropertyDecl` in `:xdl-schema`.
+  schema: |
+    record R {
+      /// The name.
+      , name: String
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "R" @1:1
+        Property "name" @3:5
+          docs:
+            Doc @2:3
+              | The name.
+          Primitive String @3:11

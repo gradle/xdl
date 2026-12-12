@@ -1,0 +1,404 @@
+# A schema default is not a mention (`docs/specs/composable-defaults-spec.md` §5.2). A rule contributes only the
+# properties written in it (`handleRecordProperty` in `DefaultsEntryResolver.kt`, `recordContribution` in
+# `EvaluatorImpl.kt`).
+#
+# A scenario named for a negative control writes the value of a schema default where its twin in `valid:` leaves the
+# leaf to it. The leaf then poisons. Without these scenarios, a composition that never poisons would pass the file.
+
+valid:
+  - name: "[K:Record] an omitted leaf is not a mention — the writer wins, no poison"
+    # `plugin-b` leaves `port` to its schema default, 8080, which as a mention would conflict with the 9000 of
+    # `plugin-a`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { deps: [String: Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x"  port 9000 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        deps: (composed)
+          "core": {name: "x" (plugin-b, plugin), port: 9000 (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        deps: [String: Dep] (composed)
+          "core": Dep (plugin-b, plugin)
+            name: String = "x" (plugin default for root t)
+            port: Int = 9000 (plugin default for root t)
+
+  - name: "[K:Record] a leaf no contributor writes is absent from the cell — schema default applies at projection"
+    # No contributor writes `port`, and the cell holds no `port`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { deps: [String: Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        deps: (composed)
+          "core": {name: "x" (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        deps: [String: Dep] (composed)
+          "core": Dep (plugin-a, plugin)
+            name: String = "x" (plugin default for root t)
+
+  - name: "[K:Record] a higher layer's OMISSION does not shadow a lower contributor's written leaf"
+    # `plugin-b` is at the higher layer, `project`, and leaves `port` to its schema default.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { deps: [String: Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x"  port 9000 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: project
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "y" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        deps: (composed)
+          "core": {name: "y" (plugin-b, project), port: 9000 (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        deps: [String: Dep] (composed)
+          "core": Dep (plugin-b, project)
+            name: String = "y" (project default for root t)
+            port: Int = 9000 (plugin default for root t)
+
+  - name: "nested record — an omitted leaf is not a mention (§7 deep-merge), no poison"
+    # The case of the first scenario, at a nested record (`docs/specs/composable-defaults-spec.md` §7.2).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T2 { t2 { dep: Dep? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t2 { dep { name "x"  port 9000 } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t2 { dep { name "x" } }
+            ]
+          }
+    config: |
+      t2 { }
+    resolution: |
+      root T2
+        dep: (present, plugin)
+        dep.name: "x" (plugin)
+        dep.port: 9000 (plugin)
+    definition: |
+      t2 (root T2)
+        dep: Dep (plugin default for root t2)
+          name: String = "x" (plugin default for root t2)
+          port: Int = 9000 (plugin default for root t2)
+
+  - name: "nested record — a higher layer's OMISSION does not shadow a lower written leaf"
+    # The case of the third scenario, at a nested record.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T2 { t2 { dep: Dep? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t2 { dep { name "x"  port 9000 } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: project
+        source: |
+          host {
+            defaults [
+              t2 { dep { name "y" } }
+            ]
+          }
+    config: |
+      t2 { }
+    resolution: |
+      root T2
+        dep: (present, project)
+        dep.name: "y" (project)
+        dep.port: 9000 (plugin)
+    definition: |
+      t2 (root T2)
+        dep: Dep (project default for root t2)
+          name: String = "y" (project default for root t2)
+          port: Int = 9000 (plugin default for root t2)
+
+  - name: "extension body — an omitted defaulted leaf is not a mention, no poison"
+    # The case of the first scenario, in an extension body.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Ext { placeholder: Bool? }
+          root T4 with Ext { t4 { keep: Bool? } }
+          extension publish for Ext { publish { name: String?  port: Int = 8080 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t4 { publish { name "x"  port 9000 } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t4 { publish { name "x" } }
+            ]
+          }
+    config: |
+      t4 { }
+    # The definition asserts the case, with no `resolution:`.
+    definition: |
+      t4 (root T4)
+        publish (extension publish)
+          name: String = "x" (plugin default for root t4)
+          port: Int = 9000 (plugin default for root t4)
+
+invalid:
+  - name: "[K:Record] NEGATIVE CONTROL — an EXPLICIT write equal to the schema default still poisons"
+    # The control of the first scenario of `valid:`, where `plugin-b` writes `port 8080`, the value of the schema
+    # default.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { deps: [String: Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x"  port 9000 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x"  port 8080 }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'deps' key "core" leaf 'port' on root 'T': plugin-a = 9000 and plugin-b = 8080 (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' key "core" leaf 'port' on 't': plugin-a = 9000 and plugin-b = 8080 (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        deps: [String: Dep] (composed)
+          "core": Dep (plugin-b, plugin)
+            name: String = "x" (plugin default for root t)
+            port: Int (poisoned: plugin-a = 9000 vs plugin-b = 8080)
+
+  - name: "[K:Record] an authority-above contributor's OMISSION does not resolve a conflict between two others"
+    # `plugin-c` depends on `plugin-a` and `plugin-b`, and leaves `port` to its schema default.
+    # `composition-g1-dominance.yaml` has the case where the contributor above them writes the leaf.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T { t { deps: [String: Dep]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x"  port 9000 }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x"  port 7000 }] } }
+            ]
+          }
+      - documentName: plugin-c
+        layer: plugin
+        dependsOn: [plugin-a, plugin-b]
+        source: |
+          host {
+            defaults [
+              t { deps { put [core: { name "x" }] } }
+            ]
+          }
+    config: |
+      t { }
+    defaultsWarnings: |
+      plugin-b:3:9:conflicting defaults for property 'deps' key "core" leaf 'port' on root 'T': plugin-a = 9000 and plugin-b = 7000 (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' key "core" leaf 'port' on 't': plugin-a = 9000 and plugin-b = 7000 (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t (root T)
+        deps: [String: Dep] (composed)
+          "core": Dep (plugin-c, plugin)
+            name: String = "x" (plugin default for root t)
+            port: Int (poisoned: plugin-a = 9000 vs plugin-b = 7000)
+
+  - name: "nested record NEGATIVE CONTROL — an EXPLICIT write equal to the schema default still poisons"
+    # The control at a nested record. The poisoned leaf is left out of its record, where the poisoned leaf of a map
+    # value is an `EffectivePoison` (`docs/specs/composable-defaults-spec.md` §6.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { name: String  port: Int = 8080 }
+          root T2 { t2 { dep: Dep? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t2 { dep { name "x"  port 9000 } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t2 { dep { name "x"  port 8080 } }
+            ]
+          }
+    config: |
+      t2 { }
+    defaultsWarnings: |
+      plugin-b:3:26:conflicting defaults for property 'port' on record 'Dep': plugin-a = 9000 and plugin-b = 8080 (incomparable — neither depends on the other)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'port' on 'Dep': plugin-a = 9000 and plugin-b = 8080 (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t2 (root T2)
+        dep: Dep (plugin default for root t2)
+          name: String = "x" (plugin default for root t2)
+
+  - name: "extension body NEGATIVE CONTROL — an EXPLICIT write equal to the schema default still poisons"
+    # The control in an extension body.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Ext { placeholder: Bool? }
+          root T4 with Ext { t4 { keep: Bool? } }
+          extension publish for Ext { publish { name: String?  port: Int = 8080 } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t4 { publish { name "x"  port 9000 } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t4 { publish { name "x"  port 8080 } }
+            ]
+          }
+    config: |
+      t4 { }
+    defaultsWarnings: |
+      plugin-b:3:30:conflicting defaults for property 'port' on extension 'publish': plugin-a = 9000 and plugin-b = 8080 (incomparable — neither depends on the other)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'port' on 'publish': plugin-a = 9000 and plugin-b = 8080 (incomparable — neither depends on the other); set it explicitly to resolve the conflict
+    partialDefinition: |
+      t4 (root T4)
+        publish (extension publish)
+          name: String = "x" (plugin default for root t4)

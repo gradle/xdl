@@ -1,0 +1,15 @@
+package x
+
+// Two roots declaring one block name in ONE package: no qualified spelling tells them apart, so
+// the registry warns at both declarations and a top-level body naming `lib` must rename one.
+root JavaLibrary {
+  lib {
+    version: Int?
+  }
+}
+
+root KotlinLibrary {
+  lib {
+    version: Int?
+  }
+}

@@ -1,0 +1,253 @@
+# The scenario keys `contributors:`, several sources of defaults, and `resolution:`, the cells of the defaults
+# environment that `DefaultsComposer.resolve` builds from them. The format of the keys is at
+# `EvalScenarioLoader.loadFile`, and `GoldenResolutionDumper` writes the text of `resolution:`. The order of the layers
+# is `HARNESS_LAYERS` in `DefaultsGoldenSpec.kt`.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        root JavaLibrary with Component {
+          javaLibrary {
+            name: String
+            version: String = "1.0"
+            javaVersion: Int = 8
+          }
+        }
+        type Edition = String where it in ["community", "enterprise"]
+        type Channel = Int | String
+        root Widget {
+          widget {
+            name: String
+            edition: Edition?
+            channel: Channel?
+          }
+        }
+        record Library {
+          module: String
+          ref: String?
+        }
+        root Catalog {
+          catalog {
+            lib: Library
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: an incomparable pair of plugin defaults poisons the cell
+    # See `docs/specs/composable-defaults-spec.md` §2.
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc false }
+            ]
+          }
+    defaultsWarnings: |
+      plugin-b:3:17:conflicting defaults for property 'publishJavadoc' on root 'JavaLibrary': plugin-a = true and plugin-b = false (incomparable — neither depends on the other)
+    resolution: |
+      root JavaLibrary
+        publishJavadoc: (poisoned: plugin-a = true vs plugin-b = false — incomparable — neither depends on the other)
+
+  - name: an authority chain lets the dependent plugin win
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc true }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc false }
+            ]
+          }
+    resolution: |
+      root JavaLibrary
+        publishJavadoc: false (plugin)
+
+  - name: "one contributor's root-rank rule beats its own trait-rank rule"
+    contributors:
+      - documentName: settings-mixed
+        layer: settings
+        source: |
+          host {
+            defaults [
+              javaLibrary { publishJavadoc true }
+              Component { publishJavadoc false }
+            ]
+          }
+    resolution: |
+      root JavaLibrary
+        publishJavadoc: true (settings)
+
+  - name: "coherence lock: layer-dominance reproduces the shipped scalar M1 result"
+    # The scenario asserts the definition of a scenario of `defaults.yaml` that has one source,
+    # "L4 single-trait default fans out to a carrying root". The two agree by the coherence property of
+    # `docs/specs/composable-defaults-spec.md` §2.
+    contributors:
+      - documentName: plugin-defaults
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc false }
+            ]
+          }
+      - documentName: settings-defaults
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Component { publishJavadoc true }
+            ]
+          }
+    config: |
+      javaLibrary { name "app" }
+    resolution: |
+      root JavaLibrary
+        publishJavadoc: true (settings)
+    definition: |
+      javaLibrary (root JavaLibrary)
+        name: String = "app" (config)
+        version: String = "1.0" (default)
+        javaVersion: Int = 8 (default)
+        publishJavadoc: Bool = true (settings default for trait Component)
+
+  - name: "coherence lock: contributor agreement on a record leaf reproduces the shipped M1 result"
+    # The scenario asserts the definition of a scenario of `defaults.yaml` that has one source,
+    # "for <Record> projects onto every value of that record type". Its contributors write one leaf, since the
+    # coherence property of `docs/specs/composable-defaults-spec.md` §2 leaves out a record whose contributors write
+    # different leaves.
+    contributors:
+      - documentName: settings-a
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Library { ref "1.0" }
+            ]
+          }
+      - documentName: settings-b
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Library { ref "1.0" }
+            ]
+          }
+    config: |
+      catalog {
+        lib { module "g:a" }
+      }
+    resolution: |
+      record Library
+        ref: "1.0" (settings)
+    definition: |
+      catalog (root Catalog)
+        lib: Library (config)
+          module: String = "g:a" (config)
+          ref: String = "1.0" (settings default for record Library)
+
+  - name: "sibling-inheritance: different contributors write different leaves of one record — they merge"
+    # See `docs/specs/composable-defaults-spec.md` §7.
+    contributors:
+      - documentName: settings-module
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Library { module "g:a" }
+            ]
+          }
+      - documentName: settings-ref
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Library { ref "1.0" }
+            ]
+          }
+    config: |
+      catalog {
+        lib { }
+      }
+    resolution: |
+      record Library
+        module: "g:a" (settings)
+        ref: "1.0" (settings)
+    definition: |
+      catalog (root Catalog)
+        lib: Library (config)
+          module: String = "g:a" (settings default for record Library)
+          ref: String = "1.0" (settings default for record Library)
+
+  - name: "coherence lock: layer-dominance reproduces the union/refinement leaf identically to the single-source sugar"
+    # By the coherence property of `docs/specs/composable-defaults-spec.md` §2, the scenario and the next one, which
+    # has one source, assert the same definition.
+    contributors:
+      - documentName: plugin-widget
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              widget { edition "community" channel 1 }
+            ]
+          }
+      - documentName: settings-widget
+        layer: settings
+        source: |
+          host {
+            defaults [
+              widget { edition "enterprise" channel 2 }
+            ]
+          }
+    config: |
+      widget { name "gadget" }
+    resolution: |
+      root Widget
+        channel: 2 (settings)
+        edition: "enterprise" (settings)
+    definition: |
+      widget (root Widget)
+        name: String = "gadget" (config)
+        edition: Edition = "enterprise" (settings default for root widget)
+        channel: Channel = Int 2 (settings default for root widget)
+
+  - name: "coherence lock: the single-source sugar twin of the union/refinement scenario above"
+    defaults: |
+      host {
+        defaults [
+          widget { edition "enterprise" channel 2 }
+        ]
+      }
+    config: |
+      widget { name "gadget" }
+    definition: |
+      widget (root Widget)
+        name: String = "gadget" (config)
+        edition: Edition = "enterprise" (settings default for root widget)
+        channel: Channel = Int 2 (settings default for root widget)

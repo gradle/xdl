@@ -1,0 +1,87 @@
+==================
+comment between properties
+==================
+
+foo {
+  a 1
+  // a comment
+  b 2
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))
+    (line_comment)
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+comment inside list
+==================
+
+foo {
+  xs [
+    1, // first
+    2,
+  ]
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (property_assignment
+      name: (identifier)
+      value: (list_value
+        (int_literal)
+        (line_comment)
+        (int_literal)))))
+
+==================
+comment after body open
+==================
+
+foo { // top body
+  a 1
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier))
+    (line_comment)
+    (property_assignment
+      name: (identifier)
+      value: (int_literal))))
+
+==================
+comment between bodies
+==================
+
+a {
+}
+// dividing comment
+b {
+}
+
+---
+
+(source_file
+  (named_block
+    name: (scope_expr
+      (identifier)))
+  (line_comment)
+  (named_block
+    name: (scope_expr
+      (identifier))))

@@ -1,0 +1,23 @@
+trait JavaComponent {
+  javaVersion: Int
+}
+
+trait HotReloadable
+
+trait Defaults {
+  defaults: [default]?
+}
+
+root WebApp with JavaComponent & HotReloadable & Defaults {
+  webApp {
+    port: Int = 8080
+  }
+}
+
+extension HotReloadExtension for JavaComponent & HotReloadable {
+  hotReload {
+    /// How long to wait after a change has been detected
+    /// before the component is hot-reloaded?
+    reloadDelayMs: Int = 0
+  }
+}

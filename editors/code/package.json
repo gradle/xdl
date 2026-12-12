@@ -1,0 +1,152 @@
+{
+  "name": "xdl-vscode",
+  "displayName": "XDL Language Support",
+  "description": "Language support for XDL (.xdls schemas + .xdl configurations) via the xdl-lsp language server.",
+  "version": "0.1.0-SNAPSHOT",
+  "publisher": "xdl",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gradle/xdl.git",
+    "directory": "editors/code"
+  },
+  "homepage": "https://github.com/gradle/xdl/tree/main/editors/code#readme",
+  "bugs": {
+    "url": "https://github.com/gradle/xdl/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:xdls",
+    "onLanguage:xdl"
+  ],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace, the extension does not run the Gradle wrapper of the build to find its language server, since the wrapper and the Gradle distribution it names are code of the workspace. It starts xdl-lsp from PATH, or the program of xdl.serverPath in the user settings.",
+      "restrictedConfigurations": [
+        "xdl.serverPath"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "node package.js"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "xdls",
+        "extensions": [".xdls"],
+        "aliases": ["XDLS", "xdls"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "xdl",
+        "extensions": [".xdl"],
+        "aliases": ["XDL", "xdl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "configuration": {
+      "type": "object",
+      "title": "XDL",
+      "properties": {
+        "xdl.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "The xdl-lsp program to start. When empty, the extension starts the language server of the build's Gradle, which `./gradlew --quiet --print-tools-path` names in a trusted workspace, and else xdl-lsp on PATH."
+        },
+        "xdl.semanticTokens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable LSP semantic-token-driven syntax highlighting. Off by default."
+        },
+        "xdl.eagerDiagnostics": {
+          "type": "boolean",
+          "default": false,
+          "description": "Evaluate every covered config (.gradle.xdl) at workspace startup, so diagnostics for all config files appear up front instead of only when a file is opened. Best with a manifest-covered workspace. Off by default."
+        },
+        "xdl.inlayHints.defaults": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show defaulted property values as inline ghost text at the closing brace."
+        },
+        "xdl.inlayHints.refinements": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show refinement-type constraints as inline ghost text after the value."
+        },
+        "xdl.inlayHints.branches": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the resolved branch name after the opening brace of an anonymous block at a union position."
+        },
+        "xdl.inlayHints.extensions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show applicable but un-activated extension block names at the closing brace."
+        },
+        "xdl.inlayHints.composition": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a chip after every composed property you wrote: `⊕N` distinct contributors, optional `⊖M` removed, optional `⚠` for a surviving conflict underneath, optional `→ removed N` for config's own removals."
+        },
+        "xdl.inlayHints.preserveLocations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use spec-compliant `InlayHintLabelPart.location` for click-to-navigate (VS Code's fast path; zero round-trips). Set to false to fall back to the `Command` + `window/showDocument` round-trip used by editors that ignore `location` (notably IntelliJ's LSP4IJ)."
+        },
+        "xdl.inlayHints.tooltipFormat": {
+          "type": "string",
+          "enum": ["plaintext", "markdown"],
+          "default": "markdown",
+          "description": "Format of inlay-hint label-part tooltips. `markdown` (default) renders `**bold**` and `\\`code\\`` properly in VS Code. Switch to `plaintext` only when sharing settings with an editor whose LSP client ignores `MarkupContent` on label parts."
+        },
+        "xdl.provenance.codeLens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a code lens above every composed property you wrote, reading 'N contributions · M removed · ⚠ K conflicts — Explain'. Clicking Explain opens a scratch file with that property's full instance + environment lens."
+        },
+        "xdl.provenance.documentLens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a 'Show Effective Definition' lens at the top of every .xdl file. VS Code already has the Command Palette entry for this (XDL: Show Effective Definition), so there's normally no need to enable it here — it exists for editors whose LSP client only offers command invocation through a code lens."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "xdl.explainValueAtCursor",
+        "title": "XDL: Explain Value at Cursor"
+      },
+      {
+        "command": "xdl.showEffectiveDefinitionForFile",
+        "title": "XDL: Show Effective Definition"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "xdl.explainValueAtCursor",
+          "when": "editorLangId == xdl"
+        },
+        {
+          "command": "xdl.showEffectiveDefinitionForFile",
+          "when": "editorLangId == xdl"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.0"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}

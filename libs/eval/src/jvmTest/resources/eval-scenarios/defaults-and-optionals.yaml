@@ -1,0 +1,128 @@
+# See `README.md`, "Default Value" and "Optional Property".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root JavaLibrary {
+          javaLib {
+            javaVersion: Int = 8
+            debug: Bool = true
+            sourceCompat: Int?
+            description: String?
+            mainClass: String
+          }
+        }
+
+valid:
+  - name: all properties supplied
+    config: |
+      javaLib {
+        javaVersion 17
+        debug false
+        sourceCompat 11
+        description "my lib"
+        mainClass "com.example.Main"
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        debug: Bool = false (config)
+        sourceCompat: Int = 11 (config)
+        description: String = "my lib" (config)
+        mainClass: String = "com.example.Main" (config)
+
+  - name: only required supplied; defaults applied; optionals absent
+    config: |
+      javaLib {
+        mainClass "com.example.Main"
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 8 (default)
+        debug: Bool = true (default)
+        mainClass: String = "com.example.Main" (config)
+
+  - name: defaults overridden with one optional present
+    config: |
+      javaLib {
+        javaVersion 17
+        sourceCompat 11
+        mainClass "com.example.Main"
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        debug: Bool = true (default)
+        sourceCompat: Int = 11 (config)
+        mainClass: String = "com.example.Main" (config)
+
+  - name: out-of-order config respects schema declaration order in dump
+    config: |
+      javaLib {
+        mainClass "com.example.Main"
+        debug false
+        javaVersion 17
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        debug: Bool = false (config)
+        mainClass: String = "com.example.Main" (config)
+
+invalid:
+  - name: required property missing
+    config: |
+      javaLib {
+      }
+    evalErrors: |
+      config:1:1:missing required property 'mainClass' on 'javaLib'
+    partialDefinition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 8 (default)
+        debug: Bool = true (default)
+
+  - name: unknown root
+    config: |
+      javaLibrary {
+      }
+    evalErrors: |
+      config:1:1:'javaLibrary' is not a valid root; did you mean 'javaLib'?
+
+  - name: unknown property
+    config: |
+      javaLib {
+        mainClass "x"
+        notADeclaredProperty 42
+      }
+    evalErrors: |
+      config:3:3:unknown property 'notADeclaredProperty'
+
+  - name: unknown property and missing required combine
+    config: |
+      javaLib {
+        notADeclaredProperty 42
+      }
+    evalErrors: |
+      config:1:1:missing required property 'mainClass' on 'javaLib'
+      config:2:3:unknown property 'notADeclaredProperty'
+
+  - name: duplicate property assignment
+    config: |
+      javaLib {
+        mainClass "first"
+        mainClass "second"
+      }
+    evalErrors: |
+      config:3:3:property 'mainClass' is assigned more than once
+
+  - name: multiple top-level bodies
+    config: |
+      javaLib {
+        mainClass "x"
+      }
+      javaLib {
+        mainClass "y"
+      }
+    evalErrors: |
+      config:4:1:multiple top-level bodies are not yet supported; found 'javaLib' and 'javaLib'

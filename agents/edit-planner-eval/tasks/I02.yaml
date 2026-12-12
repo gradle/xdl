@@ -1,0 +1,33 @@
+id: I02
+class: inherited-value
+title: 'one more tag at the end of the web tags'
+workspace: p-lists
+source: 'lists.yaml: add to a written literal before inherited appends turns it into an op record'
+prompt: |
+  Add the tag d to the web project. It goes last, after everything else.
+outcome: edit
+expected:
+  web/build.gradle.xdl: |
+    // The public web site.
+    app {
+      tags { seed ["c"], append ["d"] }
+    }
+wrong:
+  - why: 'puts d into the seed, before the tags the plugin appends'
+    files:
+      web/build.gradle.xdl: |
+        // The public web site.
+        app {
+          tags ["c", "d"]
+        }
+  - why: 'copies the plugin tags in, so web stops following them'
+    files:
+      web/build.gradle.xdl: |
+        // The public web site.
+        app {
+          tags { reset ["first", "c", "p", "q", "d"] }
+        }
+perturb:
+  build-logic/src/main/xdl/acme.app.xdl:
+    - from: 'append ["p", "q"]'
+      to: 'append ["p", "q", "r"]'

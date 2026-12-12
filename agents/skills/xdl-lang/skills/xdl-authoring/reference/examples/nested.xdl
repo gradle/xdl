@@ -1,0 +1,29 @@
+project {
+  name "deeply-nested-example"
+
+  layers [
+    network: {
+      ingress [
+        primary: {
+          port 80
+          tls false
+        }
+        secondary: {
+          port 443
+          tls true
+          ciphers ["TLS_AES_128_GCM_SHA256", "TLS_CHACHA20_POLY1305_SHA256"]
+        }
+      ]
+    }
+    storage: {
+      volumes [
+        :data,
+        :logs,
+        {
+          name "scratch"
+          size 100
+        }
+      ]
+    }
+  ]
+}

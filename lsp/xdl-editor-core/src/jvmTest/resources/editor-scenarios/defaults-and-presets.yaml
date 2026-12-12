@@ -1,0 +1,84 @@
+# A model with a defaults environment (`docs/specs/visual-editor-model.md` §4 and §6).
+schemas:
+  - name: app.xdls
+    text: |
+      record Res {
+        cpu: Int = 1
+        memory: Int = 512
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+      root App {
+        app {
+          port: Int = 8080
+          debug: Bool = true
+          res: Res?
+          tags: [String]?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            port 9090
+            tags { append ["p"] }
+          }
+          Res { memory 1024 }
+        ]
+      }
+  - name: settings.xdl
+    layer: settings
+    text: |
+      host {
+        defaults [
+          app { debug false }
+        ]
+        presets [
+          fast: app { port 7070 }
+        ]
+      }
+
+cases:
+  - name: inherited values name their layer, written ones stay config
+    config: |
+      app {
+        res { cpu 2 }
+        tags ["c"]
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 9090  (plugin default)
+        debug: Bool  INHERITED  = false  (settings default)
+        res: Res?  SET_HERE  (config)
+          cpu: Int  SET_HERE  = 2  (config)
+          memory: Int  INHERITED  = 1024  (plugin default)
+        tags: [String]?  SET_HERE  (composed)
+          [0]: String  SET_HERE  = "c"  (config)  {seed removable}
+          [1]: String  INHERITED  = "p"  (plugin default)  {append removable}
+      roots: app, host
+      root presets: fast
+
+  - name: a preset invocation shows the preset as the source
+    config: |
+      fast {}
+    model: |
+      app  root App  ACTIVE  applies 'fast'
+        port: Int  INHERITED  = 7070  (settings preset 'fast')
+        debug: Bool  INHERITED  = false  (settings default)
+        res: Res?  NOT_SET
+          cpu: Int  INHERITED  = 1  (schema default)
+          memory: Int  INHERITED  = 512  (schema default)
+        tags: [String]?  INHERITED  (plugin default)
+          [0]: String  INHERITED  = "p"  (plugin default)  {append removable}
+      roots: app, host
+      root presets: fast

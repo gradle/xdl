@@ -1,0 +1,275 @@
+# The structural keywords as names, at name positions of the schema language (`README.md`, "Names And Keywords").
+# At two positions, the parser looks ahead before it reads one as a name (`canStartProperty` and
+# `canStartBranchAfterDocs` in `:xdl-schema`). These are the start of a property with no `///` run (`DocComment` in
+# `:xdl-schema`) before it, and a branch after a `|`. The scenarios of the reserved names are in `errors-syntax.yaml`,
+# and those of `closed`, which is also a modifier, in `closed.yaml`.
+
+- name: declaration names may be contextual keywords
+  schema: |
+    root type {
+      t {
+      }
+    }
+    record record {
+      x: Int
+    }
+    trait with {
+    }
+    extension closed for with {
+      e {
+      }
+    }
+    type type = Int
+  ast: |
+    SchemaFile @1:1
+      Root "type" @1:1
+        Body "t" @2:3
+      Record "record" @5:1
+        Property "x" @6:3
+          Primitive Int @6:6
+      Trait "with" @8:1
+      Extension "closed" @10:1
+        targetTraits:
+          Ref "with" @10:22
+        Body "e" @11:3
+      TypeAlias "type" @14:1
+        Primitive Int @14:13
+
+- name: extension named for with a keyword-named target
+  schema: |
+    extension for for with {
+      ext {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Extension "for" @1:1
+        targetTraits:
+          Ref "with" @1:19
+        Body "ext" @2:3
+
+- name: with clause and intersection use keyword-named traits
+  schema: |
+    root with with for & with {
+      t {
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "with" @1:1
+        traits:
+          Ref "for" @1:16
+          Ref "with" @1:22
+        Body "t" @2:3
+
+- name: body block name and property names may be contextual keywords
+  schema: |
+    root T {
+      type {
+        package: String
+        import: Int
+        for: Bool
+        with: Symbol
+        root: Float
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "type" @2:3
+          Property "package" @3:5
+            Primitive String @3:14
+          Property "import" @4:5
+            Primitive Int @4:13
+          Property "for" @5:5
+            Primitive Bool @5:10
+          Property "with" @6:5
+            Primitive Symbol @6:11
+          Property "root" @7:5
+            Primitive Float @7:11
+
+- name: qualified names may use contextual keyword segments
+  schema: |
+    package for.type
+
+    import with.record
+
+    root T {
+      t {
+        x: with.record.Thing
+        y: for.type
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Package "for.type" @1:1
+      Import "with.record" @3:1
+      Root "T" @5:1
+        Body "t" @6:3
+          Property "x" @7:5
+            Ref "with.record.Thing" @7:8
+          Property "y" @8:5
+            Ref "for.type" @8:8
+
+- name: container element and map value types may be keyword-named
+  schema: |
+    record for {
+      xs: [type]
+      m: [String: record]
+    }
+  ast: |
+    SchemaFile @1:1
+      Record "for" @1:1
+        Property "xs" @2:3
+          List @2:7
+            Ref "type" @2:8
+        Property "m" @3:3
+          Map @3:6
+            key:
+              Primitive String @3:7
+            value:
+              Ref "record" @3:15
+
+- name: union branches may be named by contextual keywords
+  schema: |
+    type Kind = record | String | type
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "Kind" @1:1
+        Union @1:13
+          Branch @1:13
+            Ref "record" @1:13
+          Branch @1:22
+            Primitive String @1:22
+          Branch @1:31
+            Ref "type" @1:31
+
+- name: keyword-named branch at end of input
+  # See `canStartBranchAfterDocs` in `:xdl-schema`.
+  schema: |
+    type X = String | record
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @1:10
+          Branch @1:10
+            Primitive String @1:10
+          Branch @1:19
+            Ref "record" @1:19
+
+- name: keyword-named qualified branch after a pipe
+  schema: |
+    type X = String | for.type
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @1:10
+          Branch @1:10
+            Primitive String @1:10
+          Branch @1:19
+            Ref "for.type" @1:19
+
+- name: trailing pipe before a declaration still ends the union
+  # See `canStartBranchAfterDocs` in `:xdl-schema`.
+  schema: |
+    type X =
+      String |
+      Int |
+    record R {
+      x: Int
+    }
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @2:3
+          Branch @2:3
+            Primitive String @2:3
+          Branch @3:3
+            Primitive Int @3:3
+      Record "R" @4:1
+        Property "x" @5:3
+          Primitive Int @5:6
+
+- name: keyword-named branch followed by a doc-commented declaration
+  # See `canStartBranchAfterDocs` in `:xdl-schema`.
+  schema: |
+    type X = String | record
+    /// A trait.
+    trait for
+  ast: |
+    SchemaFile @1:1
+      TypeAlias "X" @1:1
+        Union @1:10
+          Branch @1:10
+            Primitive String @1:10
+          Branch @1:19
+            Ref "record" @1:19
+      Trait "for" @3:1
+        docs:
+          Doc @2:1
+            | A trait.
+
+- name: documented property named by a contextual keyword
+  schema: |
+    root T {
+      t {
+        /// The kind.
+        type: String
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "type" @4:5
+            docs:
+              Doc @3:5
+                | The kind.
+            Primitive String @4:11
+
+- name: stray declaration inside a body still reports the missing brace
+  # See `canStartProperty` in `:xdl-schema`.
+  schema: |
+    root T {
+      t {
+        x: Int
+        record R {
+        }
+      }
+    }
+  errors: |
+    schema:4:5:expected '}'
+
+- name: keyword-named branch before a declaration of the same keyword
+  # The corner of `README.md`, "Names And Keywords", for a keyword branch before a declaration. The parser reads the
+  # branch `record` as a declaration's keyword and the next `record` as its name, so it reports the error at `R`.
+  schema: |
+    type X = String | record
+    record R {
+    }
+  errors: |
+    schema:2:8:expected '{' after record name
+
+- name: keyword-named property after a comma separator
+  # `parsePropertyList` in `:xdl-schema` skips the commas before the lookahead of `canStartProperty`.
+  schema: |
+    record R { a: Int, type: String, for: Bool }
+  ast: |
+    SchemaFile @1:1
+      Record "R" @1:1
+        Property "a" @1:12
+          Primitive Int @1:15
+        Property "type" @1:20
+          Primitive String @1:26
+        Property "for" @1:34
+          Primitive Bool @1:39
+
+- name: stray declaration after a comma separator still reports the missing brace
+  schema: |
+    record R {
+      x: Int,
+      record S {
+      }
+    }
+  errors: |
+    schema:3:3:expected '}'

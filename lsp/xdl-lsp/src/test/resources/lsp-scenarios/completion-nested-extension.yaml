@@ -1,0 +1,498 @@
+cases:
+  - name: typed-record value with trait offers properties + applicable extension block names
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String
+            name: String
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            lib Library {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+      - label: name
+        kind: Property
+        detail: "String"
+      - label: sbom
+        kind: Module
+        detail: "extension Sbom"
+
+  - name: typed-record value WITHOUT trait offers only declared properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          trait LibraryEntry
+
+          record Library {
+            group: String
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            lib Library {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+
+  - name: record with intersection traits offers extensions for each
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          trait A
+          trait B
+
+          record R with A & B {
+            v: Int
+          }
+
+          extension ExtA for A {
+            ax {
+              n: Int
+            }
+          }
+
+          extension ExtB for B {
+            bx {
+              m: Int
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            x R {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: ax
+        kind: Module
+        detail: "extension ExtA"
+      - label: bx
+        kind: Module
+        detail: "extension ExtB"
+      - label: v
+        kind: Property
+        detail: "Int"
+
+  - name: per-scope-W1-invalidated extension is filtered from completion
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          trait A
+          trait B
+
+          record R with A & B {
+            v: Int
+          }
+
+          extension ExtA for A {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension ExtB for B {
+            shared {
+              b: Int = 2
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            x R {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: v
+        kind: Property
+        detail: "Int"
+
+  - name: typed-record as list element offers properties + applicable extensions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              deps: [Dependency]
+            }
+          }
+
+          trait Component
+
+          record Dependency with Component {
+            group: String
+            name: String
+          }
+
+          extension Sbom for Component {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [
+              Dependency {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+      - label: name
+        kind: Property
+        detail: "String"
+      - label: sbom
+        kind: Module
+        detail: "extension Sbom"
+
+  - name: typed-record as list element with already-supplied property filters that property out
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              deps: [Dependency]
+            }
+          }
+
+          trait Component
+
+          record Dependency with Component {
+            group: String
+            name: String
+          }
+
+          extension Sbom for Component {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [
+              Dependency {
+                name "x"
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+      - label: sbom
+        kind: Module
+        detail: "extension Sbom"
+
+  - name: anonymous block as list element resolves via the cached partial tree
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              deps: [Dependency]
+            }
+          }
+
+          trait Component
+
+          record Dependency with Component {
+            group: String
+            name: String
+          }
+
+          extension Sbom for Component {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [
+              {
+                group "x"
+                name "y"
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: sbom
+        kind: Module
+        detail: "extension Sbom"
+
+  - name: typed-record as map value offers properties + applicable extensions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              deps: [String: Dependency]
+            }
+          }
+
+          trait Component
+
+          record Dependency with Component {
+            group: String
+          }
+
+          extension Sbom for Component {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            deps [
+              core: Dependency {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+      - label: sbom
+        kind: Module
+        detail: "extension Sbom"
+
+  - name: extension body with `with` clause offers further-extension activations
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with HasComponent {
+            t {
+            }
+          }
+
+          trait HasComponent
+          trait HasArtifacts
+
+          extension Dependencies with HasArtifacts for HasComponent {
+            dependencies {
+              api: String?
+            }
+          }
+
+          extension Snapshots for HasArtifacts {
+            snapshots {
+              repo: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: api
+        kind: Property
+        detail: "String?"
+      - label: snapshots
+        kind: Module
+        detail: "extension Snapshots"
+
+  - name: closed typed-record value offers its properties but no extension activation
+    # The schema of the first scenario of this file, with `Library` closed (`docs/specs/extension-targets.md` §4.1).
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          trait LibraryEntry
+
+          closed record Library with LibraryEntry {
+            group: String
+            name: String
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            lib Library {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+      - label: name
+        kind: Property
+        detail: "String"
+
+  - name: closed root body offers declared properties but no extension activation
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          closed root T with HasComponent {
+            t {
+              a: Int
+            }
+          }
+
+          trait HasComponent
+
+          extension Dependencies for HasComponent {
+            dependencies {
+              api: String?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: a
+        kind: Property
+        detail: "Int"
+
+  # region Bodies reached by a direct for target
+  # Bodies of the scenarios above, which an extension reaches through a `for` target that names the body in place
+  # of a trait (`docs/specs/extension-targets.md` §2.1).
+
+  - name: extension body targeted DIRECTLY offers further-extension activations
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with HasComponent {
+            t {
+            }
+          }
+
+          trait HasComponent
+
+          extension Dependencies for HasComponent {
+            dependencies {
+              api: String?
+            }
+          }
+
+          extension Snapshots for Dependencies {
+            snapshots {
+              repo: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            dependencies {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: api
+        kind: Property
+        detail: "String?"
+      - label: snapshots
+        kind: Module
+        detail: "extension Snapshots"
+
+  - name: trait-less record body targeted DIRECTLY offers the extension activation
+    # In the scenario "typed-record value WITHOUT trait offers only declared properties", the extension names a trait
+    # that the record does not carry. Here it names the record.
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          record Library {
+            group: String
+          }
+
+          extension Sbom for Library {
+            sbom {
+              license: String
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            lib Library {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+      - label: sbom
+        kind: Module
+        detail: "extension Sbom"
+  # endregion

@@ -1,0 +1,8 @@
+// The public API module: model classes and client interfaces.
+javaLib {
+  apiStability :stable
+  multiJavaVersionArtifactsFor [17: true]
+  dependencies {
+    api [:libs.jackson.annotations]
+  }
+}

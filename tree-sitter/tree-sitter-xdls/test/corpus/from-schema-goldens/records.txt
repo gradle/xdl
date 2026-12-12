@@ -1,0 +1,223 @@
+==================
+empty record
+==================
+
+record Empty {
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)))
+
+==================
+record with single trait via with
+==================
+
+record Library with LibraryEntry {
+  group: String
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier))))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+record with intersection traits via with
+==================
+
+record M with A & B {
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)))
+      (type_ref
+        (qualified_name
+          (identifier))))))
+
+==================
+record with qualified trait name
+==================
+
+record Library with foo.bar.LibraryEntry {
+  group: String
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    traits: (trait_list
+      (type_ref
+        (qualified_name
+          (identifier)
+          (identifier)
+          (identifier))))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+record with required and optional
+==================
+
+record Pizza {
+  name: String
+  tags: [Symbol]?
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (list_type
+        element: (primitive_type)))))
+
+==================
+record referenced from root
+==================
+
+record Pizza {
+  name: String
+}
+root Menu {
+  menu {
+    daily: Pizza
+  }
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (type_ref
+          (qualified_name
+            (identifier)))))))
+
+==================
+list of record references
+==================
+
+record Pizza {
+  name: String
+}
+root Menu {
+  menu {
+    regulars: [Pizza]
+  }
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type)))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (list_type
+          element: (type_ref
+            (qualified_name
+              (identifier))))))))
+
+==================
+record with inline comma-separated properties
+==================
+
+record Point { x: Int, y: Int }
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+record with trailing comma
+==================
+
+record Pizza {
+  name: String,
+  size: Int,
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))
+
+==================
+record with leading comma and comma runs
+==================
+
+record R {
+  ,
+  a: Int,,
+  b: String
+  ,
+}
+
+---
+
+(source_file
+  (record_decl
+    name: (identifier)
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))
+    (property_decl
+      name: (identifier)
+      type: (primitive_type))))

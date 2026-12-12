@@ -1,0 +1,142 @@
+# See `docs/specs/visual-editor-edits.md` §6.2, "Root switch".
+schemas:
+  - name: app.xdls
+    text: |
+      trait Big
+
+      record Res {
+        cpu: Int?
+      }
+
+      /// # Application
+      root App with Big {
+        app {
+          name: String?
+          port: Int?
+          res: Res?
+          main: String?
+        }
+      }
+
+      /// # Library
+      root Lib with Big {
+        lib {
+          name: String?
+          port: String?
+          res: Res?
+        }
+      }
+
+      type Port = Int where it in 1..65535
+
+      root Svc {
+        svc {
+          port: Port?
+        }
+      }
+
+      root Tool {
+        tool {
+          name: String?
+          /// # Tool version
+          version: String
+          level: Int = 1
+        }
+      }
+
+      extension Fast for Big {
+        fast {
+          delay: Int = 0
+        }
+      }
+
+cases:
+  - name: kept and dropped properties and a kept extension
+    config: |
+      app {
+        name "x"
+        // the port
+        port 8080
+        res {
+          // tuned
+          cpu 2
+        }
+        main "Main"
+        fast { delay 3 }
+      }
+    op: {op: switchRoot, node: "", root: lib}
+    label: Switch to Library
+    dropped: [port, main]
+    # `Lib` declares `port` as a `String`, a type other than the written `Int`.
+    retyped: [port]
+    added: []
+    result: |
+      lib {
+        name "x"
+        // the port
+        res {
+          // tuned
+          cpu 2
+        }
+        fast { delay 3 }
+      }
+
+  - name: an extension that does not apply to the new root is dropped
+    config: |
+      app { name "x", fast {} }
+    op: {op: switchRoot, node: "", root: tool}
+    dropped: [fast]
+    # `version` is required and has no default.
+    added: [version]
+    addedLabels: [Tool version]
+    result: |
+      tool { name "x" }
+
+  - name: nothing to drop
+    config: |
+      app { name "x" }
+    op: {op: switchRoot, node: "", root: lib}
+    dropped: []
+    added: []
+    result: |
+      lib { name "x" }
+
+  - name: a root named by its type switches to the root it declares
+    config: |
+      app { name "x" }
+    op: {op: switchRoot, node: "", root: Lib}
+    dropped: []
+    added: []
+    result: |
+      lib { name "x" }
+
+  - name: an unknown root is refused with the roots named
+    config: |
+      app {}
+    op: {op: switchRoot, node: "", root: nope}
+    refused: "unknown root 'nope'; the roots are app, lib, svc, tool"
+
+  - name: switching to the current root is refused
+    config: |
+      app {}
+    op: {op: switchRoot, node: "", root: app}
+    refused: "the document's root is already 'app'"
+
+  - name: a value the new type takes as written is kept
+    config: |
+      app { port 8080 }
+    op: {op: switchRoot, node: "", root: svc}
+    dropped: []
+    added: []
+    result: |
+      svc { port 8080 }
+
+  - name: a value the new type does not take is dropped as an incompatible type
+    config: |
+      app { port 70000 }
+    op: {op: switchRoot, node: "", root: svc}
+    dropped: [port]
+    added: []
+    retyped: [port]
+    result: |
+      svc { }

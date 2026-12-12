@@ -1,0 +1,28 @@
+// The build's convention plugin. Its defaults sit below everything the settings file and the
+// project build files write.
+plugin {
+  displayName "Sample JVM conventions"
+  description "Shared setup for the JVM projects of this build."
+  reactions [
+    :sample.reactions.JavaApplicationReaction
+    :sample.reactions.HotReloadReaction
+  ]
+  defaults [
+    // Every application logs errors to a file, whatever else it configures.
+    javaApp {
+      loggingDestinations { put [:error: LogToFile { path "logs/error.log" }] }
+      toolchain Temurin { version 21 }
+    },
+    // Every JVM component gets the logging API.
+    JavaComponent {
+      dependencies {
+        implementation { append ["org.slf4j:slf4j-api:2.0.13"] }
+      }
+    },
+  ]
+  presets [
+    /// # Quick reload
+    /// Hot reload with a short delay.
+    quickReload: hotReload { reloadDelayMs 50 },
+  ]
+}

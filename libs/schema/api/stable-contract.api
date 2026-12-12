@@ -1,0 +1,320 @@
+main
+
+package xdl.schema.ast (Accessors.kt)
+  @StableContract public val xdl.schema.ast.SchemaFile.importParts: kotlin.collections.List<kotlin.collections.List<kotlin.String>>
+  @StableContract public val xdl.schema.ast.SchemaFile.packageName: kotlin.String
+  @StableContract public val xdl.schema.ast.SchemaFile.packageParts: kotlin.collections.List<kotlin.String>
+
+@StableContract public sealed class xdl.schema.ParseResult
+  sealed subclasses: xdl.schema.ParseResult.Invalid, xdl.schema.ParseResult.Valid
+  protected constructor()
+  public abstract val sourceMap: xdl.text.SourceMap
+
+@StableContract public final data class xdl.schema.ParseResult.Invalid : xdl.schema.ParseResult
+  public constructor(errors: kotlin.collections.List<xdl.text.ParseError>, sourceMap: xdl.text.SourceMap)
+  public final val errors: kotlin.collections.List<xdl.text.ParseError>
+  public open val sourceMap: xdl.text.SourceMap
+  public final operator fun component1(): kotlin.collections.List<xdl.text.ParseError>
+  public final operator fun component2(): xdl.text.SourceMap
+  public final fun copy(errors: kotlin.collections.List<xdl.text.ParseError> = ..., sourceMap: xdl.text.SourceMap = ...): xdl.schema.ParseResult.Invalid
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ParseResult.Valid : xdl.schema.ParseResult
+  public constructor(file: xdl.schema.ast.SchemaFile, sourceMap: xdl.text.SourceMap)
+  public final val file: xdl.schema.ast.SchemaFile
+  public open val sourceMap: xdl.text.SourceMap
+  public final operator fun component1(): xdl.schema.ast.SchemaFile
+  public final operator fun component2(): xdl.text.SourceMap
+  public final fun copy(file: xdl.schema.ast.SchemaFile = ..., sourceMap: xdl.text.SourceMap = ...): xdl.schema.ParseResult.Valid
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public object xdl.schema.Parser
+  public final fun parse(documentName: kotlin.String, source: kotlin.String): xdl.schema.ParseResult
+
+class xdl.schema.ast.BodyBlock
+  @StableContract public final val blockName: xdl.schema.ast.Identifier
+  @StableContract public final val properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl>
+
+class xdl.schema.ast.DocComment
+  @StableContract public final val text: kotlin.String
+
+@StableContract public final data class xdl.schema.ast.ExtensionDecl : xdl.schema.ast.TopLevelDecl
+  public constructor(docs: kotlin.collections.List<xdl.schema.ast.DocComment>, name: xdl.schema.ast.Identifier, traits: kotlin.collections.List<xdl.schema.ast.TypeRef>, targetTraits: kotlin.collections.List<xdl.schema.ast.TypeRef>, root: xdl.schema.ast.BodyBlock, loc: xdl.text.Loc, endLoc: xdl.text.Loc, closed: kotlin.Boolean = ...)
+  public final val closed: kotlin.Boolean
+  public open val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public open val name: xdl.schema.ast.Identifier
+  public final val root: xdl.schema.ast.BodyBlock
+  public final val targetTraits: kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final val traits: kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.DocComment>
+  public final operator fun component2(): xdl.schema.ast.Identifier
+  public final operator fun component3(): kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component4(): kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component5(): xdl.schema.ast.BodyBlock
+  public final operator fun component6(): xdl.text.Loc
+  public final operator fun component7(): xdl.text.Loc
+  public final operator fun component8(): kotlin.Boolean
+  public final fun copy(docs: kotlin.collections.List<xdl.schema.ast.DocComment> = ..., name: xdl.schema.ast.Identifier = ..., traits: kotlin.collections.List<xdl.schema.ast.TypeRef> = ..., targetTraits: kotlin.collections.List<xdl.schema.ast.TypeRef> = ..., root: xdl.schema.ast.BodyBlock = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., closed: kotlin.Boolean = ...): xdl.schema.ast.ExtensionDecl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.Identifier : xdl.schema.ast.SchemaNode
+  public constructor(name: kotlin.String, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val name: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(name: kotlin.String = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.Identifier
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.ListType : xdl.schema.ast.TypeExpr
+  public constructor(element: xdl.schema.ast.TypeExpr, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public final val element: xdl.schema.ast.TypeExpr
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final operator fun component1(): xdl.schema.ast.TypeExpr
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(element: xdl.schema.ast.TypeExpr = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.ListType
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.schema.ast.LiteralValue : xdl.schema.ast.SchemaNode
+  sealed subclasses: xdl.schema.ast.BoolLiteral, xdl.schema.ast.FloatLiteral, xdl.schema.ast.IntLiteral, xdl.schema.ast.StringLiteral, xdl.schema.ast.SymbolLiteral
+
+@StableContract public final data class xdl.schema.ast.MapType : xdl.schema.ast.TypeExpr
+  public constructor(key: xdl.schema.ast.TypeExpr, value: xdl.schema.ast.TypeExpr, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val endLoc: xdl.text.Loc
+  public final val key: xdl.schema.ast.TypeExpr
+  public open val loc: xdl.text.Loc
+  public final val value: xdl.schema.ast.TypeExpr
+  public final operator fun component1(): xdl.schema.ast.TypeExpr
+  public final operator fun component2(): xdl.schema.ast.TypeExpr
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.text.Loc
+  public final fun copy(key: xdl.schema.ast.TypeExpr = ..., value: xdl.schema.ast.TypeExpr = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.MapType
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.schema.ast.PackageDecl
+  @StableContract public final val name: xdl.schema.ast.QualifiedName
+
+@StableContract public sealed interface xdl.schema.ast.Predicate : xdl.schema.ast.SchemaNode
+  sealed subclasses: xdl.schema.ast.ComparisonPredicate, xdl.schema.ast.MatchesPredicate, xdl.schema.ast.RangeMembershipPredicate, xdl.schema.ast.SetMembershipPredicate
+
+@StableContract public enum class xdl.schema.ast.PrimitiveKind : kotlin.Enum<xdl.schema.ast.PrimitiveKind>
+  enum entries: Bool, Int, Float, String, Symbol
+
+@StableContract public final data class xdl.schema.ast.PrimitiveType : xdl.schema.ast.TypeExpr
+  public constructor(kind: xdl.schema.ast.PrimitiveKind, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val endLoc: xdl.text.Loc
+  public final val kind: xdl.schema.ast.PrimitiveKind
+  public open val loc: xdl.text.Loc
+  public final operator fun component1(): xdl.schema.ast.PrimitiveKind
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(kind: xdl.schema.ast.PrimitiveKind = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.PrimitiveType
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.PropertyDecl : xdl.schema.ast.SchemaNode
+  public constructor(docs: kotlin.collections.List<xdl.schema.ast.DocComment>, name: xdl.schema.ast.Identifier, type: xdl.schema.ast.TypeExpr, optional: kotlin.Boolean, default: xdl.schema.ast.LiteralValue?, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public final val default: xdl.schema.ast.LiteralValue?
+  public final val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val name: xdl.schema.ast.Identifier
+  public final val optional: kotlin.Boolean
+  public final val type: xdl.schema.ast.TypeExpr
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.DocComment>
+  public final operator fun component2(): xdl.schema.ast.Identifier
+  public final operator fun component3(): xdl.schema.ast.TypeExpr
+  public final operator fun component4(): kotlin.Boolean
+  public final operator fun component5(): xdl.schema.ast.LiteralValue?
+  public final operator fun component6(): xdl.text.Loc
+  public final operator fun component7(): xdl.text.Loc
+  public final fun copy(docs: kotlin.collections.List<xdl.schema.ast.DocComment> = ..., name: xdl.schema.ast.Identifier = ..., type: xdl.schema.ast.TypeExpr = ..., optional: kotlin.Boolean = ..., default: xdl.schema.ast.LiteralValue? = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.PropertyDecl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.schema.ast.QualifiedName
+  @StableContract public final val parts: kotlin.collections.List<xdl.schema.ast.Identifier>
+
+@StableContract public final data class xdl.schema.ast.RecordDecl : xdl.schema.ast.TopLevelDecl
+  public constructor(docs: kotlin.collections.List<xdl.schema.ast.DocComment>, name: xdl.schema.ast.Identifier, traits: kotlin.collections.List<xdl.schema.ast.TypeRef>, properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl>, loc: xdl.text.Loc, endLoc: xdl.text.Loc, closed: kotlin.Boolean = ...)
+  public final val closed: kotlin.Boolean
+  public open val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public open val name: xdl.schema.ast.Identifier
+  public final val properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl>
+  public final val traits: kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.DocComment>
+  public final operator fun component2(): xdl.schema.ast.Identifier
+  public final operator fun component3(): kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component4(): kotlin.collections.List<xdl.schema.ast.PropertyDecl>
+  public final operator fun component5(): xdl.text.Loc
+  public final operator fun component6(): xdl.text.Loc
+  public final operator fun component7(): kotlin.Boolean
+  public final fun copy(docs: kotlin.collections.List<xdl.schema.ast.DocComment> = ..., name: xdl.schema.ast.Identifier = ..., traits: kotlin.collections.List<xdl.schema.ast.TypeRef> = ..., properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., closed: kotlin.Boolean = ...): xdl.schema.ast.RecordDecl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.RefinedType : xdl.schema.ast.TypeExpr
+  public constructor(base: xdl.schema.ast.TypeExpr, predicate: xdl.schema.ast.Predicate, whereLoc: xdl.text.Loc, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public final val base: xdl.schema.ast.TypeExpr
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val predicate: xdl.schema.ast.Predicate
+  public final val whereLoc: xdl.text.Loc
+  public final operator fun component1(): xdl.schema.ast.TypeExpr
+  public final operator fun component2(): xdl.schema.ast.Predicate
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.text.Loc
+  public final operator fun component5(): xdl.text.Loc
+  public final fun copy(base: xdl.schema.ast.TypeExpr = ..., predicate: xdl.schema.ast.Predicate = ..., whereLoc: xdl.text.Loc = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.RefinedType
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.RootDecl : xdl.schema.ast.TopLevelDecl
+  public constructor(docs: kotlin.collections.List<xdl.schema.ast.DocComment>, name: xdl.schema.ast.Identifier, traits: kotlin.collections.List<xdl.schema.ast.TypeRef>, root: xdl.schema.ast.BodyBlock, loc: xdl.text.Loc, endLoc: xdl.text.Loc, closed: kotlin.Boolean = ...)
+  public final val closed: kotlin.Boolean
+  public open val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public open val name: xdl.schema.ast.Identifier
+  public final val root: xdl.schema.ast.BodyBlock
+  public final val traits: kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.DocComment>
+  public final operator fun component2(): xdl.schema.ast.Identifier
+  public final operator fun component3(): kotlin.collections.List<xdl.schema.ast.TypeRef>
+  public final operator fun component4(): xdl.schema.ast.BodyBlock
+  public final operator fun component5(): xdl.text.Loc
+  public final operator fun component6(): xdl.text.Loc
+  public final operator fun component7(): kotlin.Boolean
+  public final fun copy(docs: kotlin.collections.List<xdl.schema.ast.DocComment> = ..., name: xdl.schema.ast.Identifier = ..., traits: kotlin.collections.List<xdl.schema.ast.TypeRef> = ..., root: xdl.schema.ast.BodyBlock = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., closed: kotlin.Boolean = ...): xdl.schema.ast.RootDecl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.schema.ast.SchemaFile
+  @StableContract public final val decls: kotlin.collections.List<xdl.schema.ast.TopLevelDecl>
+  @StableContract public final val pkg: xdl.schema.ast.PackageDecl?
+
+@StableContract public final data class xdl.schema.ast.SetMembershipPredicate : xdl.schema.ast.Predicate
+  public constructor(values: kotlin.collections.List<xdl.schema.ast.LiteralValue>, inLoc: xdl.text.Loc, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val endLoc: xdl.text.Loc
+  public final val inLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val values: kotlin.collections.List<xdl.schema.ast.LiteralValue>
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.LiteralValue>
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final operator fun component4(): xdl.text.Loc
+  public final fun copy(values: kotlin.collections.List<xdl.schema.ast.LiteralValue> = ..., inLoc: xdl.text.Loc = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.SetMembershipPredicate
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.SymbolLiteral : xdl.schema.ast.LiteralValue
+  public constructor(value: kotlin.String, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val value: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(value: kotlin.String = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.SymbolLiteral
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.schema.ast.TopLevelDecl : xdl.schema.ast.SchemaNode
+  sealed subclasses: xdl.schema.ast.ExtensionDecl, xdl.schema.ast.RecordDecl, xdl.schema.ast.RootDecl, xdl.schema.ast.TraitDecl, xdl.schema.ast.TypeAliasDecl
+  public abstract val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public abstract val name: xdl.schema.ast.Identifier
+
+@StableContract public final data class xdl.schema.ast.TraitDecl : xdl.schema.ast.TopLevelDecl
+  public constructor(docs: kotlin.collections.List<xdl.schema.ast.DocComment>, name: xdl.schema.ast.Identifier, properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl>, loc: xdl.text.Loc, endLoc: xdl.text.Loc, closed: kotlin.Boolean = ...)
+  public final val closed: kotlin.Boolean
+  public open val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public open val name: xdl.schema.ast.Identifier
+  public final val properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl>
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.DocComment>
+  public final operator fun component2(): xdl.schema.ast.Identifier
+  public final operator fun component3(): kotlin.collections.List<xdl.schema.ast.PropertyDecl>
+  public final operator fun component4(): xdl.text.Loc
+  public final operator fun component5(): xdl.text.Loc
+  public final operator fun component6(): kotlin.Boolean
+  public final fun copy(docs: kotlin.collections.List<xdl.schema.ast.DocComment> = ..., name: xdl.schema.ast.Identifier = ..., properties: kotlin.collections.List<xdl.schema.ast.PropertyDecl> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ..., closed: kotlin.Boolean = ...): xdl.schema.ast.TraitDecl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.schema.ast.TypeAliasDecl : xdl.schema.ast.TopLevelDecl
+  public constructor(docs: kotlin.collections.List<xdl.schema.ast.DocComment>, name: xdl.schema.ast.Identifier, type: xdl.schema.ast.TypeExpr, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val docs: kotlin.collections.List<xdl.schema.ast.DocComment>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public open val name: xdl.schema.ast.Identifier
+  public final val type: xdl.schema.ast.TypeExpr
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.DocComment>
+  public final operator fun component2(): xdl.schema.ast.Identifier
+  public final operator fun component3(): xdl.schema.ast.TypeExpr
+  public final operator fun component4(): xdl.text.Loc
+  public final operator fun component5(): xdl.text.Loc
+  public final fun copy(docs: kotlin.collections.List<xdl.schema.ast.DocComment> = ..., name: xdl.schema.ast.Identifier = ..., type: xdl.schema.ast.TypeExpr = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.TypeAliasDecl
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public sealed interface xdl.schema.ast.TypeExpr : xdl.schema.ast.SchemaNode
+  sealed subclasses: xdl.schema.ast.ListType, xdl.schema.ast.MapType, xdl.schema.ast.PrimitiveType, xdl.schema.ast.RefinedType, xdl.schema.ast.TypeRef, xdl.schema.ast.UnionType
+
+@StableContract public final data class xdl.schema.ast.TypeRef : xdl.schema.ast.TypeExpr
+  public constructor(name: xdl.schema.ast.QualifiedName, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final val name: xdl.schema.ast.QualifiedName
+  public final operator fun component1(): xdl.schema.ast.QualifiedName
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(name: xdl.schema.ast.QualifiedName = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.TypeRef
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.schema.ast.UnionBranch
+  @StableContract public final val type: xdl.schema.ast.TypeExpr
+
+@StableContract public final data class xdl.schema.ast.UnionType : xdl.schema.ast.TypeExpr
+  public constructor(branches: kotlin.collections.List<xdl.schema.ast.UnionBranch>, loc: xdl.text.Loc, endLoc: xdl.text.Loc)
+  public final val branches: kotlin.collections.List<xdl.schema.ast.UnionBranch>
+  public open val endLoc: xdl.text.Loc
+  public open val loc: xdl.text.Loc
+  public final operator fun component1(): kotlin.collections.List<xdl.schema.ast.UnionBranch>
+  public final operator fun component2(): xdl.text.Loc
+  public final operator fun component3(): xdl.text.Loc
+  public final fun copy(branches: kotlin.collections.List<xdl.schema.ast.UnionBranch> = ..., loc: xdl.text.Loc = ..., endLoc: xdl.text.Loc = ...): xdl.schema.ast.UnionType
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String

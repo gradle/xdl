@@ -1,0 +1,71 @@
+# Variants of three configuration examples of the root `README.md`, one per scenario, in the sections "Traits",
+# "Gradle Version Catalogs" and "Java Library With Dependencies". No test compares them with those examples.
+
+- name: webApp full
+  source: |
+    webApp {
+      javaVersion 17
+      hotReload {
+        reloadDelayMs 200
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "webApp" @1:1
+        Property "javaVersion" @2:3
+          IntValue 17 @2:15
+        Property "hotReload" @3:3
+          Record @3:13
+            Property "reloadDelayMs" @4:5
+              IntValue 200 @4:19
+
+- name: version catalog excerpt
+  source: |
+    versionCatalog {
+      versions [
+        groovy: "3.0.9",
+      ]
+      libraries [
+        acme1: "com.acme:lib:1.0",
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "versionCatalog" @1:1
+        Property "versions" @2:3
+          Map @2:12
+            Entry @3:5
+              key:
+                IdentifierValue "groovy" @3:5
+              value:
+                StringValue "3.0.9" @3:13
+        Property "libraries" @5:3
+          Map @5:13
+            Entry @6:5
+              key:
+                IdentifierValue "acme1" @6:5
+              value:
+                StringValue "com.acme:lib:1.0" @6:12
+
+- name: javaLib mini
+  source: |
+    javaLib {
+      javaVersion 8
+      dependencies {
+        implementation [
+          :libs.tooling,
+          "com.acme:core:1.0",
+        ]
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "javaLib" @1:1
+        Property "javaVersion" @2:3
+          IntValue 8 @2:15
+        Property "dependencies" @3:3
+          Record @3:16
+            Property "implementation" @4:5
+              List @4:20
+                SymbolValue :libs.tooling @5:7
+                StringValue "com.acme:core:1.0" @6:7

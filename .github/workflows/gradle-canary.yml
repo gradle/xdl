@@ -1,0 +1,149 @@
+# Whether the head of this repository breaks gradle/gradle, reported before a release is cut. The job builds the
+# gradle/gradle branch of the XDL integration with `--include-build` against a checkout of this repository, and runs
+# the XDL checks of that build. A failure follows from a change of either repository since the last run. A change here
+# that fails it needs a plan on the Gradle side before the next release (`contributing/releasing.md`, step 1).
+#
+# The workflow runs on a schedule and on demand, and never on a pull request or a push, so it gates no merge.
+#
+# The checkouts of the two builds are siblings under `$GITHUB_WORKSPACE`, `xdl` and `gradle`. The gradle/gradle build
+# takes the project of each published module of this checkout in place of its `org.gradle.xdl` module, and reads no
+# staging repository. What the composite checks, and what only the staging repository checks, are in
+# `platforms/dsl/docs/xdl/gradle-scripting-language.md` §8 of gradle/gradle, "Building against an XDL checkout".
+
+name: gradle-canary
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new run cancels the run in progress, since each run builds gradle/gradle.
+concurrency:
+  group: gradle-canary
+  cancel-in-progress: true
+
+env:
+  # The gradle/gradle branch that carries the XDL integration.
+  #
+  # TODO: Point at `release` when the integration is merged into it.
+  GRADLE_BRANCH: bamboo/xdl-integration/i
+
+jobs:
+  gradle-canary:
+    name: gradle/gradle against the head of XDL
+    # In a public repository, `ubuntu-latest` has 4 CPUs and 16 GB of memory.
+    #
+    # Deliberate: not a runner of 2 CPUs and 8 GB, such as `ubuntu-latest` in a private repository. The daemon of the
+    # gradle/gradle build has a heap of 3.3 GB, and with its workers the build would run out of memory there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      # The arguments of each invocation of the gradle/gradle build. `fromEnv` names the JDKs of `setup_java`.
+      COMPOSITE_ARGS: >-
+        --include-build ../xdl
+        -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_25_X64
+        --no-daemon --stacktrace
+    steps:
+      # The gradle/gradle checkout, its build and the scratch files of `forkingIntegTest` use nearly as much disk as the
+      # root volume of the runner has free, about 14 GB (measurement not recorded). This step frees about 25 to 30 GB
+      # more (measurement not recorded).
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/share/swift 2>/dev/null || true
+          sudo docker image prune --all --force 2>/dev/null || true
+          df -h /
+
+      - name: Check out XDL
+        uses: actions/checkout@v4
+        with:
+          path: xdl
+
+      - name: Check out gradle/gradle
+        uses: actions/checkout@v4
+        with:
+          repository: gradle/gradle
+          ref: ${{ env.GRADLE_BRANCH }}
+          path: gradle
+          # One commit is enough. The version of the gradle/gradle build is in its `version.txt`.
+          fetch-depth: 1
+
+      # The rule of the comment at `kotlin` in `gradle/libs.versions.toml`. The checks below can pass with a newer Kotlin
+      # here, since gradle/gradle resolves the Kotlin standard library at its own pin.
+      - name: Check that the Kotlin of XDL is no newer than the pin of gradle/gradle
+        id: kotlin_version
+        run: |
+          xdl=$(sed -n 's/^kotlin = "\([^"]*\)"$/\1/p' xdl/gradle/libs.versions.toml)
+          pinned=$(sed -n 's/^kotlin = "\([^"!]*\)!*"$/\1/p' gradle/gradle/dependency-management/distribution.versions.toml)
+          if [ -z "$xdl" ] || [ -z "$pinned" ]; then
+            echo "::error::The step finds no Kotlin version in xdl/gradle/libs.versions.toml ('$xdl') or in gradle/gradle/dependency-management/distribution.versions.toml ('$pinned')."
+            exit 1
+          fi
+          # `sort -V` sorts a version with `~` before the same version without it, so `2.5.0~RC` before `2.5.0`.
+          newest=$(printf '%s\n' "${xdl//-/\~}" "${pinned//-/\~}" | sort -V | tail -n 1)
+          if [ "$xdl" != "$pinned" ] && [ "$newest" = "${xdl//-/\~}" ]; then
+            echo "::error::XDL compiles with Kotlin $xdl, which is newer than Kotlin $pinned, the pin of gradle/gradle on $GRADLE_BRANCH. The published modules then need a newer Kotlin standard library than the Gradle distribution has. Set kotlin in gradle/libs.versions.toml no newer than $pinned, by the rule of its comment."
+            exit 1
+          fi
+          echo "XDL compiles with Kotlin $xdl, and gradle/gradle on $GRADLE_BRANCH pins Kotlin $pinned."
+
+      # The JDK 25 of `gradle/gradle-daemon-jvm.properties` of gradle/gradle runs the wrapper and the daemon. It is the
+      # last version of the list, which becomes `JAVA_HOME`. The build of this repository compiles with the JDK 17 of
+      # `JvmToolchain.kt`. The toolchain resolver of gradle/gradle downloads the JDK 8 of its Java 8 modules, as in its
+      # own workflows.
+      #
+      # Deliberate: the job installs the JDK 17, and does not leave it to the toolchain resolver of gradle/gradle. The
+      # build of this repository declares no resolver that downloads a toolchain.
+      - name: Set up JDK 17 and 25
+        id: setup_java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+
+      # Without a Develocity access key, which this repository does not have, the gradle/gradle build publishes no Build
+      # Scan and pushes nothing to its remote build cache.
+      - name: Set up Gradle
+        id: setup_gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # The coverage check of `@StableContract` (`docs/specs/stable-contract.md` §3.2).
+      - name: Coverage of @StableContract
+        id: coverage
+        working-directory: gradle
+        run: ./gradlew :xdl-integ-tests:checkXdlStableContractCoverage $COMPOSITE_ARGS
+
+      # The unit tests of the XDL projects of gradle/gradle, those of step 5 of "Taking a new XDL version" in its §8.
+      - name: Unit tests of the XDL projects
+        id: unit_tests
+        if: ${{ !cancelled() && steps.setup_gradle.outcome == 'success' }}
+        working-directory: gradle
+        run: >
+          ./gradlew
+          :xdl-runtime:test :xdl-provider:test :xdl-plugins:test :xdl-tooling-builders:test
+          :xdl-sync:test :xdl-lsp-extension:test :xdl-skills:test :xdl-benchmark:test
+          --continue $COMPOSITE_ARGS
+
+      # The integration tests of the `.gradle.xdl` scripts and of the tools of the distribution, which the task runs
+      # against a distribution that it builds first.
+      - name: Integration tests of the distribution
+        id: integ_tests
+        if: ${{ !cancelled() && steps.setup_gradle.outcome == 'success' }}
+        working-directory: gradle
+        run: ./gradlew :xdl-integ-tests:forkingIntegTest $COMPOSITE_ARGS
+
+      - name: Upload the reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-canary-reports
+          path: |
+            gradle/**/build/reports/tests/
+            gradle/platforms/dsl/xdl-integ-tests/build/xdl-stable-contract/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,65 @@
+# The format of a string, raw (`r"…"`) or regular, in both languages (`docs/specs/canonical-format.md` §6.1).
+
+cases:
+  - name: regular string in xdls default
+    lang: xdls
+    input: |
+      root T {
+        t {
+          name: String = "hello"
+        }
+      }
+    output: |
+      root T {
+        t {
+          name: String = "hello"
+        }
+      }
+
+  - name: raw string in xdls default
+    lang: xdls
+    input: |
+      root T {
+        t {
+          path: String = r"C:\Users\bob"
+        }
+      }
+    output: |
+      root T {
+        t {
+          path: String = r"C:\Users\bob"
+        }
+      }
+
+  - name: regular string in xdl property value
+    lang: xdl
+    input: |
+      t {
+        name "hello"
+      }
+    output: |
+      t {
+        name "hello"
+      }
+
+  - name: raw string in xdl property value
+    lang: xdl
+    input: |
+      t {
+        path r"C:\Users\bob"
+      }
+    output: |
+      t {
+        path r"C:\Users\bob"
+      }
+
+  - name: escaped quotes in regular string preserve escape form
+    lang: xdl
+    input: |
+      t {
+        msg "say \"hi\""
+      }
+    output: |
+      t {
+        msg "say \"hi\""
+      }

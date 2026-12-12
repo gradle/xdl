@@ -1,0 +1,7 @@
+{
+  "name": "xdl-lang",
+  "version": "0.3.0",
+  "description": "Author, read, and modify XDL schema (.xdls) and configuration (.xdl) files, with live validation via the xdl language server.",
+  "author": { "name": "Gradle Build Tool" },
+  "keywords": ["xdl", "xdls", "gradle", "configuration", "schema", "lsp"]
+}

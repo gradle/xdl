@@ -1,0 +1,433 @@
+# See `docs/specs/extension-targets.md` §4.
+
+valid:
+  - name: a closed root evaluates normally
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          closed root T {
+            t {
+              name: String
+              port: Int = 8080
+            }
+          }
+    config: |
+      t {
+        name "app"
+      }
+    definition: |
+      t (root T)
+        name: String = "app" (config)
+        port: Int = 8080 (default)
+
+  - name: a closed root still merges its with-clause trait's properties
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M {
+            m: Int = 1
+          }
+
+          closed root T with M {
+            t {
+              name: String
+            }
+          }
+    config: |
+      t {
+        name "app"
+        m 5
+      }
+    definition: |
+      t (root T)
+        name: String = "app" (config)
+        m: Int = 5 (config)
+
+  - name: a closed record value evaluates normally
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              r: R
+            }
+          }
+
+          closed record R {
+            x: Int = 1
+          }
+    config: |
+      t {
+        r {
+        }
+      }
+    definition: |
+      t (root T)
+        r: R (config)
+          x: Int = 1 (default)
+
+  - name: a closed extension body evaluates normally
+    # The scenario "activating an extension inside a closed extension body is an unknown property" shows that no
+    # extension applies to its body.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          root T with M {
+            t {
+            }
+          }
+
+          closed extension E for M {
+            e {
+              v: Int = 2
+            }
+          }
+    config: |
+      t {
+        e {
+        }
+      }
+    definition: |
+      t (root T)
+        e (extension E)
+          v: Int = 2 (default)
+
+  - name: a closed union branch drops the extension block name from its acceptable keys
+    # See `docs/specs/extension-targets.md` §3.6.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          closed record A with M {
+            a: Int?
+          }
+
+          record B with M {
+            b: Int?
+          }
+
+          extension E for M {
+            e {
+              v: Int
+            }
+          }
+
+          type U = A | B
+
+          root T {
+            t {
+              u: U
+            }
+          }
+    config: |
+      t {
+        u {
+          e {
+            v 1
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        u: U = B (config)
+          e (extension E)
+            v: Int = 1 (config)
+
+  - name: a block name collision on a closed carrier's trait warns nowhere
+    # No scope has both extensions (`build` in `RegistryBuilder.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          closed root T with M {
+            t {
+            }
+          }
+
+          extension E1 for M {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for M {
+            shared {
+              b: Int = 2
+            }
+          }
+    config: |
+      t {
+      }
+    definition: |
+      t (root T)
+
+  - name: the same block name collision on an open carrier warns
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          root T with M {
+            t {
+            }
+          }
+
+          extension E1 for M {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for M {
+            shared {
+              b: Int = 2
+            }
+          }
+    config: |
+      t {
+      }
+    definition: |
+      t (root T)
+    warnings: |
+      schema.xdls:8:1:in root 'T': extensions 'E1' and 'E2' (declared at schema.xdls:14:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+
+invalid:
+  # region Activation in a closed body
+  # See `applicabilityFailureReason` in `SchemaRegistry.kt`.
+
+  - name: activating an extension inside a closed root is an unknown property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          closed root T with M {
+            t {
+            }
+          }
+
+          extension E for M {
+            e {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        e {
+        }
+      }
+    evalErrors: |
+      config:2:3:unknown property 'e'; extension 'E' cannot be activated on closed root 'T'
+
+  - name: activating an extension inside a closed record is an unknown property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          root T {
+            t {
+              r: R
+            }
+          }
+
+          closed record R with M {
+            x: Int?
+          }
+
+          extension E for M {
+            e {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        r {
+          e {
+          }
+        }
+      }
+    evalErrors: |
+      config:3:5:unknown property 'e'; extension 'E' cannot be activated on closed record 'R'
+
+  - name: activating an extension inside a closed extension body is an unknown property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait X
+          trait Y
+
+          root T with X {
+            t {
+            }
+          }
+
+          closed extension Outer with Y for X {
+            outer {
+            }
+          }
+
+          extension Inner for Y {
+            inner {
+              v: Int?
+            }
+          }
+    config: |
+      t {
+        outer {
+          inner {
+          }
+        }
+      }
+    evalErrors: |
+      config:3:5:unknown property 'inner'; extension 'Inner' cannot be activated on closed extension 'Outer'
+  # endregion
+
+  # region A closed target
+  # See `resolveExtensionTargetRef` in `RegistryBuilder.kt`.
+
+  - name: an extension for a closed root is a build error at the ref
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          closed root ClosedT {
+            ct {
+            }
+          }
+
+          extension E for ClosedT {
+            e {
+              v: Int?
+            }
+          }
+
+          root T {
+            t {
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:6:17:'ClosedT' is closed and cannot be extended
+
+  - name: an extension for a closed record is a build error at the ref
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          closed record ClosedR {
+            x: Int?
+          }
+
+          extension E for ClosedR {
+            e {
+              v: Int?
+            }
+          }
+
+          root T {
+            t {
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:5:17:'ClosedR' is closed and cannot be extended
+
+  - name: an extension for a closed extension is a build error at the ref
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          closed extension Outer for T {
+            outer {
+            }
+          }
+
+          extension Inner for Outer {
+            inner {
+              v: Int?
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:11:21:'Outer' is closed and cannot be extended
+
+  - name: an extension for a closed trait is a build error at the ref
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          closed trait ClosedX
+
+          extension E for ClosedX {
+            e {
+              v: Int?
+            }
+          }
+
+          root T with ClosedX {
+            t {
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:17:'ClosedX' is closed and cannot be an extension target
+  # endregion
+
+  # region Suggestions beside a closed declaration
+  # See `docs/specs/schema-registry.md` §5.2.
+
+  - name: a for-target typo does not suggest a closed root
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          closed root Hooked {
+            hooked {
+            }
+          }
+
+          extension E for Hookd {
+            e {
+              v: Int?
+            }
+          }
+
+          root T {
+            t {
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:6:17:unresolved reference 'Hookd'
+
+  - name: a with-clause typo does suggest a closed trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          closed trait Hooked
+
+          root T with Hookd {
+            t {
+            }
+          }
+    config: |
+      t {
+      }
+    buildErrors: |
+      schema.xdls:3:13:unresolved reference 'Hookd'; did you mean 'Hooked'?
+  # endregion

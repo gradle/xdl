@@ -1,0 +1,365 @@
+# See `README.md`, "Refinement Types".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        type Port = Int where it in 1..65535
+        type PackageName = String where it matches r"[a-z][a-z0-9-]*"
+        type Mode = Symbol where it in [:on, :off, :auto]
+        type ShortName = String where length in 1..32
+        type Positive = Int where it > 0
+
+        root Server {
+          server {
+            port: Port = 8080
+            packageName: PackageName
+            mode: Mode = :on
+            name: ShortName
+            connections: Positive
+          }
+        }
+
+valid:
+  - name: all refinements satisfied
+    config: |
+      server {
+        port 80
+        packageName "com-acme"
+        mode :auto
+        name "alpha"
+        connections 100
+      }
+    definition: |
+      server (root Server)
+        port: Port = 80 (config)
+        packageName: PackageName = "com-acme" (config)
+        mode: Mode = :auto (config)
+        name: ShortName = "alpha" (config)
+        connections: Positive = 100 (config)
+
+  - name: refinement-typed default applied when config omits the property
+    config: |
+      server {
+        packageName "x"
+        name "n"
+        connections 1
+      }
+    definition: |
+      server (root Server)
+        port: Port = 8080 (default)
+        packageName: PackageName = "x" (config)
+        mode: Mode = :on (default)
+        name: ShortName = "n" (config)
+        connections: Positive = 1 (config)
+
+  - name: range boundaries (inclusive)
+    config: |
+      server {
+        port 1
+        packageName "a"
+        name "1"
+        connections 1
+      }
+    definition: |
+      server (root Server)
+        port: Port = 1 (config)
+        packageName: PackageName = "a" (config)
+        mode: Mode = :on (default)
+        name: ShortName = "1" (config)
+        connections: Positive = 1 (config)
+
+  - name: union with refinement branch over a different primitive kind picks the right branch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type RejectAll = Symbol where it == :reject-all
+          type VersionNotation = String | RejectAll
+
+          root VersionCatalog {
+            versionCatalog {
+              versions: [String: VersionNotation]
+            }
+          }
+    config: |
+      versionCatalog {
+        versions [
+          groovy: "1.0"
+          spring: :reject-all
+        ]
+      }
+    definition: |
+      versionCatalog (root VersionCatalog)
+        versions: [String: VersionNotation] (config)
+          "groovy": String = "1.0"
+          "spring": RejectAll = :reject-all
+
+  - name: refinement-typed map key with identifier promotion satisfies the predicate
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type ShortKey = String where length in 1..16
+
+          root VersionCatalog {
+            versionCatalog {
+              versions: [ShortKey: String]
+            }
+          }
+    config: |
+      versionCatalog {
+        versions [
+          groovy: "1.0"
+        ]
+      }
+    definition: |
+      versionCatalog (root VersionCatalog)
+        versions: [ShortKey: String] (config)
+          "groovy": "1.0"
+
+  - name: upper range bound (inclusive)
+    config: |
+      server {
+        port 65535
+        packageName "z"
+        name "12345678901234567890123456789012"
+        connections 1
+      }
+    definition: |
+      server (root Server)
+        port: Port = 65535 (config)
+        packageName: PackageName = "z" (config)
+        mode: Mode = :on (default)
+        name: ShortName = "12345678901234567890123456789012" (config)
+        connections: Positive = 1 (config)
+
+  - name: union with refinement branch applies a satisfying schema default
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Small = Int where it in 0..10
+          type U = Small | String
+
+          root T {
+            t {
+              x: U = 5
+            }
+          }
+    config: |
+      t {
+      }
+    definition: |
+      t (root T)
+        x: U = Small 5 (default)
+
+  - name: union with refinement branch still accepts a config value
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Small = Int where it in 0..10
+          type U = Small | String
+
+          root T {
+            t {
+              x: U = 5
+            }
+          }
+    config: |
+      t {
+        x 7
+      }
+    definition: |
+      t (root T)
+        x: U = Small 7 (config)
+
+  - name: a defaulted union branch matches the config-supplied one
+    # See `bind` in `DefaultLiteral.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Port = Int where it in 1..65535
+          type V = Bool | Port
+
+          root T {
+            t {
+              defaulted: V = 8080
+              explicit: V = 8080
+            }
+          }
+    config: |
+      t {
+        explicit 8080
+      }
+    definition: |
+      t (root T)
+        defaulted: V = Port 8080 (default)
+        explicit: V = Port 8080 (config)
+
+  - name: a safe quantified alternation refinement is accepted and matched
+    # See `SafeRegexLint`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type Word = String where it matches "(foo|bar)+"
+          root T {
+            t {
+              w: Word
+            }
+          }
+    config: |
+      t {
+        w "foobarfoo"
+      }
+    definition: |
+      t (root T)
+        w: Word = "foobarfoo" (config)
+
+invalid:
+  - name: range membership violated (below lower bound)
+    config: |
+      server {
+        port 0
+        packageName "x"
+        name "n"
+        connections 1
+      }
+    evalErrors: |
+      config:2:8:value does not satisfy refinement 'Port': expected it in 1..65535; did you mean '1'?
+    partialDefinition: |
+      server (root Server)
+        packageName: PackageName = "x" (config)
+        mode: Mode = :on (default)
+        name: ShortName = "n" (config)
+        connections: Positive = 1 (config)
+
+  - name: range membership violated (above upper bound)
+    config: |
+      server {
+        port 70000
+        packageName "x"
+        name "n"
+        connections 1
+      }
+    evalErrors: |
+      config:2:8:value does not satisfy refinement 'Port': expected it in 1..65535; did you mean '65535'?
+
+  - name: regex refinement violated (uppercase letter)
+    config: |
+      server {
+        port 80
+        packageName "Foo"
+        name "n"
+        connections 1
+      }
+    evalErrors: |
+      config:3:15:value does not satisfy refinement 'PackageName': expected it to match "[a-z][a-z0-9-]*"
+
+  - name: set membership violated
+    config: |
+      server {
+        port 80
+        packageName "x"
+        mode :other
+        name "n"
+        connections 1
+      }
+    evalErrors: |
+      config:4:8:value does not satisfy refinement 'Mode': expected it in [:on, :off, :auto]
+
+  - name: length refinement violated (empty)
+    config: |
+      server {
+        port 80
+        packageName "x"
+        name ""
+        connections 1
+      }
+    evalErrors: |
+      config:4:8:value does not satisfy refinement 'ShortName': expected length in 1..32
+
+  - name: length refinement violated (too long)
+    config: |
+      server {
+        port 80
+        packageName "x"
+        name "thisstringismorethanthirtytwocharacters"
+        connections 1
+      }
+    evalErrors: |
+      config:4:8:value does not satisfy refinement 'ShortName': expected length in 1..32
+
+  - name: comparison refinement violated
+    config: |
+      server {
+        port 80
+        packageName "x"
+        name "n"
+        connections 0
+      }
+    evalErrors: |
+      config:5:15:value does not satisfy refinement 'Positive': expected it > 0
+
+  - name: set membership typo (single Damerau-Levenshtein transposition) suggests the closest member
+    config: |
+      server {
+        port 80
+        packageName "x"
+        mode :no
+        name "n"
+        connections 1
+      }
+    evalErrors: |
+      config:4:8:value does not satisfy refinement 'Mode': expected it in [:on, :off, :auto]; did you mean ':on'?
+
+  - name: refinement-typed map key fails predicate after identifier promotion
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type CapStart = String where it matches r"^[A-Z]"
+
+          root VersionCatalog {
+            versionCatalog {
+              versions: [CapStart: String]
+            }
+          }
+    config: |
+      versionCatalog {
+        versions [
+          groovy: "1.0"
+        ]
+      }
+    evalErrors: |
+      config:3:5:value does not satisfy refinement 'CapStart': expected it to match "^[A-Z]"
+
+  - name: union with refinement branch rejects a kind-matching value that fails the predicate
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          type RejectAll = Symbol where it == :reject-all
+          type VersionNotation = String | RejectAll
+
+          root VersionCatalog {
+            versionCatalog {
+              versions: [String: VersionNotation]
+            }
+          }
+    config: |
+      versionCatalog {
+        versions [
+          spring: :something-else
+        ]
+      }
+    evalErrors: |
+      config:3:13:value of type Symbol does not match union [String, RejectAll]
+
+  - name: set membership typo (one-edit distance) suggests :auto
+    config: |
+      server {
+        port 80
+        packageName "x"
+        mode :auot
+        name "n"
+        connections 1
+      }
+    evalErrors: |
+      config:4:8:value does not satisfy refinement 'Mode': expected it in [:on, :off, :auto]; did you mean ':auto'?
+

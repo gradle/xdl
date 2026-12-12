@@ -1,0 +1,275 @@
+# Qualified heads, block heads with a dotted component such as `a.Dep { … }` (`QualifiedName` in `:xdl-data`;
+# `docs/specs/defaults-as-typed-data.md` §3.1). Each of the three paths on which the parser reads a head has scenarios
+# (`parseHead` in `:xdl-data`). The parser reads a first list element and a map key as a `Candidate` in `:xdl-data`, and
+# a later element and a map value directly as values.
+
+- name: qualified head at top level
+  source: |
+    a.Dep {
+      version "1"
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a.Dep" @1:1
+        Property "version" @2:3
+          StringValue "1" @2:11
+
+- name: qualified head on a subsequent top-level body
+  source: |
+    foo {
+    }
+    a.b.Dep {
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+      Body "a.b.Dep" @3:1
+
+- name: qualified head at value position
+  source: |
+    foo {
+      p a.Dep {
+        x 1
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "p" @2:3
+          TypedRecord "a.Dep" @2:5
+            Property "x" @3:5
+              IntValue 1 @3:7
+
+- name: qualified head as the first list element
+  source: |
+    settings {
+      defaults [
+        a.Dep { version "1" }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "a.Dep" @3:5
+              Property "version" @3:13
+                StringValue "1" @3:21
+
+- name: qualified head as a later list element
+  source: |
+    settings {
+      defaults [
+        Dep { version "1" }
+        a.Dep { version "2" }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "defaults" @2:3
+          List @2:12
+            TypedRecord "Dep" @3:5
+              Property "version" @3:11
+                StringValue "1" @3:19
+            TypedRecord "a.Dep" @4:5
+              Property "version" @4:13
+                StringValue "2" @4:21
+
+- name: qualified head as a map value
+  source: |
+    settings {
+      presets [
+        fast: a.Dep { version "1" }
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "settings" @1:1
+        Property "presets" @2:3
+          Map @2:11
+            Entry @3:5
+              key:
+                IdentifierValue "fast" @3:5
+              value:
+                TypedRecord "a.Dep" @3:11
+                  Property "version" @3:19
+                    StringValue "1" @3:27
+
+- name: compound head with qualified components
+  source: |
+    a.T & b.U {
+      x 1
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a.T" "b.U" @1:1
+        Property "x" @2:3
+          IntValue 1 @2:5
+
+- name: compound head mixing qualified and bare components
+  source: |
+    a.T & U {
+      x 1
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a.T" "U" @1:1
+        Property "x" @2:3
+          IntValue 1 @2:5
+
+- name: qualified components across a newline after the ampersand
+  source: |
+    a.T &
+      b.U {
+      x 1
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a.T" "b.U" @1:1
+        Property "x" @3:3
+          IntValue 1 @3:5
+
+- name: hyphenated package and name segments
+  source: |
+    my-pkg.my-dep {
+      x 1
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "my-pkg.my-dep" @1:1
+        Property "x" @2:3
+          IntValue 1 @2:5
+
+- name: doc comment on a qualified top-level head
+  source: |
+    /// A qualified body.
+    a.Dep {
+      version "1"
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "a.Dep" @2:1
+        docs:
+          Doc @1:1
+            | A qualified body.
+        Property "version" @3:3
+          StringValue "1" @3:11
+
+- name: doc comment on a qualified typed record
+  source: |
+    foo {
+      /// The dependency.
+      p a.Dep {
+        x 1
+      }
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "p" @3:3
+          docs:
+            Doc @2:3
+              | The dependency.
+          TypedRecord "a.Dep" @3:5
+            Property "x" @4:5
+              IntValue 1 @4:7
+
+- name: qualified head as a map key
+  # No key type accepts this key (`README.md`, "Map Types").
+  source: |
+    foo {
+      m [
+        a.K { x 1 }: 2
+      ]
+    }
+  ast: |
+    ConfigFile @1:1
+      Body "foo" @1:1
+        Property "m" @2:3
+          Map @2:5
+            Entry @3:5
+              key:
+                TypedRecord "a.K" @3:5
+                  Property "x" @3:11
+                    IntValue 1 @3:13
+              value:
+                IntValue 2 @3:18
+
+# region Errors
+- name: trailing dot in a head
+  source: |
+    a. {
+      x 1
+    }
+  errors: |
+    config:1:4:expected identifier after '.'
+
+- name: qualified head with no block
+  # A qualified head on a top-level body, whose error is that of the missing `{`, unlike at a value position; see
+  # `failDottedValue` in `:xdl-data`.
+  source: |
+    a.Dep
+  errors: |
+    config:2:1:expected '{' after body name
+
+- name: qualified head at value position with no block
+  # A qualified name with no `{` after it at a value position, in this scenario and the next five; see
+  # `failDottedValue` in `:xdl-data`.
+  source: |
+    foo {
+      p a.Dep 1
+    }
+  errors: |
+    config:2:5:unexpected qualified name 'a.Dep'; quote it for a string value ("a.Dep") or open a block after it ('a.Dep {...}')
+
+- name: unquoted dotted property value
+  source: |
+    project {
+      group org.example
+    }
+  errors: |
+    config:2:9:unexpected qualified name 'org.example'; quote it for a string value ("org.example") or open a block after it ('org.example {...}')
+
+- name: unquoted dotted value as the first list element
+  source: |
+    project {
+      deps [org.example]
+    }
+  errors: |
+    config:2:9:unexpected qualified name 'org.example'; quote it for a string value ("org.example") or open a block after it ('org.example {...}')
+
+- name: unquoted dotted value as a later list element
+  source: |
+    project {
+      deps ["com.acme", org.example]
+    }
+  errors: |
+    config:2:21:unexpected qualified name 'org.example'; quote it for a string value ("org.example") or open a block after it ('org.example {...}')
+
+- name: unquoted dotted map key
+  source: |
+    foo {
+      versions [org.slf4j: "2.0"]
+    }
+  errors: |
+    config:2:13:unexpected qualified name 'org.slf4j'; quote it for a string value ("org.slf4j") or open a block after it ('org.slf4j {...}')
+
+- name: unquoted dotted map key after the first entry
+  source: |
+    foo {
+      versions [junit: "5", org.slf4j: "2.0"]
+    }
+  errors: |
+    config:2:25:unexpected qualified name 'org.slf4j'; quote it for a string value ("org.slf4j") or open a block after it ('org.slf4j {...}')
+
+- name: compound head with qualified components and no block
+  # See `failDottedValue` in `:xdl-data`. The scenario "compound head without a body inside a list" in
+  # `compound-heads.yaml` has bare components.
+  source: |
+    foo {
+      p a.T & b.U 1
+    }
+  errors: |
+    config:2:15:expected '{' after 'a.T & b.U'
+# endregion

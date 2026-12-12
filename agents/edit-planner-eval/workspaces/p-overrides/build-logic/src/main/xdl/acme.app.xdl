@@ -1,0 +1,10 @@
+// The build's convention plugin: every application listens on 9090 and is tagged p and q.
+plugin {
+  displayName "App conventions"
+  defaults [
+    app {
+      port 9090
+      tags ["p", "q"]
+    }
+  ]
+}

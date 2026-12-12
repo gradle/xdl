@@ -1,0 +1,4 @@
+// The documentation site.
+app {
+  labels ["a", "b", "c"]
+}

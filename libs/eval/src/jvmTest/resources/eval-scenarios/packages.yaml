@@ -1,0 +1,278 @@
+# See `README.md`, "Packages", and `docs/specs/schema-registry.md` §4.
+
+valid:
+  - name: cross-package extension activation via import
+    schemas:
+      - documentName: core.xdls
+        schema: |
+          package org.gradle.jvm.dsl
+
+          root JavaLibrary with JavaComponent {
+            javaLib {
+            }
+          }
+
+          trait JavaComponent {
+            javaVersion: Int
+          }
+      - documentName: deps.xdls
+        schema: |
+          package org.gradle.jvm.deps
+
+          import org.gradle.jvm.dsl
+
+          extension Dependencies for JavaComponent {
+            dependencies {
+              api: [String]?
+            }
+          }
+    config: |
+      javaLib {
+        javaVersion 17
+        dependencies {
+          api ["x"]
+        }
+      }
+    definition: |
+      javaLib (root JavaLibrary)
+        javaVersion: Int = 17 (config)
+        dependencies (extension Dependencies)
+          api: [String] (config)
+            "x"
+
+  - name: multi-part qname resolves absolutely without import
+    schemas:
+      - documentName: core.xdls
+        schema: |
+          package org.example
+
+          record SomeRecord {
+            x: Int
+          }
+      - documentName: app.xdls
+        schema: |
+          package myapp
+
+          root T {
+            body {
+              p: org.example.SomeRecord
+            }
+          }
+    config: |
+      body {
+        p {
+          x 42
+        }
+      }
+    definition: |
+      body (root T)
+        p: SomeRecord (config)
+          x: Int = 42 (config)
+
+  - name: current-package wins over imported same-name record
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Foo {
+            x: Int
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          import a
+
+          record Foo {
+            y: String
+          }
+
+          root T {
+            body {
+              p: Foo
+            }
+          }
+    config: |
+      body {
+        p {
+          y "hello"
+        }
+      }
+    definition: |
+      body (root T)
+        p: Foo (config)
+          y: String = "hello" (config)
+
+  - name: duplicate import of the same package warns, not halts
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Foo {
+            x: Int
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          import a
+          import a
+
+          root T {
+            body {
+              p: Foo
+            }
+          }
+    config: |
+      body {
+        p {
+          x 1
+        }
+      }
+    definition: |
+      body (root T)
+        p: Foo (config)
+          x: Int = 1 (config)
+    warnings: |
+      b.xdls:4:1:duplicate import of package 'a'; first imported at b.xdls:3:1
+
+  - name: two different package imports both resolve
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Foo {
+            x: Int
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          record Bar {
+            y: String
+          }
+      - documentName: c.xdls
+        schema: |
+          package c
+
+          import a
+          import b
+
+          root T {
+            body {
+              p: Foo
+              q: Bar
+            }
+          }
+    config: |
+      body {
+        p {
+          x 1
+        }
+        q {
+          y "hi"
+        }
+      }
+    definition: |
+      body (root T)
+        p: Foo (config)
+          x: Int = 1 (config)
+        q: Bar (config)
+          y: String = "hi" (config)
+
+invalid:
+  - name: R5 — same simple name in two imported packages
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Foo {
+            x: Int
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          record Foo {
+            y: String
+          }
+      - documentName: c.xdls
+        schema: |
+          package c
+
+          import a
+          import b
+
+          root T {
+            body {
+              p: Foo
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      c.xdls:8:8:ambiguous reference 'Foo'; defined in 'a', 'b'
+
+  - name: R4 — cross-package reference without import
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package a
+
+          record Foo {
+            x: Int
+          }
+      - documentName: b.xdls
+        schema: |
+          package b
+
+          root T {
+            body {
+              p: Foo
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      b.xdls:5:8:unresolved reference 'Foo'
+
+  - name: R11 — imported package is not defined
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package a
+
+          import nonexistent
+
+          root T {
+            body {
+              p: Int
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:1:imported package 'nonexistent' is not defined
+
+  - name: R11 — a duplicated undefined import errors as undefined, at the first import
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package a
+
+          import nonexistent
+          import nonexistent
+
+          root T {
+            body {
+              p: Int
+            }
+          }
+    config: |
+      body {}
+    buildErrors: |
+      schema.xdls:3:1:imported package 'nonexistent' is not defined

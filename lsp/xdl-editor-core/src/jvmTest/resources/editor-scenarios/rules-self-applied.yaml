@@ -1,0 +1,30 @@
+# A document whose rules reach its own instance, as a settings file's do (`docs/specs/visual-editor-model.md` §8).
+schemas:
+  - name: app.xdls
+    text: |
+      root App {
+        app {
+          port: Int = 8080
+          debug: Bool = true
+          defaults: [default]?
+        }
+      }
+
+cases:
+  - name: the document's own rule gives its own value
+    config: |
+      app {
+        debug false
+        defaults [
+          app { port 9 }
+        ]
+      }
+    model: |
+      app  root App  ACTIVE
+        port: Int  INHERITED  = 9  (project default)
+        debug: Bool  SET_HERE  = false  (config)
+        defaults: [default]?  SET_HERE  (config)  {slot}
+          [0]  rule app → root App  SET_HERE  (config)
+            port: Int  SET_HERE  = 9  (config)
+            debug: Bool  NOT_SET
+      heads defaults: app root

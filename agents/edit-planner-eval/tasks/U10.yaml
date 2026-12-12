@@ -1,0 +1,179 @@
+id: U10
+class: user-request
+title: 'libraries default to Java 17'
+workspace: orders
+prompt: |
+  Our libraries should build for Java 17 by default, they're used by some older services. The apps stay on 21.
+outcome: edit
+expected:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "orders"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "sample.jvm" }]
+      dependencyResolutionManagement {
+        repositories [:mavenCentral]
+      }
+      include ["api", "service", "worker", "client"]
+
+      /// Conventions every Java project in this build starts from.
+      defaults [
+        JavaComponent { javaVersion 21 },
+        javaApp {
+          logLevel :warn
+          environment { put [TZ: "UTC"] }
+        },
+        javaLib {
+          publishJavadoc true
+          javaVersion 17
+        },
+      ]
+
+      presets [
+        /// # HTTP service
+        /// A long-running service behind the load balancer.
+        httpService: javaApp {
+          port 8443
+          resources {
+            cpu 2
+            memory 2048
+          }
+          jvmArgs ["-XX:+UseZGC"]
+        },
+      ]
+    }
+alternatives:
+  - settings.gradle.xdl: |
+      settings {
+        rootProject {
+          name "orders"
+        }
+        pluginManagement {
+          includedBuilds ["build-logic"]
+        }
+        plugins [{ id "sample.jvm" }]
+        dependencyResolutionManagement {
+          repositories [:mavenCentral]
+        }
+        include ["api", "service", "worker", "client"]
+
+        /// Conventions every Java project in this build starts from.
+        defaults [
+          JavaComponent { javaVersion 21 },
+          javaApp {
+            logLevel :warn
+            environment { put [TZ: "UTC"] }
+          },
+          javaLib { publishJavadoc true },
+          javaLib {
+            javaVersion 17
+          },
+        ]
+
+        presets [
+          /// # HTTP service
+          /// A long-running service behind the load balancer.
+          httpService: javaApp {
+            port 8443
+            resources {
+              cpu 2
+              memory 2048
+            }
+            jvmArgs ["-XX:+UseZGC"]
+          },
+        ]
+      }
+  - settings.gradle.xdl: |
+      settings {
+        rootProject {
+          name "orders"
+        }
+        pluginManagement {
+          includedBuilds ["build-logic"]
+        }
+        plugins [{ id "sample.jvm" }]
+        dependencyResolutionManagement {
+          repositories [:mavenCentral]
+        }
+        include ["api", "service", "worker", "client"]
+
+        /// Conventions every Java project in this build starts from.
+        defaults [
+          JavaComponent { javaVersion 17 },
+          javaApp {
+            javaVersion 21
+            logLevel :warn
+            environment { put [TZ: "UTC"] }
+          },
+          javaLib { publishJavadoc true },
+        ]
+
+        presets [
+          /// # HTTP service
+          /// A long-running service behind the load balancer.
+          httpService: javaApp {
+            port 8443
+            resources {
+              cpu 2
+              memory 2048
+            }
+            jvmArgs ["-XX:+UseZGC"]
+          },
+        ]
+      }
+wrong:
+  - why: 'changes the Java version for every component, so the apps move to 17 too'
+    files:
+      settings.gradle.xdl: |
+        settings {
+          rootProject {
+            name "orders"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [{ id "sample.jvm" }]
+          dependencyResolutionManagement {
+            repositories [:mavenCentral]
+          }
+          include ["api", "service", "worker", "client"]
+
+          /// Conventions every Java project in this build starts from.
+          defaults [
+            JavaComponent { javaVersion 17 },
+            javaApp {
+              logLevel :warn
+              environment { put [TZ: "UTC"] }
+            },
+            javaLib { publishJavadoc true },
+          ]
+
+          presets [
+            /// # HTTP service
+            /// A long-running service behind the load balancer.
+            httpService: javaApp {
+              port 8443
+              resources {
+                cpu 2
+                memory 2048
+              }
+              jvmArgs ["-XX:+UseZGC"]
+            },
+          ]
+        }
+  - why: 'pins Java 17 in the api project instead of changing the default for libraries'
+    files:
+      api/build.gradle.xdl: |
+        // The public API module: model classes and client interfaces.
+        javaLib {
+          apiStability :stable
+          javaVersion 17
+          multiJavaVersionArtifactsFor [17: true]
+          dependencies {
+            api [:libs.jackson.annotations]
+          }
+        }

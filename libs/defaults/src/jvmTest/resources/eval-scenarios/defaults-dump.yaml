@@ -1,0 +1,417 @@
+# The dump of a `[default]` list (`appendDefaultsRules` in `EffectiveDefinitionDumper`), and of the properties of its
+# rules as written, before any composition.
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        package demo
+        trait Component { publishJavadoc: Bool? }
+        trait Testable { runTests: Bool? }
+        record Library { coordinates: String }
+        root JavaLibrary with Component & Testable {
+          javaLibrary {
+            name: String
+            javaVersion: Int = 8
+          }
+        }
+        extension Checkstyle for Component {
+          checkstyle {
+            configFile: String?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+          }
+        }
+
+valid:
+  - name: all four target kinds (root / extension / trait / record) render
+    config: |
+      host {
+        defaults [
+          javaLibrary { javaVersion 17 }
+          checkstyle { configFile "cfg/cs.xml" }
+          Component { publishJavadoc true }
+          Library { coordinates "g:a:1" }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: javaLibrary (root javaLibrary)
+            javaVersion: Int = 17 (config)
+          [1]: checkstyle (extension checkstyle)
+            configFile: String = "cfg/cs.xml" (config)
+          [2]: Component (trait Component)
+            publishJavadoc: Bool = true (config)
+          [3]: Library (record Library)
+            coordinates: String = "g:a:1" (config)
+
+  - name: a type-name head resolves to the same scope as its block name
+    config: |
+      host {
+        defaults [
+          JavaLibrary { javaVersion 17 }
+          Checkstyle { configFile "cfg/cs.xml" }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: JavaLibrary (root javaLibrary)
+            javaVersion: Int = 17 (config)
+          [1]: Checkstyle (extension checkstyle)
+            configFile: String = "cfg/cs.xml" (config)
+
+  - name: a compound head targets a trait intersection
+    config: |
+      host {
+        defaults [
+          Component & Testable { publishJavadoc true }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: Component & Testable (trait Component & Testable)
+            publishJavadoc: Bool = true (config)
+
+  - name: a nested-record rule body renders its written leaves
+    # `Inner` requires `q`, which is not written in the rule.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { p: String  q: Int }
+          root Svc {
+            svc {
+              inner: Inner
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          svc { inner { p "x" } }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: svc (root svc)
+            inner: Inner (config)
+              p: String = "x" (config)
+
+  - name: a map-typed rule body renders its written entries, nested maps included
+    # See `EffectiveContainerContribution.project` for the view that the dump writes of a container in a rule. Each
+    # map here is a bare literal, a lone `seed` (`isLoneSeed`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              versions: [String: String]?
+              matrix: [String: [String: Int]]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg {
+            versions [groovy: "4.0", kotlin: "2.3"]
+            matrix [jvm: [main: 17, test: 21]]
+          }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            versions: [String: String] (config)
+              "groovy": "4.0"
+              "kotlin": "2.3"
+            matrix: [String: [String: Int]] (config)
+              "jvm": [String: Int]
+                "main": 17
+                "test": 21
+
+  - name: an op-record map property renders the entries its sticky ops contribute
+    # See `EffectiveContainerContribution.project` for the view of an op record in a rule. The dump names no op, and
+    # an entry of a `put` looks like an entry of a `seed`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              versions: [String: String]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg { versions { put [groovy: "4.0"] } }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            versions: [String: String] (config)
+              "groovy": "4.0" (config)
+
+  - name: a seed-and-put map rule body renders both entries
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              versions: [String: String]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg { versions { seed [groovy: "4.0"] put [kotlin: "2.3"] } }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            versions: [String: String] (config)
+              "groovy": "4.0" (config)
+              "kotlin": "2.3" (config)
+
+  - name: an op-record list property renders the elements its sticky ops contribute
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              tags: [String]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg { tags { append ["a"] } }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            tags: [String] (config)
+              [0]: "a" (config)
+
+  - name: an explicit seed op renders identically to a bare literal
+    # A bare literal and an explicit `seed` give one descriptor, a lone `seed`, whose projection is a plain list
+    # (`docs/specs/composable-defaults-spec.md` §8).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              tags: [String]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg { tags ["a"] }
+          cfg { tags { seed ["a"] } }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            tags: [String] (config)
+              "a"
+          [1]: cfg (root cfg)
+            tags: [String] (config)
+              "a"
+
+  - name: a nested op record inside a map value renders its contributions
+    # The map is a bare literal, and the list of its key an op record (`docs/specs/composable-defaults-spec.md` §4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              deps: [String: [String]]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg { deps [groovy: { append ["core"] }] }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            deps: [String: [String]] (config)
+              "groovy": [String]
+                [0]: "core" (config)
+
+  - name: a map-of-list rule property renders its inner list elements
+    # The list of each key is a bare literal, a lone `seed`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Cfg {
+            cfg {
+              deps: [String: [String]]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg {
+            deps [groovy: ["core", "json"], kotlin: ["stdlib"]]
+          }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            deps: [String: [String]] (config)
+              "groovy": [String]
+                "core"
+                "json"
+              "kotlin": [String]
+                "stdlib"
+
+  - name: a map-of-record rule property renders only the leaves it wrote
+    # `Dep` requires `version`, which is not written in the rule for `jackson`
+    # (`docs/specs/composable-defaults-spec.md` §7).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { module: String  version: String }
+          root Cfg {
+            cfg {
+              deps: [String: Dep]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg {
+            deps [
+              guava: { module "com.google.guava:guava" version "33" },
+              jackson: { module "com.fasterxml.jackson.core:jackson-databind" }
+            ]
+          }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            deps: [String: Dep] (config)
+              "guava": Dep
+                module: String = "com.google.guava:guava" (config)
+                version: String = "33" (config)
+              "jackson": Dep
+                module: String = "com.fasterxml.jackson.core:jackson-databind" (config)
+
+  - name: a map-of-union rule property renders each value as a whole branch
+    # The branches of `Version` are `Int` and `String`, which compose whole and not leaf by leaf (`unionContribution`
+    # in `EvaluatorImpl`, `docs/specs/composable-defaults-spec.md` §12.15).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          type Version = Int | String
+          root Cfg {
+            cfg {
+              versions: [String: Version]?
+            }
+          }
+          root Host {
+            host {
+              defaults: [default]?
+            }
+          }
+    config: |
+      host {
+        defaults [
+          cfg {
+            versions [groovy: "4.0.x", jvm: 17]
+          }
+        ]
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)
+          [0]: cfg (root cfg)
+            versions: [String: Version] (config)
+              "groovy": String = "4.0.x"
+              "jvm": Int = 17
+
+  - name: an empty rule list
+    config: |
+      host {
+        defaults []
+      }
+    definition: |
+      host (root Host)
+        defaults: [default] (config)

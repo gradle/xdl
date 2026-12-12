@@ -1,0 +1,256 @@
+# The value of a key of a `[K: Record]` map whose record holds a scalar, a list, a map or a nested record. Several
+# contributors compose it, and each scenario projects it into a configuration (`docs/specs/composable-defaults-spec.md`
+# §6.4 and §7). Every contributor is at the plugin layer, so two contributors are incomparable unless one depends on
+# the other.
+
+valid:
+  # region A comparable pair at each kind of leaf
+  - name: "B9.3 comparable [K:Record] scalar leaf — higher dependsOn overrides module, ref merges"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  ref: String? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  ref "1.0" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "h" }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: "h" (plugin-b, plugin), ref: "1.0" (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        libs: [String: Lib] (composed)
+          "groovy": Lib (plugin-b, plugin)
+            module: String = "h" (plugin default for root t)
+            ref: String = "1.0" (plugin default for root t)
+
+  - name: "B9.3 comparable [K:Record] with a [T] leaf — comparable appends compose in authority order"
+    # Only `definition:` names the contributor of each element, since `GoldenResolutionDumper` writes a list inside a
+    # map value with no provenance.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]?  name: String? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { append ["x"] }  name "n" }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { append ["y"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        boxes: (composed)
+          "b": {tags: ["x", "y"], name: "n" (plugin-a, plugin)}
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            tags: [String] (composed)
+              [0]: "x" (plugin-a, plugin)
+              [1]: "y" (plugin-b, plugin)
+            name: String = "n" (plugin default for root t)
+
+  - name: "B9.3 comparable [K:Record] with a [K2:V] leaf — higher overrides sub-key x, y merges"
+    # The suffix `overrides` of the entry `"x"` is that of `docs/specs/composable-defaults-spec.md` §8.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String: String]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { put [x: "1", y: "9"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { tags { put [x: "2"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        boxes: (composed)
+          "b": {tags: {"x": "2" (plugin-b, plugin), "y": "9" (plugin-a, plugin)}}
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            tags: [String: String] (composed)
+              "x": "2" (plugin-b, plugin; overrides plugin-a, plugin)
+              "y": "9" (plugin-a, plugin)
+
+  - name: "B9.3 comparable [K:Record] with a nested-record leaf — higher overrides inner.a, inner.b merges"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Inner { a: String?  b: String? }
+          record Outer { inner: Inner? }
+          root T { t { m: [String: Outer]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { inner { a "1"  b "x" } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        dependsOn: [plugin-a]
+        source: |
+          host {
+            defaults [
+              t { m { put [k: { inner { a "2" } }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        m: (composed)
+          "k": {inner: {a: "2" (plugin-b, plugin), b: "x" (plugin-a, plugin)}}
+    definition: |
+      t (root T)
+        m: [String: Outer] (composed)
+          "k": Outer (plugin-b, plugin)
+            inner: Inner (plugin default for root t)
+              a: String = "2" (plugin default for root t)
+              b: String = "x" (plugin default for root t)
+
+  # endregion
+
+  - name: "B9.3 agreement-dedup — byte-identical incomparable puts across scalar + [T] + [K2:V] leaves"
+    # The two puts agree, so one instance stands (`docs/specs/composable-defaults-spec.md` §6.4). The dump names it by
+    # the contributor that `dedupeAgreeing` in `ContainerCellComposer.kt` keeps.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Lib { module: String?  tags: [String]?  meta: [String: String]? }
+          root T { t { libs: [String: Lib]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  tags { append ["t1"] }  meta { put [k: "v"] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { libs { put [groovy: { module "g"  tags { append ["t1"] }  meta { put [k: "v"] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        libs: (composed)
+          "groovy": {module: "g" (plugin-a, plugin), tags: ["t1"], meta: {"k": "v" (plugin-a, plugin)}}
+    definition: |
+      t (root T)
+        libs: [String: Lib] (composed)
+          "groovy": Lib (plugin-a, plugin)
+            module: String = "g" (plugin default for root t)
+            tags: [String] (composed)
+              [0]: "t1" (plugin-a, plugin)
+            meta: [String: String] (composed)
+              "k": "v" (plugin-a, plugin)
+
+  - name: "B9.3 recursion depth-2 merge — map→record→map→record, disjoint leaves merge with per-leaf provenance"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Dep { group: String?  version: String? }
+          record Box { deps: [String: Dep]? }
+          root T { t { boxes: [String: Box]? } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { deps { put [core: { group "g" }] } }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              t { boxes { put [b: { deps { put [core: { version "1.0" }] } }] } }
+            ]
+          }
+    config: |
+      t { }
+    resolution: |
+      root T
+        boxes: (composed)
+          "b": {deps: {"core": {group: "g" (plugin-a, plugin), version: "1.0" (plugin-b, plugin)}}}
+    definition: |
+      t (root T)
+        boxes: [String: Box] (composed)
+          "b": Box (plugin-b, plugin)
+            deps: [String: Dep] (composed)
+              "core": Dep (plugin-b, plugin)
+                group: String = "g" (plugin default for root t)
+                version: String = "1.0" (plugin default for root t)

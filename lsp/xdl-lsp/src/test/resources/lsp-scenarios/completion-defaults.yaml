@@ -1,0 +1,523 @@
+# See `docs/specs/defaults-as-typed-data.md` §3.1.
+cases:
+  - name: defaults slot offered as a property at root-body value position
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            <CURSOR>
+          }
+    expectedCompletions:
+      - label: defaults
+        kind: Property
+        detail: "[default]?"
+        insertTextFormat: Snippet
+        insertText: "defaults [$0]"
+        sortText: "2defaults"
+      - label: version
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "version ${1:0}"
+        sortText: "0version"
+
+  - name: inside a rule list, every candidate scope across the widened namespace is offered
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+          extension Checkstyle for Component {
+            checkstyle {
+              strict: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: Checkstyle
+        kind: Module
+        detail: "extension Checkstyle"
+        insertTextFormat: Snippet
+        insertText: "Checkstyle {\n  $0\n}"
+      - label: Component
+        kind: Interface
+        detail: "trait Component"
+        insertTextFormat: Snippet
+        insertText: "Component {\n  $0\n}"
+      - label: JavaLibrary
+        kind: Class
+        detail: "root JavaLibrary"
+        insertTextFormat: Snippet
+        insertText: "JavaLibrary {\n  $0\n}"
+      - label: checkstyle
+        kind: Module
+        detail: "extension Checkstyle"
+        insertTextFormat: Snippet
+        insertText: "checkstyle {\n  $0\n}"
+      - label: javaLib
+        kind: Class
+        detail: "root JavaLibrary"
+        insertTextFormat: Snippet
+        insertText: "javaLib {\n  $0\n}"
+
+  - name: inside a root-rule entry body, the root's properties complete
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              javaLib {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: version
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "version ${1:0}"
+        sortText: "0version"
+
+  - name: inside an extension-rule entry body, the extension's properties complete
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Settings {
+            settings {
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+          extension Metrics for Component {
+            metrics {
+              enabled: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              metrics {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: enabled
+        kind: Property
+        detail: "Bool"
+        insertTextFormat: Snippet
+        insertText: "enabled ${1|true,false|}"
+        sortText: "0enabled"
+
+  - name: inside a trait-rule entry body, the trait's properties complete
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Settings {
+            settings {
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              Component {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: tag
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "tag ${1:\"\"}"
+        sortText: "2tag"
+
+  - name: inside a record-rule entry body, declared props complete and extension activations do NOT leak
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Settings {
+            settings {
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+          extension Metrics for Component {
+            metrics {
+              enabled: Bool
+            }
+          }
+          record Lib with Component {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              Lib {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: group
+        kind: Property
+        detail: "String"
+        insertTextFormat: Snippet
+        insertText: "group ${1:\"\"}"
+        sortText: "0group"
+      - label: tag
+        kind: Property
+        detail: "String? (from Component)"
+        insertTextFormat: Snippet
+        insertText: "tag ${1:\"\"}"
+        sortText: "2tag"
+
+  - name: inside a compound-head rule entry body, the union of both traits' properties complete
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Settings {
+            settings {
+              defaults: [default]?
+            }
+          }
+          trait ComponentA { tagA: String? }
+          trait ComponentB { tagB: String? }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              ComponentA & ComponentB {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: tagA
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "tagA ${1:\"\"}"
+        sortText: "2tagA"
+      - label: tagB
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "tagB ${1:\"\"}"
+        sortText: "2tagB"
+
+  - name: inside a compound-head rule entry body, a property already set is filtered out
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root Settings {
+            settings {
+              defaults: [default]?
+            }
+          }
+          trait ComponentA { tagA: String? }
+          trait ComponentB { tagB: String? }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              ComponentA & ComponentB {
+                tagA "x"
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: tagB
+        kind: Property
+        detail: "String?"
+        insertTextFormat: Snippet
+        insertText: "tagB ${1:\"\"}"
+        sortText: "2tagB"
+
+  - name: a schema-declared default inside a rule's target scope is still offered, not suppressed
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              debug: Bool = true
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              javaLib {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: debug
+        kind: Property
+        detail: "Bool = true"
+        insertTextFormat: Snippet
+        insertText: "debug ${1|true,false|}"
+        sortText: "1debug"
+      - label: version
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "version ${1:0}"
+        sortText: "0version"
+
+  - name: after a written rule and a newline, the widened rule namespace is offered at the next entry
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+          extension Checkstyle for Component {
+            checkstyle {
+              strict: Bool
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              javaLib { version 1 }
+              <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: Checkstyle
+        kind: Module
+        detail: "extension Checkstyle"
+        insertTextFormat: Snippet
+        insertText: "Checkstyle {\n  $0\n}"
+      - label: Component
+        kind: Interface
+        detail: "trait Component"
+        insertTextFormat: Snippet
+        insertText: "Component {\n  $0\n}"
+      - label: JavaLibrary
+        kind: Class
+        detail: "root JavaLibrary"
+        insertTextFormat: Snippet
+        insertText: "JavaLibrary {\n  $0\n}"
+      - label: checkstyle
+        kind: Module
+        detail: "extension Checkstyle"
+        insertTextFormat: Snippet
+        insertText: "checkstyle {\n  $0\n}"
+      - label: javaLib
+        kind: Class
+        detail: "root JavaLibrary"
+        insertTextFormat: Snippet
+        insertText: "javaLib {\n  $0\n}"
+
+  - name: inside a compound-head continuation after `&`, only traits are offered
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+          trait Tagged { tags: [String]? }
+          extension Checkstyle for Component {
+            checkstyle {
+              strict: Bool
+            }
+          }
+          record Lib with Component {
+            group: String
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              Component & <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: Tagged
+        kind: Interface
+        detail: "trait Tagged"
+        insertTextFormat: Snippet
+        insertText: "Tagged {\n  $0\n}"
+
+  - name: a compound-head continuation never offers a trait the row already names
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary {
+            javaLib {
+              version: Int
+              defaults: [default]?
+            }
+          }
+          trait Component { tag: String? }
+          trait Named { name: String? }
+          trait Tagged { tags: [String]? }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            defaults [
+              Named & Tagged & <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: Component
+        kind: Interface
+        detail: "trait Component"
+        insertTextFormat: Snippet
+        insertText: "Component {\n  $0\n}"
+
+  - name: ambient rule-head completion does not offer a quotation-only trait
+    # `Defaults` and `Presets` are quotation-only traits (`docs/specs/defaults-as-typed-data.md` §4.4).
+    docs:
+      - uri: file:///bootstrap.xdls
+        text: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          trait Component { tag: String? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: Component
+        kind: Interface
+        detail: "trait Component"
+        insertTextFormat: Snippet
+        insertText: "Component {\n  $0\n}"
+      - label: Settings
+        kind: Class
+        detail: "root Settings"
+        insertTextFormat: Snippet
+        insertText: "Settings {\n  $0\n}"
+      - label: settings
+        kind: Class
+        detail: "root Settings"
+        insertTextFormat: Snippet
+        insertText: "settings {\n  $0\n}"
+
+  - name: compound-head continuation still offers quotation-only traits
+    # `Component` is the first component of the row.
+    docs:
+      - uri: file:///bootstrap.xdls
+        text: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          trait Component { tag: String? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          settings {
+            defaults [
+              Component & <CURSOR>
+            ]
+          }
+    expectedCompletions:
+      - label: Defaults
+        kind: Interface
+        detail: "trait Defaults"
+        insertTextFormat: Snippet
+        insertText: "Defaults {\n  $0\n}"
+      - label: Presets
+        kind: Interface
+        detail: "trait Presets"
+        insertTextFormat: Snippet
+        insertText: "Presets {\n  $0\n}"
+
+  - name: a user record sharing a quotation-only trait's name heads a rule and completes its body
+    docs:
+      - uri: file:///bootstrap.xdls
+        text: |
+          package xdl.gradle.bootstrap
+          trait Defaults { defaults: [default]? }
+          trait Presets { presets: [String: default]? }
+          root Settings with Defaults & Presets {
+            settings {
+            }
+          }
+      - uri: file:///demo.xdls
+        text: |
+          package demo
+          record Defaults { x: Int }
+          root T {
+            t {
+              d: Defaults?
+              defaults: [default]?
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            defaults [
+              Defaults {
+                <CURSOR>
+              }
+            ]
+          }
+    expectedCompletions:
+      - label: x
+        kind: Property
+        detail: "Int"
+        insertTextFormat: Snippet
+        insertText: "x ${1:0}"
+        sortText: "0x"

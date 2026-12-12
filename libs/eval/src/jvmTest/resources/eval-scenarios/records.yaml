@@ -1,0 +1,289 @@
+# See `README.md`, "Record Types".
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Pizzeria {
+          pizzeria {
+            daily: Pizza
+            backup: Pizza?
+            pizzas: [Pizza]?
+            namedPizzas: [String: Pizza]?
+          }
+        }
+
+        record Pizza {
+          name: String
+          spiciness: Int = 0
+          description: String?
+          topping: Topping?
+        }
+
+        record Topping {
+          primary: String
+          spicy: Bool = false
+        }
+
+valid:
+  - name: anonymous record with all properties supplied
+    config: |
+      pizzeria {
+        daily {
+          name "Margherita"
+          spiciness 1
+          description "Classic"
+          topping {
+            primary "tomato"
+            spicy true
+          }
+        }
+      }
+    definition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "Margherita" (config)
+          spiciness: Int = 1 (config)
+          description: String = "Classic" (config)
+          topping: Topping (config)
+            primary: String = "tomato" (config)
+            spicy: Bool = true (config)
+
+  - name: anonymous record with defaults applied
+    config: |
+      pizzeria {
+        daily {
+          name "Hawaii"
+        }
+      }
+    definition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "Hawaii" (config)
+          spiciness: Int = 0 (default)
+
+  - name: optional record present
+    config: |
+      pizzeria {
+        daily {
+          name "Day"
+        }
+        backup {
+          name "Backup"
+          description "Reserve pie"
+        }
+      }
+    definition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "Day" (config)
+          spiciness: Int = 0 (default)
+        backup: Pizza (config)
+          name: String = "Backup" (config)
+          spiciness: Int = 0 (default)
+          description: String = "Reserve pie" (config)
+
+  - name: deeply nested records and record property defaults
+    config: |
+      pizzeria {
+        daily {
+          name "Diavola"
+          topping {
+            primary "salami"
+            spicy true
+          }
+        }
+      }
+    definition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "Diavola" (config)
+          spiciness: Int = 0 (default)
+          topping: Topping (config)
+            primary: String = "salami" (config)
+            spicy: Bool = true (config)
+
+  - name: list of records uses indexed headers for compound elements
+    config: |
+      pizzeria {
+        daily {
+          name "House"
+        }
+        pizzas [
+          {name "A"},
+          {name "B", spiciness 5},
+        ]
+      }
+    definition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "House" (config)
+          spiciness: Int = 0 (default)
+        pizzas: [Pizza] (config)
+          [0]: Pizza
+            name: String = "A" (config)
+            spiciness: Int = 0 (default)
+          [1]: Pizza
+            name: String = "B" (config)
+            spiciness: Int = 5 (config)
+
+  - name: map of records
+    config: |
+      pizzeria {
+        daily {
+          name "House"
+        }
+        namedPizzas [
+          "house": {name "House Special"},
+          "kids": {name "Kids", description "Mild"},
+        ]
+      }
+    definition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "House" (config)
+          spiciness: Int = 0 (default)
+        namedPizzas: [String: Pizza] (config)
+          "house": Pizza
+            name: String = "House Special" (config)
+            spiciness: Int = 0 (default)
+          "kids": Pizza
+            name: String = "Kids" (config)
+            spiciness: Int = 0 (default)
+            description: String = "Mild" (config)
+
+  - name: same-name property on outer root and inner record resolves to each scope's declaration
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              foo: Int = 0
+              inner: R
+            }
+          }
+
+          record R {
+            foo: String
+          }
+    config: |
+      t {
+        foo 5
+        inner {
+          foo "x"
+        }
+      }
+    definition: |
+      t (root T)
+        foo: Int = 5 (config)
+        inner: R (config)
+          foo: String = "x" (config)
+
+invalid:
+  - name: missing required property in nested record
+    config: |
+      pizzeria {
+        daily {
+        }
+      }
+    evalErrors: |
+      config:2:9:missing required property 'name' on 'Pizza'
+    partialDefinition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          spiciness: Int = 0 (default)
+
+  - name: typed record at non-union position uses C9 message
+    config: |
+      pizzeria {
+        daily Pizza {
+          name "X"
+        }
+      }
+    evalErrors: |
+      config:2:9:expected Pizza; got 'Pizza {...}'
+
+  - name: unknown property in nested record
+    config: |
+      pizzeria {
+        daily {
+          name "X"
+          unknownProp 42
+        }
+      }
+    evalErrors: |
+      config:4:5:unknown property 'unknownProp'
+
+  - name: type mismatch on record property
+    config: |
+      pizzeria {
+        daily {
+          name 42
+        }
+      }
+    evalErrors: |
+      config:3:10:type mismatch: expected String, got Int
+
+  - name: record expected got primitive
+    config: |
+      pizzeria {
+        daily 42
+      }
+    evalErrors: |
+      config:2:9:type mismatch: expected Pizza, got Int
+
+  - name: list-of-record element missing required keeps the element in the partial tree
+    config: |
+      pizzeria {
+        daily {
+          name "House"
+        }
+        pizzas [
+          {}
+        ]
+      }
+    evalErrors: |
+      config:6:5:missing required property 'name' on 'Pizza'
+    partialDefinition: |
+      pizzeria (root Pizzeria)
+        daily: Pizza (config)
+          name: String = "House" (config)
+          spiciness: Int = 0 (default)
+        pizzas: [Pizza] (config)
+          [0]: Pizza
+            spiciness: Int = 0 (default)
+
+  - name: nested missing-required and outer unknown-property combine
+    config: |
+      pizzeria {
+        daily {
+        }
+        badProp 42
+      }
+    evalErrors: |
+      config:2:9:missing required property 'name' on 'Pizza'
+      config:4:3:unknown property 'badProp'
+
+  - name: nested scope rejects a name declared only on the parent scope
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              foo: Int = 0
+              inner: R
+            }
+          }
+
+          record R {
+            bar: String
+          }
+    config: |
+      t {
+        inner {
+          bar "x"
+          foo 7
+        }
+      }
+    evalErrors: |
+      config:4:5:unknown property 'foo'

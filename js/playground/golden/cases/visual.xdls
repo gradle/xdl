@@ -1,0 +1,44 @@
+type Level = Symbol where it in [:low, :high]
+type Version = Int where it in 8..25
+
+/// A dependency on the local filesystem.
+record Local {
+  path: String
+}
+
+/// A dependency fetched from a remote repository.
+record Remote {
+  url: String
+}
+
+/// Where a dependency comes from.
+type Source = Local | Remote | String
+
+trait Big
+
+trait Defaults {
+  defaults: [default]?
+}
+
+/// # Application
+/// One deployable unit.
+root App with Big & Defaults {
+  app {
+    /// # Java version
+    /// The release to compile for.
+    version: Version = 17
+    level: Level = :low
+    name: String?
+    debug: Bool = false
+    source: Source?
+    tags: [String]?
+    env: [String: String]?
+  }
+}
+
+/// # Fast mode
+extension Fast for Big {
+  fast {
+    delay: Int = 0
+  }
+}

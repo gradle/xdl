@@ -1,0 +1,350 @@
+# The order of a map's entries where the map is written in a configuration (`docs/specs/map-ordering-spec.md` §1). The
+# scenarios of the order with no configuration are in the region "Map entry ordering" of `composition-taxonomy.yaml`.
+
+valid:
+  - name: "map order §1: unrelated higher constraints transitively reorder a seed's keys (b, c, a)"
+    # The seed's order edge from `a` to `b` closes a cycle with the higher edges from `b` to `c` and from `c` to `a`
+    # (`docs/specs/map-ordering-spec.md` §1).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Versions { versions: [String: String]? }
+          root Project with Versions { project { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-base
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { seed [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-mid
+        layer: plugin
+        dependsOn: [plugin-base]
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [b: "2", c: "3"] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        versions { put [c: "cv", a: "av"] }
+      }
+    definition: |
+      project (root Project)
+        name: String = "touched" (config)
+        versions: [String: String] (composed)
+          "b": "2" (plugin-mid, plugin; also plugin-base, plugin)
+          "c": "cv" (config; overrides plugin-mid, plugin)
+          "a": "av" (config; overrides plugin-base, plugin)
+
+  - name: "map order §3: a config put at the top resolves an order poison and pins the order (a, b)"
+    # See `docs/specs/map-ordering-spec.md` §3.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Versions { versions: [String: String]? }
+          root Project with Versions { project { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [b: "2", a: "1"] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        versions { put [a: "av", b: "bv"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:map 'versions' has no defined entry order: "a" → "b" → "a" forms a cycle:
+        plugin-a requires "a" before "b"
+        plugin-b requires "b" before "a"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    definition: |
+      project (root Project)
+        name: String = "touched" (config)
+        versions: [String: String] (composed)
+          "a": "av" (config; overrides plugin-a, plugin, plugin-b, plugin)
+          "b": "bv" (config; overrides plugin-a, plugin, plugin-b, plugin)
+
+  - name: "map order §1: a single-source map literal keeps insertion order (a, b, c)"
+    # See `docs/specs/map-ordering-spec.md` §1.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Project { project { versions: [String: String] } }
+    config: |
+      project {
+        versions [a: "1", b: "2", c: "3"]
+      }
+    definition: |
+      project (root Project)
+        versions: [String: String] (config)
+          "a": "1"
+          "b": "2"
+          "c": "3"
+
+  - name: "map order §3: a config reset floors the conflict away and re-seeds the order (a, b)"
+    # See `docs/specs/map-ordering-spec.md` §3.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Versions { versions: [String: String]? }
+          root Project with Versions { project { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [b: "2", a: "1"] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        versions { reset [a: "av", b: "bv"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:map 'versions' has no defined entry order: "a" → "b" → "a" forms a cycle:
+        plugin-a requires "a" before "b"
+        plugin-b requires "b" before "a"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    definition: |
+      project (root Project)
+        name: String = "touched" (config)
+        versions: [String: String] (composed)
+          "a": "av" (config)
+          "b": "bv" (config)
+invalid:
+  - name: "XM6 materialization: an order-poisoned map a config touches is a per-instance error"
+    # The configuration's put has one key, so it gives no order edge (`docs/specs/map-ordering-spec.md` §1), and the
+    # order conflict of the plugins stands.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Versions { versions: [String: String]? }
+          root Project with Versions {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [groovy: "1.0", kotlin: "2.0", junit: "5.0"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [kotlin: "2.0", groovy: "1.0"] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        versions { put [scala: "3.0"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:16:map 'versions' has no defined entry order: "groovy" → "kotlin" → "groovy" forms a cycle:
+        plugin-a requires "groovy" before "kotlin"
+        plugin-b requires "kotlin" before "groovy"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    evalErrors: |
+      config:1:1:map 'versions' has no defined entry order: "groovy" → "kotlin" → "groovy" forms a cycle:
+        plugin-a requires "groovy" before "kotlin"
+        plugin-b requires "kotlin" before "groovy"
+      the contributors are incomparable (same layer, no dependency edge between them).
+      Remove the conflicting order in one plugin, or pin the order in a higher layer (e.g. a settings 'sort [...]')
+    # `projectMapProperty` in `EvaluatorImpl.kt` leaves out a map whose order conflict it reports.
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+
+  - name: "self-contradiction: an op-record's own put and sort contradict"
+    # See `docs/specs/map-ordering-spec.md` §1. The same check in a rule is the scenario
+    # "self-contradiction in a defaults rule is located at the rule's own document".
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Project { project { versions: [String: String]? } }
+    config: |
+      project {
+        versions { put [a: "1", b: "2"] sort ["b", "a"] }
+      }
+    evalErrors: |
+      config:2:12:ordering ops contradict: "b" before "a" and "a" before "b" in one block
+
+  - name: "coexistence: a leaf value poison and an order poison are both reported at materialization"
+    # The plugins disagree on the order of `k1` and `k2`, and on the value of `k1`. See `MapOrderPoison` in
+    # `DefaultsEnvironment.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: [String]]? }
+          root Project with Deps { project { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [k1: ["x"], k2: ["y"]] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [k2: ["y"], k1: ["z"]] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        deps { put [k3: ["w"]] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'deps' key "k1" on root 'Project': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+      plugin-b:3:12:map 'deps' has no defined entry order: "k1" → "k2" → "k1" forms a cycle:
+        plugin-a requires "k1" before "k2"
+        plugin-b requires "k2" before "k1"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' key "k1" on 'project': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+      config:1:1:map 'deps' has no defined entry order: "k1" → "k2" → "k1" forms a cycle:
+        plugin-a requires "k1" before "k2"
+        plugin-b requires "k2" before "k1"
+      the contributors are incomparable (same layer, no dependency edge between them).
+      Remove the conflicting order in one plugin, or pin the order in a higher layer (e.g. a settings 'sort [...]')
+
+  - name: "nested order conflict: an incomparable inner-map order poisons only that key"
+    # The plugins agree on the values of the inner map of `"groovy"` and disagree on its order. See
+    # `docs/specs/map-ordering-spec.md` §3.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Catalog { catalog: [String: [String: String]]? }
+          root Project with Catalog { project { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Catalog { catalog { put [groovy: { put [a: "1", b: "2"] }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Catalog { catalog { put [groovy: { put [b: "2", a: "1"] }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        catalog { put [scala: { put [x: "9"] }] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:15:map 'catalog' key "groovy" has no defined entry order: "a" → "b" → "a" forms a cycle:
+        plugin-a requires "a" before "b"
+        plugin-b requires "b" before "a"
+      the contributors are incomparable (same layer, no dependency edge between them)
+    evalErrors: |
+      config:1:1:map 'catalog' key "groovy" has no defined entry order: "a" → "b" → "a" forms a cycle:
+        plugin-a requires "a" before "b"
+        plugin-b requires "b" before "a"
+      the contributors are incomparable (same layer, no dependency edge between them).
+      Remove the conflicting order in one plugin, or pin the order in a higher layer (e.g. a settings 'sort [...]')
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+        catalog: [String: [String: String]] (composed)
+          "groovy": [String: String] (composed)
+            "b": "2" (plugin-b, plugin; also plugin-a, plugin)
+            "a": "1" (plugin-b, plugin; also plugin-a, plugin)
+          "scala": [String: String] (composed)
+            "x": "9" (config)
+
+  - name: "self-contradiction in a defaults rule is located at the rule's own document"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Versions { versions: [String: String]? }
+          root Project with Versions { project { name: String } }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Versions { versions { put [a: "1", b: "2"] sort ["b", "a"] } }
+            ]
+          }
+    config: |
+      project { name "x" }
+    defaultsErrors: |
+      plugin-a:3:25:ordering ops contradict: "b" before "a" and "a" before "b" in one block
+
+  - name: "a sort with a non-list payload is a located error"
+    # `parseMapOpRecord` in `EvaluatorImpl.kt` checks the payload as it checks a `remove` payload.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          root Project { project { versions: [String: String]? } }
+    config: |
+      project {
+        versions { sort "a" }
+      }
+    evalErrors: |
+      config:2:19:op 'sort' expects a list of String keys, got String

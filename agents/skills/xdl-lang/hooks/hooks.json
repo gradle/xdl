@@ -1,0 +1,29 @@
+{
+  "description": "Boot/teardown a warm xdl-lsp socket server for fast validation (cold-start optimization; the client lazy-boots if this is absent).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/boot-lsp.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/teardown-lsp.sh\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

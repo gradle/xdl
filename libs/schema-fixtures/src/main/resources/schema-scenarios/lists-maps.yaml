@@ -1,0 +1,102 @@
+# See `README.md`, "List Types" and "Map Types".
+
+- name: list of int
+  schema: |
+    root T {
+      t {
+        xs: [Int]
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "xs" @3:5
+            List @3:9
+              Primitive Int @3:10
+
+- name: optional list
+  schema: |
+    root T {
+      t {
+        xs: [Int]?
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "xs" optional @3:5
+            List @3:9
+              Primitive Int @3:10
+
+- name: nested list
+  schema: |
+    root T {
+      t {
+        xs: [[Int]]
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "xs" @3:5
+            List @3:9
+              List @3:10
+                Primitive Int @3:11
+
+- name: map string to string
+  schema: |
+    root T {
+      t {
+        m: [String: String]
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "m" @3:5
+            Map @3:8
+              key:
+                Primitive String @3:9
+              value:
+                Primitive String @3:17
+
+- name: map int to symbol
+  schema: |
+    root T {
+      t {
+        m: [Int: Symbol]
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "m" @3:5
+            Map @3:8
+              key:
+                Primitive Int @3:9
+              value:
+                Primitive Symbol @3:14
+
+- name: optional map of list
+  schema: |
+    root T {
+      t {
+        m: [String: [Int]]?
+      }
+    }
+  ast: |
+    SchemaFile @1:1
+      Root "T" @1:1
+        Body "t" @2:3
+          Property "m" optional @3:5
+            Map @3:8
+              key:
+                Primitive String @3:9
+              value:
+                List @3:17
+                  Primitive Int @3:18

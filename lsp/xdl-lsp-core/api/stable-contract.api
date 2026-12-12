@@ -1,0 +1,26 @@
+main
+
+@StableContract public final data class xdl.lsp.IndexedDecl<out D : xdl.schema.ast.TopLevelDecl>
+  public constructor(qname: xdl.eval.QName, decl: D, uri: kotlin.String, sourceMap: xdl.text.SourceMap, file: xdl.schema.ast.SchemaFile)
+  public final val decl: D
+  public final val file: xdl.schema.ast.SchemaFile
+  public final val qname: xdl.eval.QName
+  public final val sourceMap: xdl.text.SourceMap
+  public final val uri: kotlin.String
+  public final operator fun component1(): xdl.eval.QName
+  public final operator fun component2(): D
+  public final operator fun component3(): kotlin.String
+  public final operator fun component4(): xdl.text.SourceMap
+  public final operator fun component5(): xdl.schema.ast.SchemaFile
+  public final fun copy(qname: xdl.eval.QName = ..., decl: D = ..., uri: kotlin.String = ..., sourceMap: xdl.text.SourceMap = ..., file: xdl.schema.ast.SchemaFile = ...): xdl.lsp.IndexedDecl<D>
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+object xdl.lsp.SchemaDecls
+  @StableContract public final fun docOwnerOf(propName: kotlin.String, scope: xdl.eval.ExtensibleScope?, index: xdl.lsp.SchemaIndex): xdl.lsp.IndexedDecl<xdl.schema.ast.TopLevelDecl>?
+  @StableContract public final fun propertyDeclFor(propName: kotlin.String, ownerDecl: xdl.schema.ast.TopLevelDecl?, scope: xdl.eval.ExtensibleScope?, index: xdl.lsp.SchemaIndex): xdl.schema.ast.PropertyDecl?
+
+class xdl.lsp.SchemaIndex
+  @StableContract public final fun findScope(scope: xdl.eval.ExtensibleScope): xdl.lsp.IndexedDecl<xdl.schema.ast.TopLevelDecl>?
+  @StableContract public final fun resolveFromFile(parts: kotlin.collections.List<kotlin.String>, fromFile: xdl.schema.ast.SchemaFile, useGlobalFallback: kotlin.Boolean = ...): xdl.lsp.IndexedDecl<xdl.schema.ast.TopLevelDecl>?

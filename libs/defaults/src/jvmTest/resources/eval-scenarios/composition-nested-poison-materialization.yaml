@@ -1,0 +1,379 @@
+# The poison of a nested value that an instance materializes (`docs/specs/composable-defaults-spec.md` §2), a located
+# error as at the top level (§6.4). In each scenario outside the controls, an entry is written in the configuration at
+# the key of the poisoned value. Today such an entry dissolves the poison of a list or map value that the composition
+# computed (the `TODO` of `survivingLeafPoisons` in `EvaluatorImpl.kt`). The error then comes from the fold of the value
+# with the configuration (`buildCleanMapEntry` and `buildRecordLeafProperty` in `ContainerProjection.kt`).
+# `composition-b9-poison.yaml` holds the poisons of a leaf with no entry at its key. `composition-matrix.yaml` holds a
+# restrict collision at the list value of a key.
+
+invalid:
+  - name: "nested [K2:V2] value restrict-collision materializes — located error"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: [String: String]]? }
+          root Project with Deps {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { restrict [a: "1"] }] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { restrict [a: "2"] }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        deps { put [groovy: { put [b: "x"] }] }
+      }
+    defaultsWarnings: |
+      plugin-lower:3:12:conflicting defaults for property 'deps' key "groovy" on root 'Project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    # The error names the contributors in their canonical order (`compareContributorOrigin` in
+    # `ContainerProjection.kt`).
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' key "groovy" on 'project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value in this key's own value — drop one of the two restricts, or make their values agree)
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+        deps: [String: [String: String]] (composed)
+          "groovy": (poisoned: plugin-higher vs plugin-lower)
+
+  - name: "[K:Record] list leaf restrict-collision materializes — marker AND located error, not an empty list"
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]?  name: String? }
+          trait Boxes { boxes: [String: Box]? }
+          root Project with Boxes {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Boxes { boxes { put [b: { tags { restrict ["a"] } }] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Boxes { boxes { put [b: { tags { restrict ["b"] } }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        boxes { put [b: { name "n" }] }
+      }
+    defaultsWarnings: |
+      plugin-lower:3:13:conflicting defaults for property 'boxes' key "b" leaf 'tags' on root 'Project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    # The error names the contributors in their canonical order (`compareContributorOrigin` in
+    # `ContainerProjection.kt`).
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' on 'project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value in this key's own value — drop one of the two restricts, or make their values agree)
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+        boxes: [String: Box] (composed)
+          "b": Box (config)
+            tags: [String] (poisoned: plugin-higher vs plugin-lower)
+            name: String = "n" (config)
+
+  - name: "nested XC8 at the CONFIG plane: config's own restrict differs from a single rule's — names only the rule"
+    # The composition finds no poison at the leaf, which has one rule. The error names only the rule; see
+    # `nestedPoisonParts` in `ContainerProjection.kt`. `composition-matrix.yaml` holds the same collision at a cell.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]?  name: String? }
+          trait Boxes { boxes: [String: Box]? }
+          root Project with Boxes {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Boxes { boxes { put [b: { tags { restrict ["a"] } }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        boxes { put [b: { tags { restrict ["z"] } } ] }
+      }
+    defaultsWarnings: ""
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'boxes' key "b" leaf 'tags' on 'project': plugin-a (a restrict sits above another restrict with a different value in this key's own value — drop one of the two restricts, or make their values agree)
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+        boxes: [String: Box] (composed)
+          "b": Box (config)
+            tags: [String] (poisoned: plugin-a)
+
+  # region Controls
+  - name: "control: nested sub-key scalar poison config left untouched still errors"
+    # With the guard of `valid:`, this scenario asserts when a scalar poison survives; see `survivingLeafPoisons` in
+    # `EvaluatorImpl.kt`.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: [String: String]]? }
+          root Project with Deps {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { put [v: "1"] }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { put [v: "2"] }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        deps { put [groovy: { put [w: "3"] }] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'deps' key "groovy" key "v" on root 'Project': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' key "groovy" key "v" on 'project': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+        deps: [String: [String: String]] (composed)
+          "groovy": [String: String] (composed)
+            "v": (poisoned: plugin-a = "1" vs plugin-b = "2")
+            "w": "3" (config)
+
+  - name: "control: whole-cell seed poison unchanged"
+    # The walk of `emitMaterializedPoisons` in `EvaluatorImpl.kt` does not report the poison of the cell a second
+    # time. `projectMapProperty` leaves out the property after it reports the poison.
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: String]? }
+          root Project with Deps {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { seed [a: "1"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { seed [b: "2"] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'deps' on root 'Project': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    evalErrors: |
+      config:1:1:conflicting defaults for property 'deps' on 'project': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them); set it explicitly to resolve the conflict
+    partialDefinition: |
+      project (root Project)
+        name: String = "touched" (config)
+  # endregion
+
+valid:
+  # region Controls
+  - name: "guard: config resolving the nested sub-key poison produces NO marker and NO error"
+    # The projection keeps no poison at the path, where the value of the fold is the configuration's
+    # (`survivingLeafPoisons` in `EvaluatorImpl.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: [String: String]]? }
+          root Project with Deps {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { put [v: "1"] }] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { put [groovy: { put [v: "2"] }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        deps { put [groovy: { put [v: "3"] }] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'deps' key "groovy" key "v" on root 'Project': plugin-a = "1" and plugin-b = "2" (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    definition: |
+      project (root Project)
+        name: String = "touched" (config)
+        deps: [String: [String: String]] (composed)
+          "groovy": [String: String] (composed)
+            "v": "3" (config; overrides plugin-a, plugin, plugin-b, plugin)
+
+  - name: "control: whole-cell poison floored by config's own reset stays clean"
+    # The projection folds only the `reset` of the configuration over a poisoned cell (`projectMapProperty` in
+    # `EvaluatorImpl.kt`).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          trait Deps { deps: [String: String]? }
+          root Project with Deps {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-a
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { seed [a: "1"] } }
+            ]
+          }
+      - documentName: plugin-b
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Deps { deps { seed [b: "2"] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        deps { reset [z: "9"] }
+      }
+    defaultsWarnings: |
+      plugin-b:3:12:conflicting defaults for property 'deps' on root 'Project': plugin-a and plugin-b (incomparable — neither depends on the other; escapes: a reset at a strictly higher point, or an authority edge between them)
+    definition: |
+      project (root Project)
+        name: String = "touched" (config)
+        deps: [String: String] (composed)
+          "z": "9" (config)
+
+  - name: "control: nested restrict-collision floored by config's own reset AT THE LEAF stays clean"
+    # The two rules of the list leaf restrict collision in `invalid:`, with a `reset` of the configuration at the leaf.
+    # Today that `reset` floors the collision, at a leaf as at a cell (`configResetDescriptor` in
+    # `ContainerProjection.kt`). Whether a `reset` may floor a restrict collision of two rules is open
+    # (`docs/specs/composable-defaults-spec.md` §5.4).
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          package demo
+          record Box { tags: [String]?  name: String? }
+          trait Boxes { boxes: [String: Box]? }
+          root Project with Boxes {
+            project {
+              name: String
+            }
+          }
+          root Host { host { defaults: [default]? } }
+    contributors:
+      - documentName: plugin-lower
+        layer: plugin
+        source: |
+          host {
+            defaults [
+              Boxes { boxes { put [b: { tags { restrict ["a"] } }] } }
+            ]
+          }
+      - documentName: plugin-higher
+        layer: plugin
+        dependsOn: [plugin-lower]
+        source: |
+          host {
+            defaults [
+              Boxes { boxes { put [b: { tags { restrict ["b"] } }] } }
+            ]
+          }
+    config: |
+      project {
+        name "touched"
+        boxes { put [b: { tags { reset ["z"] } } ] }
+      }
+    defaultsWarnings: |
+      plugin-lower:3:13:conflicting defaults for property 'boxes' key "b" leaf 'tags' on root 'Project': plugin-higher and plugin-lower (a restrict sits above another restrict with a different value — the lower lock forbids everything above it, the higher lock asserts otherwise; this is a genuine ordering, not an incomparability, and neither a reset nor an authority edge dissolves it — drop one of the two restricts, or make their values agree)
+    definition: |
+      project (root Project)
+        name: String = "touched" (config)
+        boxes: [String: Box] (composed)
+          "b": Box (config)
+            tags: [String] (composed)
+              [0]: "z" (config)
+  # endregion

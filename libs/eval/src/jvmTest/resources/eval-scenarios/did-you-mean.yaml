@@ -1,0 +1,113 @@
+# The suggestions of an unknown root and of an unknown property in a configuration
+# (`docs/specs/schema-registry.md` §5.1).
+
+environment:
+  schemas:
+    - documentName: schema.xdls
+      schema: |
+        root Container with JavaComponent {
+          container {
+            description: String?
+            inner: Inner
+          }
+        }
+
+        trait JavaComponent {
+          javaVersion: Int
+        }
+
+        record Inner {
+          innerName: String
+          innerCount: Int = 0
+        }
+
+        extension Dependencies for JavaComponent {
+          dependencies {
+            api: [String]?
+          }
+        }
+
+invalid:
+  - name: top-level root typo gets a suggestion
+    config: |
+      Container {
+      }
+    evalErrors: |
+      config:1:1:'Container' is not a valid root; did you mean 'container'?
+
+  - name: top-level root with no close match — no suggestion
+    config: |
+      somethingTotallyDifferent {
+      }
+    evalErrors: |
+      config:1:1:'somethingTotallyDifferent' is not a valid root
+
+  - name: property-name typo at root scope suggests the property
+    config: |
+      container {
+        javaVersion 17
+        inner {
+          innerName "x"
+        }
+        descripion "x"
+      }
+    evalErrors: |
+      config:6:3:unknown property 'descripion'; did you mean 'description'?
+
+  - name: property-name typo matches an applicable extension block name
+    config: |
+      container {
+        javaVersion 17
+        inner {
+          innerName "x"
+        }
+        dependancies {
+          api ["x"]
+        }
+      }
+    evalErrors: |
+      config:6:3:unknown property 'dependancies'; did you mean 'dependencies'?
+
+  - name: typo with multiple close candidates lists all of them
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            body {
+              description: String = ""
+              descriptor: String = ""
+            }
+          }
+    config: |
+      body {
+        descript "x"
+      }
+    evalErrors: |
+      config:2:3:unknown property 'descript'; did you mean one of 'description', 'descriptor'?
+
+  - name: same typo at record scope suggests the record's properties
+    config: |
+      container {
+        javaVersion 17
+        inner {
+          innerName "x"
+          innerNme "y"
+        }
+      }
+    evalErrors: |
+      config:5:5:unknown property 'innerNme'; did you mean 'innerName'?
+
+  - name: prefix-fallback catches readme example javaLibrary to javaLib
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root JavaLibrary {
+            javaLib {
+              version: Int = 8
+            }
+          }
+    config: |
+      javaLibrary {
+      }
+    evalErrors: |
+      config:1:1:'javaLibrary' is not a valid root; did you mean 'javaLib'?

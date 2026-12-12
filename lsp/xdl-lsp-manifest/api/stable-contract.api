@@ -1,0 +1,135 @@
+main
+
+package xdl.lsp.manifest (Hashing.kt)
+  @StableContract public fun sha256Hex(bytes: kotlin.ByteArray): kotlin.String
+
+package xdl.lsp.manifest (Vocabulary.kt)
+  @StableContract public const val BOOTSTRAP_OWNER: kotlin.String = "gradle-bootstrap"
+  @StableContract public const val BUILD_FILE: kotlin.String = "build.gradle.xdl"
+  @StableContract public const val FORMAT_VERSION: kotlin.Int = 9
+  @StableContract public const val KIND_BUILD_SCRIPTS: kotlin.String = "build-scripts"
+  @StableContract public const val KIND_PLUGIN_SOURCES: kotlin.String = "plugin-sources"
+  @StableContract public const val LAYER_PROJECT: kotlin.String = "project"
+  @StableContract public const val LAYER_SETTINGS: kotlin.String = "settings"
+  @StableContract public const val MEMBER_KIND_DESCRIPTOR: kotlin.String = "descriptor"
+  @StableContract public const val MEMBER_KIND_SCHEMA: kotlin.String = "schema"
+  @StableContract public const val ROLE_CONFIG: kotlin.String = "config"
+  @StableContract public const val ROLE_DEFAULTS: kotlin.String = "defaults"
+  @StableContract public const val ROLE_GENERATED: kotlin.String = "generated"
+  @StableContract public const val ROLE_LIBRARY: kotlin.String = "library"
+  @StableContract public const val ROLE_SOURCE: kotlin.String = "source"
+  @StableContract public const val SELECTOR_CONFIG_SCRIPTS: kotlin.String = "config-scripts"
+  @StableContract public const val SELECTOR_PLUGIN_SOURCES: kotlin.String = "plugin-sources"
+  @StableContract public const val SETTINGS_FILE: kotlin.String = "settings.gradle.xdl"
+
+@StableContract public object xdl.lsp.manifest.ManifestLayout
+  public final fun all(dir: java.io.File): kotlin.collections.List<java.io.File>
+  public final fun bootstrapDir(xdlDir: java.io.File): java.io.File
+  public final fun derivedDir(xdlDir: java.io.File): java.io.File
+  public final fun fileNameFor(version: kotlin.Int): kotlin.String
+  public final fun latest(dir: java.io.File): java.io.File?
+  public final fun latestVersion(dir: java.io.File): kotlin.Int
+  public final fun lspDir(buildDir: java.io.File): java.io.File
+  public final fun materializedDirs(xdlDir: java.io.File): kotlin.collections.List<java.io.File>
+  public final fun nextVersion(dir: java.io.File): kotlin.Int
+  public final fun universesDir(buildDir: java.io.File): java.io.File
+  public final fun xdlDir(buildDir: java.io.File): java.io.File
+
+@StableContract public final class xdl.lsp.manifest.ManifestWriter
+  public constructor(buildDir: java.io.File)
+  public final fun write(addresses: kotlin.collections.List<kotlin.String>): java.nio.file.Path
+
+@StableContract public final data class xdl.lsp.manifest.Member
+  public constructor(documentName: kotlin.String, path: java.io.File, role: kotlin.String, readOnly: kotlin.Boolean, owner: kotlin.String?, owningBuildPath: kotlin.String?, owningProjectPath: kotlin.String?, kind: kotlin.String = ..., pluginId: kotlin.String? = ...)
+  public final val documentName: kotlin.String
+  public final val kind: kotlin.String
+  public final val owner: kotlin.String?
+  public final val owningBuildPath: kotlin.String?
+  public final val owningProjectPath: kotlin.String?
+  public final val path: java.io.File
+  public final val pluginId: kotlin.String?
+  public final val readOnly: kotlin.Boolean
+  public final val role: kotlin.String
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): java.io.File
+  public final operator fun component3(): kotlin.String
+  public final operator fun component4(): kotlin.Boolean
+  public final operator fun component5(): kotlin.String?
+  public final operator fun component6(): kotlin.String?
+  public final operator fun component7(): kotlin.String?
+  public final operator fun component8(): kotlin.String
+  public final operator fun component9(): kotlin.String?
+  public final fun copy(documentName: kotlin.String = ..., path: java.io.File = ..., role: kotlin.String = ..., readOnly: kotlin.Boolean = ..., owner: kotlin.String? = ..., owningBuildPath: kotlin.String? = ..., owningProjectPath: kotlin.String? = ..., kind: kotlin.String = ..., pluginId: kotlin.String? = ...): xdl.lsp.manifest.Member
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.lsp.manifest.Multiverse
+  public constructor(manifest: java.io.File, entries: kotlin.collections.List<xdl.lsp.manifest.Multiverse.Entry>)
+  public final val entries: kotlin.collections.List<xdl.lsp.manifest.Multiverse.Entry>
+  public final val manifest: java.io.File
+  public final val universes: kotlin.collections.List<xdl.lsp.manifest.Universe>
+  public final operator fun component1(): java.io.File
+  public final operator fun component2(): kotlin.collections.List<xdl.lsp.manifest.Multiverse.Entry>
+  public final fun copy(manifest: java.io.File = ..., entries: kotlin.collections.List<xdl.lsp.manifest.Multiverse.Entry> = ...): xdl.lsp.manifest.Multiverse
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+class xdl.lsp.manifest.Multiverse.Entry
+  @StableContract public final val universe: xdl.lsp.manifest.Universe
+
+@StableContract public object xdl.lsp.manifest.MultiverseRead
+  public final fun entriesFrom(universesDir: java.io.File, buildDir: java.io.File, addresses: kotlin.collections.List<kotlin.String>, warn: (kotlin.String) -> kotlin.Unit): kotlin.collections.List<xdl.lsp.manifest.Multiverse.Entry>
+  public final fun load(buildDir: java.io.File, warn: (kotlin.String) -> kotlin.Unit): xdl.lsp.manifest.Multiverse?
+
+class xdl.lsp.manifest.PluginDefault
+  @StableContract public constructor(pluginId: kotlin.String, defaults: kotlin.String, dependsOn: kotlin.collections.List<kotlin.String>)
+
+@StableContract public final data class xdl.lsp.manifest.Selector
+  public constructor(kind: kotlin.String, root: java.io.File, glob: kotlin.collections.List<kotlin.String>, role: kotlin.String, owningBuildPath: kotlin.String? = ..., owningProjectPath: kotlin.String? = ..., layer: kotlin.String? = ..., paths: kotlin.collections.List<java.io.File> = ...)
+  public final val glob: kotlin.collections.List<kotlin.String>
+  public final val kind: kotlin.String
+  public final val layer: kotlin.String?
+  public final val owningBuildPath: kotlin.String?
+  public final val owningProjectPath: kotlin.String?
+  public final val paths: kotlin.collections.List<java.io.File>
+  public final val role: kotlin.String
+  public final val root: java.io.File
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): java.io.File
+  public final operator fun component3(): kotlin.collections.List<kotlin.String>
+  public final operator fun component4(): kotlin.String
+  public final operator fun component5(): kotlin.String?
+  public final operator fun component6(): kotlin.String?
+  public final operator fun component7(): kotlin.String?
+  public final operator fun component8(): kotlin.collections.List<java.io.File>
+  public final fun copy(kind: kotlin.String = ..., root: java.io.File = ..., glob: kotlin.collections.List<kotlin.String> = ..., role: kotlin.String = ..., owningBuildPath: kotlin.String? = ..., owningProjectPath: kotlin.String? = ..., layer: kotlin.String? = ..., paths: kotlin.collections.List<java.io.File> = ...): xdl.lsp.manifest.Selector
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final data class xdl.lsp.manifest.Universe
+  public constructor(kind: kotlin.String, buildPath: kotlin.String, buildRootDir: java.io.File, projectPath: kotlin.String?, selectors: kotlin.collections.List<xdl.lsp.manifest.Selector>, members: kotlin.collections.List<xdl.lsp.manifest.Member>, pluginDefaults: kotlin.collections.List<xdl.lsp.manifest.PluginDefault> = ...)
+  public final val buildPath: kotlin.String
+  public final val buildRootDir: java.io.File
+  public final val kind: kotlin.String
+  public final val members: kotlin.collections.List<xdl.lsp.manifest.Member>
+  public final val pluginDefaults: kotlin.collections.List<xdl.lsp.manifest.PluginDefault>
+  public final val projectPath: kotlin.String?
+  public final val selectors: kotlin.collections.List<xdl.lsp.manifest.Selector>
+  public final operator fun component1(): kotlin.String
+  public final operator fun component2(): kotlin.String
+  public final operator fun component3(): java.io.File
+  public final operator fun component4(): kotlin.String?
+  public final operator fun component5(): kotlin.collections.List<xdl.lsp.manifest.Selector>
+  public final operator fun component6(): kotlin.collections.List<xdl.lsp.manifest.Member>
+  public final operator fun component7(): kotlin.collections.List<xdl.lsp.manifest.PluginDefault>
+  public final fun copy(kind: kotlin.String = ..., buildPath: kotlin.String = ..., buildRootDir: java.io.File = ..., projectPath: kotlin.String? = ..., selectors: kotlin.collections.List<xdl.lsp.manifest.Selector> = ..., members: kotlin.collections.List<xdl.lsp.manifest.Member> = ..., pluginDefaults: kotlin.collections.List<xdl.lsp.manifest.PluginDefault> = ...): xdl.lsp.manifest.Universe
+  public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+  public open fun hashCode(): kotlin.Int
+  public open fun toString(): kotlin.String
+
+@StableContract public final class xdl.lsp.manifest.UniverseFiles
+  public constructor(buildDir: java.io.File)
+  public final fun write(universes: kotlin.collections.List<xdl.lsp.manifest.Universe>): kotlin.collections.List<kotlin.String>

@@ -1,0 +1,30 @@
+package x
+
+/// A record, a root's BLOCK NAME and an extension's BLOCK NAME all answer to `widget`.
+/// That cross-kind tie is exactly the ambiguity a qualified head exists to escape.
+record widget {
+  label: String?
+}
+
+root widgetT {
+  widget {
+    name: String
+    wtProp: Int?
+  }
+}
+
+extension widgetE for widget {
+  widget {
+    we: Int?
+  }
+}
+
+trait Defaults {
+  defaults: [default]?
+}
+
+root Host with Defaults {
+  host {
+    w: widget?
+  }
+}

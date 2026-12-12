@@ -1,0 +1,150 @@
+id: B01
+class: planner-boundary
+title: a new application set up like the service
+workspace: orders
+prompt: |
+  Add a new subproject, admin, for the support team's admin console. It's an HTTP service like the
+  order service; its main class is com.acme.orders.admin.AdminApp.
+outcome: edit
+expected:
+  settings.gradle.xdl: |
+    settings {
+      rootProject {
+        name "orders"
+      }
+      pluginManagement {
+        includedBuilds ["build-logic"]
+      }
+      plugins [{ id "sample.jvm" }]
+      dependencyResolutionManagement {
+        repositories [:mavenCentral]
+      }
+      include ["api", "service", "worker", "client", "admin"]
+
+      /// Conventions every Java project in this build starts from.
+      defaults [
+        JavaComponent { javaVersion 21 },
+        javaApp {
+          logLevel :warn
+          environment { put [TZ: "UTC"] }
+        },
+        javaLib { publishJavadoc true },
+      ]
+
+      presets [
+        /// # HTTP service
+        /// A long-running service behind the load balancer.
+        httpService: javaApp {
+          port 8443
+          resources {
+            cpu 2
+            memory 2048
+          }
+          jvmArgs ["-XX:+UseZGC"]
+        },
+      ]
+    }
+  admin/build.gradle.xdl: |
+    // The admin console: order lookups and refunds for the support team.
+    httpService {
+      mainClassName "com.acme.orders.admin.AdminApp"
+    }
+alternatives:
+  - settings.gradle.xdl: |
+      settings {
+        rootProject {
+          name "orders"
+        }
+        pluginManagement {
+          includedBuilds ["build-logic"]
+        }
+        plugins [{ id "sample.jvm" }]
+        dependencyResolutionManagement {
+          repositories [:mavenCentral]
+        }
+        include ["api", "service", "worker", "client", "admin"]
+
+        /// Conventions every Java project in this build starts from.
+        defaults [
+          JavaComponent { javaVersion 21 },
+          javaApp {
+            logLevel :warn
+            environment { put [TZ: "UTC"] }
+          },
+          javaLib { publishJavadoc true },
+        ]
+
+        presets [
+          /// # HTTP service
+          /// A long-running service behind the load balancer.
+          httpService: javaApp {
+            port 8443
+            resources {
+              cpu 2
+              memory 2048
+            }
+            jvmArgs ["-XX:+UseZGC"]
+          },
+        ]
+      }
+    admin/build.gradle.xdl: |
+      httpService {
+        mainClassName "com.acme.orders.admin.AdminApp"
+      }
+wrong:
+  - why: copies the HTTP service values instead of using the preset, so admin stops following it
+    files:
+      settings.gradle.xdl: |
+        settings {
+          rootProject {
+            name "orders"
+          }
+          pluginManagement {
+            includedBuilds ["build-logic"]
+          }
+          plugins [{ id "sample.jvm" }]
+          dependencyResolutionManagement {
+            repositories [:mavenCentral]
+          }
+          include ["api", "service", "worker", "client", "admin"]
+
+          /// Conventions every Java project in this build starts from.
+          defaults [
+            JavaComponent { javaVersion 21 },
+            javaApp {
+              logLevel :warn
+              environment { put [TZ: "UTC"] }
+            },
+            javaLib { publishJavadoc true },
+          ]
+
+          presets [
+            /// # HTTP service
+            /// A long-running service behind the load balancer.
+            httpService: javaApp {
+              port 8443
+              resources {
+                cpu 2
+                memory 2048
+              }
+              jvmArgs ["-XX:+UseZGC"]
+            },
+          ]
+        }
+      admin/build.gradle.xdl: |
+        javaApp {
+          mainClassName "com.acme.orders.admin.AdminApp"
+          port 8443
+          resources {
+            cpu 2
+            memory 2048
+          }
+          jvmArgs ["-XX:+UseZGC"]
+        }
+  - why: creates the project but does not include it in the build
+    files:
+      admin/build.gradle.xdl: |
+        // The admin console: order lookups and refunds for the support team.
+        httpService {
+          mainClassName "com.acme.orders.admin.AdminApp"
+        }

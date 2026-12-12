@@ -1,0 +1,276 @@
+# The checks of every pull request and of every push to `main`.
+
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # `./gradlew check` runs no test of `buildSrc` (`docs/specs/stable-contract.md` §3.3).
+      - name: Run the checks
+        run: ./gradlew check :buildSrc:test --continue --no-daemon --stacktrace
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The IntelliJ plugin, whose standalone build the `test` job does not reach. This job runs the plugin's tests,
+  # some in a headless IDE, and uploads its zip (`docs/specs/intellij-lsp4ij-plugin.md` §6).
+  #
+  # The plugin build uses two JDKs, 25 for the plugin and 17 for the included root build, which compiles the
+  # bundled server. The job hands both JDKs to Gradle through `fromEnv`, since neither build has a resolver that
+  # downloads a toolchain.
+  intellij-plugin:
+    name: IntelliJ plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 and 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Test and build the plugin
+        run: >
+          ./gradlew -p editors/intellij/plugin test buildPlugin verifyPluginStructure
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_25_X64
+          --no-daemon --stacktrace
+
+      - name: Upload the plugin zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: xdl-intellij-plugin
+          path: editors/intellij/plugin/build/distributions/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intellij-plugin-test-reports
+          path: editors/intellij/plugin/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The VS Code extension, a Node.js package that the `test` job does not reach.
+  vscode-extension:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/code
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install the dependencies
+        run: npm ci
+
+      - name: Test the extension
+        run: npm test
+
+      - name: Package the extension
+        run: npm run package
+
+      - name: Upload the extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: xdl-vscode-extension
+          path: editors/code/*.vsix
+          if-no-files-found: error
+          retention-days: 30
+
+  # The parity of the JVM and JS targets, which the `test` job does not check, since the tests run on the JVM only
+  # (see `xdl.kotlin-multiplatform-module`). This job builds the JS bundle of `:playground`, and with it the JS of
+  # every module that `:playground` depends on. The harness `js/playground/golden/diff-all.sh` then compares the
+  # outputs of the facade on the two platforms byte for byte.
+  js-parity:
+    name: JVM↔JS golden parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Only the harness runs Node. Gradle builds the bundles with no JS runtime, since the JS targets declare no
+      # environment (`xdl.kotlin-multiplatform-module`).
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      # The step also builds the editor app, `:playground-app`, which the bundle of `:playground` does not compile,
+      # since it depends on `:playground` and not the reverse. No other job compiles it to JS.
+      - name: Build the playground bundles (core klibs, then the editor UI)
+        run: ./gradlew :playground:compileProductionExecutableKotlinJs :playground-app:compileProductionExecutableKotlinJs --stacktrace
+
+      - name: Golden parity diff (JVM vs JS, byte-compared)
+        working-directory: js/playground
+        run: ./golden/diff-all.sh
+
+      - name: Upload golden outputs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: js-parity-outputs
+          path: |
+            js/playground/golden/out-*
+            js/playground/golden/jvm-err-*
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The consistency of the tree-sitter grammars with the parsers of the two languages and with their committed
+  # files (`docs/specs/tree-sitter-grammars.md` §3.3). In the `test` job, `TreeSitterIntegrationSpec` skips, since
+  # the `tree-sitter` CLI is not installed there. This job runs three checks, each in a step of its own:
+  # `corpus_parses`, `corpus_committed` and `parsers_committed`.
+  tree-sitter:
+    name: tree-sitter grammar consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # The version that generated the committed parsers, the value of `ciPinnedTreeSitterCli` in
+      # `tree-sitter/build.gradle.kts`. `parsers_committed` passes only with that version. A maintainer who changes
+      # the pin changes this line and the version in the message of `parsers_committed` with it.
+      - name: Install tree-sitter CLI
+        run: npm install -g tree-sitter-cli@0.25.9
+
+      - name: Regenerate corpora from the Kotlin translators
+        run: ./gradlew :tree-sitter:run --no-daemon --stacktrace
+
+      # Each parser parses the corpus to its expected trees, with `tree-sitter test`. The test task declares no
+      # grammar directory as an input, so Gradle can find it up to date after a change to a corpus or a parser. With
+      # `--rerun-tasks`, the task runs in that case too.
+      #
+      # Deliberate: the step parses the corpus that `:tree-sitter:run` writes in this job, and not the committed
+      # corpus. A stale committed corpus can lack a case that the grammar does not parse, and the step would then pass.
+      - name: tree-sitter test (parser.c vs the regenerated corpora)
+        id: corpus_parses
+        run: ./gradlew :tree-sitter:test --rerun-tasks --no-daemon --stacktrace
+
+      # Each committed corpus file equals what `:tree-sitter:run` writes.
+      #
+      # TODO: Fail on a corpus file that is not committed. Today `git diff --quiet` ignores the untracked corpus file
+      # that `:tree-sitter:run` writes for a new scenario file, so the check passes without it.
+      - name: Fail if the committed corpus is stale
+        id: corpus_committed
+        if: always()
+        run: |
+          if ! git diff --quiet -- \
+              tree-sitter/tree-sitter-xdls/test/corpus \
+              tree-sitter/tree-sitter-xdl/test/corpus; then
+            echo "::error::tree-sitter corpus is out of date. Run './gradlew :tree-sitter:run' and commit the result."
+            git --no-pager diff --stat -- \
+              tree-sitter/tree-sitter-xdls/test/corpus \
+              tree-sitter/tree-sitter-xdl/test/corpus
+            exit 1
+          fi
+
+      # Each committed `parser.c`, `grammar.json` and `node-types.json` equals what its `grammar.js` generates. The
+      # generation passes `--abi 14`, as `registerRebuildGrammarTask` in `tree-sitter/build.gradle.kts` does.
+      #
+      # Deliberate: the check leaves out the runtime headers `src/tree_sitter/*.h`. They change with the version of
+      # the CLI and not with the grammar, and a new patch version of the CLI would fail the check.
+      - name: Fail if a committed parser is stale vs its grammar.js
+        id: parsers_committed
+        if: always()
+        run: |
+          for d in tree-sitter/tree-sitter-xdls tree-sitter/tree-sitter-xdl; do
+            ( cd "$d" && tree-sitter generate --abi 14 )
+          done
+          if ! git diff --quiet -- \
+              tree-sitter/tree-sitter-xdls/src/parser.c \
+              tree-sitter/tree-sitter-xdls/src/grammar.json \
+              tree-sitter/tree-sitter-xdls/src/node-types.json \
+              tree-sitter/tree-sitter-xdl/src/parser.c \
+              tree-sitter/tree-sitter-xdl/src/grammar.json \
+              tree-sitter/tree-sitter-xdl/src/node-types.json; then
+            echo "::error::A committed parser is out of date. Run './gradlew :tree-sitter:rebuildGrammars' with tree-sitter-cli 0.25.9 and commit."
+            git --no-pager diff --stat -- \
+              tree-sitter/tree-sitter-xdls/src \
+              tree-sitter/tree-sitter-xdl/src
+            exit 1
+          fi
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tree-sitter-test-reports
+          path: "tree-sitter/build/reports/tests/"
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The absence of `PLAN.md` from the root of the merge commit of a pull request. A maintainer keeps the plan of a
+  # milestone in `PLAN.md` only while the milestone is in progress. A maintainer does not merge the plan, since the
+  # specs under `docs/specs/` hold its design decisions.
+  plan-guard:
+    name: No PLAN.md at the root
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that PLAN.md is not committed
+        run: |
+          if git ls-files --error-unmatch PLAN.md > /dev/null 2>&1; then
+            echo "::error file=PLAN.md::PLAN.md is committed. Remove PLAN.md from the pull request before merging."
+            exit 1
+          fi

@@ -1,0 +1,894 @@
+# Re-invoking a preset where its layer already reaches (presets-spec §6.4): a preset is applied ONCE
+# per position, however many routes bring it there.
+#
+# Invoking a preset that is already APPLIED at the position — by an enclosing bundle that
+# references it, refines it, or an enclosing invocation of the same name — composes: only the
+# invocation's body applies, and whatever the bundle customized stays (team decision, #141). The
+# evaluator reads the applied presets off the defaults environment's per-position marks.
+#
+# The same written op can still reach a position under a DIFFERENT preset name (`p1` and `p2` both
+# referencing `deps`). There `PresetActivation`'s re-fold drops an ambient point that IS one of the
+# layer's (descriptor identity) before folding, so it folds once, at the invoker's authority.
+# Distinct written ops with equal values still compose (cases 3 and 17).
+
+environment:
+  schemas:
+    - documentName: app.xdls
+      schema: |
+        root App {
+          app {
+            port: Int = 1
+          }
+        }
+        extension Hot for App {
+          hot {
+            interval: Int = 5
+            names: [String]?
+            env: [String: String]?
+          }
+        }
+        extension Deep for Hot {
+          deep {
+            tags: [String]?
+          }
+        }
+        record Dep {
+          tags: [String]?
+          inner: Dep?
+        }
+        record Gpu {
+          tags: [String]?
+          vendor: String?
+        }
+        type Runtime = Dep | Gpu
+        root Lib {
+          lib {
+            dep: Dep?
+            runtime: Runtime?
+          }
+        }
+        root Host {
+          host {
+            defaults: [default]?
+            presets: [String: default]?
+          }
+        }
+
+valid:
+  # ---- 1. The reported case: `stack`'s bundle activates `hot` through `deps`, and the config invokes
+  # `deps` again inside `stack` to override one leaf. The override lands; the append applies once.
+  - name: "re-invoking a preset the enclosing bundle already invokes applies its append once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { interval 2, names { append ["n"] } }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps { interval 3 }
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 3 (config)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 2. The same override written by the extension's block name: `deps` stays applied (team point 3),
+  # and the configuration is warned to name the preset that is applied (W-PRESET-RESPECIFIED).
+  - name: "activating the extension by name over the bundle's preset keeps the preset and warns"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { interval 2, names { append ["n"] } }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        hot { interval 3 }
+      }
+    configWarnings: |
+      config:2:3:preset 'deps' is still applied here by preset 'stack'; use 'deps { … }' instead of 'hot { … }' to avoid confusion
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 3 (config)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 3. Not a re-invocation: the bundle writes its OWN append, the invocation brings another.
+  # Two written ops, two elements — identity, not value, decides. The bundle's element keeps naming
+  # `stack` through the invocation's re-fold of the cell.
+  - name: "a bundle's own append and an invoked preset's append both apply"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { interval 2, names { append ["n"] } }
+              stack: app { hot { names { append ["s"] } } }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 2 (settings preset 'deps' for extension hot)
+          names: [String] (composed)
+            [0]: "s" (settings.xdl, settings preset 'stack')
+            [1]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 4. The value-position twin of 1 (§17.5 decomposition carries the referenced layer too).
+  - name: "re-invoking a record preset the enclosing bundle already invokes applies it once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagged: Dep { tags { append ["t"] } }
+              libStack: lib { dep tagged {} }
+            ]
+          }
+    config: |
+      libStack {
+        dep tagged {}
+      }
+    definition: |
+      lib (root Lib)
+        dep: Dep (config)
+          tags: [String] (composed)
+            [0]: "t" (settings.xdl, settings preset 'tagged')
+
+  # ---- 5. The same name invoked at an outer and a nested instance of its head: the outer layer
+  # reaches the inner `Dep` too (a record-headed layer is active for the whole invoked subtree,
+  # §6.4), so the inner invocation is a re-invocation there.
+  - name: "the same record preset at an outer and a nested instance applies once at each"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagged: Dep { tags { append ["t"] } }
+            ]
+          }
+    config: |
+      lib {
+        dep tagged {
+          inner tagged {}
+        }
+      }
+    definition: |
+      lib (root Lib)
+        dep: Dep (config)
+          tags: [String] (composed)
+            [0]: "t" (settings.xdl, settings preset 'tagged')
+          inner: Dep (config)
+            tags: [String] (composed)
+              [0]: "t" (settings.xdl, settings preset 'tagged')
+
+  # ---- 6. 5's premise, pinned on its own: with no inner invocation the outer layer still reaches
+  # the nested instance.
+  - name: "an outer record preset's layer reaches a nested instance of its head"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagged: Dep { tags { append ["t"] } }
+            ]
+          }
+    config: |
+      lib {
+        dep tagged {
+          inner {}
+        }
+      }
+    definition: |
+      lib (root Lib)
+        dep: Dep (config)
+          tags: [String] (composed)
+            [0]: "t" (settings.xdl, settings preset 'tagged')
+          inner: Dep (config)
+            tags: [String] (composed)
+              [0]: "t" (settings.xdl, settings preset 'tagged')
+
+  # ---- 7. Compose time: a refinement whose base already references `deps`, referencing it again.
+  # (Already single before the fix — the two inherited copies are incomparable and agree — pinned
+  # so the compose-time route stays covered.)
+  - name: "a refinement re-referencing its base's referenced preset applies it once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              stack: app { deps {} }
+              stack2: stack { deps {} }
+            ]
+          }
+    config: |
+      stack2 {}
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 8. A bundle defined ABOVE the invoking layer (init, invoked from the project script): the
+  # re-invocation keeps the bundle's append where the plain invocation already places it, relative to
+  # an init ambient append — nothing between the two copies, so which one survives is unobservable.
+  - name: "re-invoking an init-layer bundle's preset from the project keeps the plain order"
+    contributors:
+      - documentName: init.xdl
+        layer: init
+        source: |
+          host {
+            defaults [
+              Hot { names { append ["i"] } }
+            ]
+            presets [
+              deps: hot { names { append ["n"] } }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (init.xdl, init preset 'deps')
+            [1]: "i" (init.xdl, init)
+
+  # ---- 9. Case 1 with a sibling scalar the config does not override: the re-invoked layer's
+  # untouched leaf still lands (the dedup is container-only and drops only the duplicate copy).
+  - name: "a re-invoked preset's other leaves still apply"
+    schemas:
+      - documentName: app.xdls
+        schema: |
+          root App {
+            app {
+              port: Int = 1
+            }
+          }
+          extension Hot for App {
+            hot {
+              interval: Int = 5
+              temperature: Int = 100
+              names: [String]?
+            }
+          }
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot {
+                temperature 120
+                names { append ["n"] }
+              }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps { interval 3 }
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 3 (config)
+          temperature: Int = 120 (settings preset 'deps' for extension hot)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 10. The re-invocation body writes its own op on the deduped cell: the preset's prepend
+  # applies once and the config's append composes after it.
+  - name: "a re-invoked preset's prepend applies once beside the invocation body's append"
+    schemas:
+      - documentName: app.xdls
+        schema: |
+          root App {
+            app {
+              port: Int = 1
+            }
+          }
+          extension Hot for App {
+            hot {
+              interval: Int = 5
+              temperature: Int = 100
+              names: [String]?
+            }
+          }
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot {
+                temperature 120
+                names { prepend ["p"] }
+              }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {
+          interval 3
+          names { append ["a"] }
+        }
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 3 (config)
+          temperature: Int = 120 (settings preset 'deps' for extension hot)
+          names: [String] (composed)
+            [0]: "p" (settings.xdl, settings preset 'deps')
+            [1]: "a" (config)
+
+  # ---- 11. Case 9 with the scalar moved into the BUNDLE's activation body: `stack` writes
+  # `temperature` inside its own `deps { … }`, which the re-invoked `deps` layer does not carry, so
+  # the bundle's value survives the re-invocation.
+  - name: "a bundle's own leaf in its activation of the preset survives the re-invocation"
+    schemas:
+      - documentName: app.xdls
+        schema: |
+          root App {
+            app {
+              port: Int = 1
+            }
+          }
+          extension Hot for App {
+            hot {
+              interval: Int = 5
+              temperature: Int = 100
+              names: [String]?
+            }
+          }
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              stack: app { deps { temperature 120 } }
+            ]
+          }
+    config: |
+      stack {
+        deps { interval 3 }
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 3 (config)
+          temperature: Int = 120 (settings preset 'stack' for root app)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 12. Case 10 with the prepend moved into the bundle's activation body: the bundle's prepend
+  # is its own written op (distinct from anything `deps` carries), so it stays beside the deduped
+  # append and the invocation body's own append.
+  - name: "a bundle's own op in its activation of the preset composes with the re-invocation"
+    schemas:
+      - documentName: app.xdls
+        schema: |
+          root App {
+            app {
+              port: Int = 1
+            }
+          }
+          extension Hot for App {
+            hot {
+              interval: Int = 5
+              temperature: Int = 100
+              names: [String]?
+            }
+          }
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              stack: app { deps { names { prepend ["p"] } } }
+            ]
+          }
+    config: |
+      stack {
+        deps {
+          interval 3
+          names { append ["a"] }
+        }
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 3 (config)
+          temperature: Int = 100 (default)
+          names: [String] (composed)
+            [0]: "p" (settings.xdl, settings preset 'stack')
+            [1]: "n" (settings.xdl, settings preset 'deps')
+            [2]: "a" (config)
+
+  # ---- 13. Map twin of 1: one put, one entry, and the entry's provenance does not name itself as overridden.
+  - name: "re-invoking a preset that puts a map entry applies the put once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { env { put [k: "v"] } }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          env: [String: String] (composed)
+            "k": "v" (settings.xdl, settings preset 'deps')
+
+  # ---- 14. A remove reached twice strikes once: one `removed:` line. A preset's `remove` reports no
+  # compose-time W-COMPOSE-NOOP-REMOVE (owner decision 2026-11-10): what it strikes is the ambient it
+  # meets at invocation, which compose time cannot see — and here it does strike.
+  - name: "re-invoking a preset whose remove strikes an ambient element reports it removed once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Hot { names { append ["x"] } }
+            ]
+            presets [
+              deps: hot { names { remove ["x"], append ["n"] } }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+            removed: "x" (removed by settings.xdl, settings preset 'deps'; added by settings.xdl, settings)
+
+  # ---- 15. A reset-with-seed reached twice: the seed appears once and the ambient element stays floored.
+  - name: "re-invoking a preset whose reset floors an ambient element seeds once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Hot { names { append ["x"] } }
+            ]
+            presets [
+              deps: hot { names { reset ["r"] } }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "r" (settings.xdl, settings preset 'deps')
+
+  # ---- 16. The re-invoked preset sits two activations deep (`stack` → `deps` → `tagDeep`), and the config
+  # re-invokes the whole chain.
+  - name: "re-invoking a preset two activation levels below the bundle applies it once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              tagDeep: deep { tags { append ["t"] } }
+              deps: hot { tagDeep {} }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {
+          tagDeep {}
+        }
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          deep (extension Deep)
+            tags: [String] (composed)
+              [0]: "t" (settings.xdl, settings preset 'tagDeep')
+
+  # ---- 17. Negative control for the identity rule: the bundle and the invoked preset each write their own
+  # `append ["n"]`. Two ops, so two elements — value equality must not merge them.
+  - name: "equal values from two different written ops both apply"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              stack: app { hot { names { append ["n"] } } }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'stack')
+            [1]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 18. A different compose-time route in: `stack` invokes `deps2`, which refines `deps` (§17.3), and the
+  # config invokes `deps` itself. `deps` is applied as part of `deps2`, so the invocation composes
+  # (nothing is added twice) and the configuration is warned to name `deps2`.
+  - name: "re-invoking a preset the bundle applied through its refinement composes and warns"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              deps2: deps { interval 4 }
+              stack: app { deps2 {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    configWarnings: |
+      config:2:3:preset 'deps2', which includes 'deps', is still applied here by preset 'stack'; use 'deps2 { … }' instead of 'deps { … }' to avoid confusion
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 4 (settings preset 'deps2' for extension hot)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 19. 18 reversed: the bundle invokes `deps`, the config invokes the refinement `deps2`.
+  - name: "a bundle invoking a preset, re-invoked through a refinement of it, applies it once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              deps2: deps { interval 4 }
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps2 {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 4 (settings preset 'deps2' for extension hot)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 20. Value-position twin of 4 where the preset also selects the union branch.
+  - name: "re-invoking a record preset at a union-typed position applies it once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              gpu: Gpu { tags { append ["g"] } }
+              libStack: lib { runtime gpu {} }
+            ]
+          }
+    config: |
+      libStack {
+        runtime gpu {}
+      }
+    definition: |
+      lib (root Lib)
+        runtime: Runtime = Gpu (config)
+          tags: [String] (composed)
+            [0]: "g" (settings.xdl, settings preset 'gpu')
+
+  # ---- 21. The preset and the bundle come from different contributors and layers (plugin, settings).
+  - name: "a preset from a lower layer re-invoked through a higher layer's bundle applies once"
+    contributors:
+      - documentName: plugin.xdl
+        layer: plugin
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+            ]
+          }
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              stack: app { deps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (plugin.xdl, plugin preset 'deps')
+
+  # ---- 22. Three routes to one op: `stack` references `deps`, `stack2` refines `stack` and references `deps`
+  # again, and the config invokes `deps` inside `stack2`.
+  - name: "a preset reached by a refinement chain and the config applies once"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { append ["n"] } }
+              stack: app { deps {} }
+              stack2: stack { deps {} }
+            ]
+          }
+    config: |
+      stack2 {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+
+  # ---- 23. Several bundles referencing one preset whose `remove` strikes only at invocation: no
+  # compose-time no-op warning from the preset nor from any bundle re-folding the inherited op (each
+  # used to report it once more).
+  - name: "a preset's remove is not warned at compose time however many bundles reference it"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            defaults [
+              Hot { names { append ["x"] } }
+            ]
+            presets [
+              deps: hot { names { remove ["x"], append ["n"] } }
+              stack: app { deps {} }
+              stack2: app { deps {} }
+            ]
+          }
+    config: |
+      stack {}
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            [0]: "n" (settings.xdl, settings preset 'deps')
+            removed: "x" (removed by settings.xdl, settings preset 'deps'; added by settings.xdl, settings)
+
+  # ---- 24. The re-invoked layer's remove strikes the bundle's OWN element: the layer's copy sits at
+  # the invoker's authority, above the bundle's written append.
+  - name: "a re-invoked preset's remove strikes an element the bundle wrote"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { names { remove ["x"] } }
+              stack: app { hot { names { append ["x"] } } }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 5 (default)
+          names: [String] (composed)
+            removed: "x" (removed by settings.xdl, settings preset 'deps'; added by settings.xdl, settings preset 'stack')
+
+  # ---- 25. #141: the bundle overrides a property the preset declares (`interval 7` over `deps`'s 2).
+  # Re-invoking `deps` inside the bundle composes (presets-spec §6.4, team decision): `deps` is
+  # already applied there, so only the invocation's (empty) body applies and the bundle's 7 stays.
+  - name: "re-invoking the bundle's own preset composes and keeps the bundle's override"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { interval 2 }
+              stack: app { deps { interval 7, names { append ["s"] } } }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 7 (settings preset 'stack' for root app)
+          names: [String] (composed)
+            [0]: "s" (settings.xdl, settings preset 'stack')
+
+  # ---- 26. The activation-position twin of presets-respecification.yaml R4 (team point 2): the bundle
+  # applies `veryDeps`, which refines `deps` and overrides the property `deps` declares; the config
+  # re-invokes the delegate `deps`. `deps` is already applied (as part of `veryDeps`), so the
+  # invocation composes and the refinement's 9 stays; the configuration is warned to name `veryDeps`.
+  - name: "re-invoking the preset a refinement delegates to composes and warns to name the refinement"
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { interval 2 }
+              veryDeps: deps { interval 9 }
+              stack: app { veryDeps {} }
+            ]
+          }
+    config: |
+      stack {
+        deps {}
+      }
+    configWarnings: |
+      config:2:3:preset 'veryDeps', which includes 'deps', is still applied here by preset 'stack'; use 'veryDeps { … }' instead of 'deps { … }' to avoid confusion
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 9 (settings preset 'veryDeps' for extension hot)
+
+  # ---- 27. The activation-position twin of presets-respecification.yaml R7: the bundle activates `hot`
+  # through `deps` and customizes it (`names`), the config invokes the unrelated `fast` on the same
+  # extension. It applies on top: `fast`'s own value wins, while `deps`'s `interval`, which `fast` does
+  # not declare, and the bundle's customization both stay. Intended: presets add, they do not switch.
+  - name: "an unrelated extension preset over the bundle's one keeps the old preset's leftovers and the bundle's customization"
+    schemas:
+      - documentName: app.xdls
+        schema: |
+          root App {
+            app {
+              port: Int = 1
+            }
+          }
+          extension Hot for App {
+            hot {
+              interval: Int = 5
+              temperature: Int = 100
+              names: [String]?
+            }
+          }
+          root Host {
+            host {
+              presets: [String: default]?
+            }
+          }
+    contributors:
+      - documentName: settings.xdl
+        layer: settings
+        source: |
+          host {
+            presets [
+              deps: hot { interval 2 }
+              fast: hot { temperature 150 }
+              stack: app { deps { names { append ["s"] } } }
+            ]
+          }
+    config: |
+      stack {
+        fast {}
+      }
+    definition: |
+      app (root App)
+        port: Int = 1 (default)
+        hot (extension Hot)
+          interval: Int = 2 (settings preset 'deps' for extension hot)
+          temperature: Int = 150 (settings preset 'fast' for extension hot)
+          names: [String] (composed)
+            [0]: "s" (settings.xdl, settings preset 'stack')

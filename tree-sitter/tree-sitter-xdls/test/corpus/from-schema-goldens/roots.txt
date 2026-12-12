@@ -1,0 +1,130 @@
+==================
+empty source
+==================
+
+
+
+---
+
+(source_file)
+
+==================
+empty root body
+==================
+
+root Foo {
+  foo {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+root with one property
+==================
+
+root JavaLibrary {
+  javaLib {
+    version: Int
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+root with multiple properties
+==================
+
+root T {
+  t {
+    a: Int
+    b: String
+    c: Bool
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))
+
+==================
+multiple top-level roots
+==================
+
+root A {
+  a {
+  }
+}
+root B {
+  b {
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)))
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier))))
+
+==================
+root body with a comma per line
+==================
+
+root T {
+  t {
+    a: Int,
+    b: String,
+    c: Bool
+  }
+}
+
+---
+
+(source_file
+  (root_decl
+    name: (identifier)
+    body: (body_block
+      name: (identifier)
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type))
+      (property_decl
+        name: (identifier)
+        type: (primitive_type)))))

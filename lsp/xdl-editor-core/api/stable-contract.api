@@ -1,0 +1,6 @@
+main
+
+@StableContract public fun interface xdl.editor.ClassRefSlots
+  public abstract fun classRefOf(owner: xdl.eval.ExtensibleScope?, property: xdl.eval.ResolvedProperty): xdl.editor.model.ClassRef?
+  public companion object Companion
+    public final val NONE: xdl.editor.ClassRefSlots

@@ -1,0 +1,1109 @@
+# See `README.md`, "Nested Extensibility", and `docs/specs/extension-targets.md`.
+
+valid:
+  - name: trait on record build succeeds
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {
+        lib {
+          group "com.acme"
+        }
+      }
+    definition: |
+      t (root T)
+        lib: Library (config)
+          group: String = "com.acme" (config)
+
+  - name: extension activates inside nested record
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {
+        lib {
+          group "com.acme"
+          sbom {
+            license "Apache-2.0"
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        lib: Library (config)
+          group: String = "com.acme" (config)
+          sbom (extension Sbom)
+            license: String = "Apache-2.0" (config)
+
+  - name: extension activates inside extension body via with-clause
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with HasComponent {
+            t {
+            }
+          }
+
+          trait HasComponent
+          trait HasArtifacts
+
+          extension Dependencies with HasArtifacts for HasComponent {
+            dependencies {
+              api: String?
+            }
+          }
+
+          extension Snapshots for HasArtifacts {
+            snapshots {
+              repo: String
+            }
+          }
+    config: |
+      t {
+        dependencies {
+          api ":projects.api"
+          snapshots {
+            repo "https://snapshots.example.com/"
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        dependencies (extension Dependencies)
+          api: String = ":projects.api" (config)
+          snapshots (extension Snapshots)
+            repo: String = "https://snapshots.example.com/" (config)
+
+  - name: intersection traits on record activate extensions for each
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          trait A
+          trait B
+
+          record R with A & B {
+            v: Int
+          }
+
+          extension ExtA for A {
+            ax {
+              n: Int
+            }
+          }
+
+          extension ExtB for B {
+            bx {
+              m: Int
+            }
+          }
+    config: |
+      t {
+        x {
+          v 1
+          ax {
+            n 10
+          }
+          bx {
+            m 20
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        x: R (config)
+          v: Int = 1 (config)
+          ax (extension ExtA)
+            n: Int = 10 (config)
+          bx (extension ExtB)
+            m: Int = 20 (config)
+
+  - name: recursive extension-of-extension activates at three levels
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with X {
+            t {
+            }
+          }
+
+          trait X
+          trait Y
+          trait Z
+
+          extension A with Y for X {
+            a {
+            }
+          }
+
+          extension B with Z for Y {
+            b {
+            }
+          }
+
+          extension C for Z {
+            c {
+              v: Int = 0
+            }
+          }
+    config: |
+      t {
+        a {
+          b {
+            c {
+            }
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        a (extension A)
+          b (extension B)
+            c (extension C)
+              v: Int = 0 (default)
+
+  - name: per-scope W1 — same block name applicable to record but not root
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          trait A
+          trait B
+
+          record R with A & B {
+          }
+
+          extension ExtA for A {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension ExtB for B {
+            shared {
+              b: Int = 2
+            }
+          }
+    config: |
+      t {
+        x {
+        }
+      }
+    definition: |
+      t (root T)
+        x: R (config)
+          (empty)
+    warnings: |
+      schema.xdls:13:1:in record 'R': extensions 'ExtA' and 'ExtB' (declared at schema.xdls:19:1) both declare block name 'shared'; both will be unusable in this scope until renamed
+
+  # region Structural inference with extension block names
+  # See `docs/specs/extension-targets.md` §3.6.
+
+  - name: structural inference picks branch via applicable extension block name only
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: U
+            }
+          }
+
+          trait MarkerA
+          trait MarkerB
+
+          record A with MarkerA {
+          }
+
+          record B with MarkerB {
+          }
+
+          type U = A | B
+
+          extension OnlyA for MarkerA {
+            onlyA {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        x {
+          onlyA {
+            v 1
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        x: U = A (config)
+          onlyA (extension OnlyA)
+            v: Int = 1 (config)
+
+  - name: typed-record syntax disambiguates when widening would be ambiguous
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: U
+            }
+          }
+
+          trait Shared
+
+          record A with Shared {
+          }
+
+          record B with Shared {
+          }
+
+          type U = A | B
+
+          extension Common for Shared {
+            common {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        x A {
+          common {
+            v 1
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        x: U = A (config)
+          common (extension Common)
+            v: Int = 1 (config)
+  # endregion
+
+  # region Direct targets
+  # See `docs/specs/extension-targets.md` §2.1.
+
+  - name: extension activates inside extension body via a direct target
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension Dependencies for T {
+            dependencies {
+              api: String?
+            }
+          }
+
+          extension Snapshots for Dependencies {
+            snapshots {
+              repo: String
+            }
+          }
+    config: |
+      t {
+        dependencies {
+          api ":projects.api"
+          snapshots {
+            repo "https://snapshots.example.com/"
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        dependencies (extension Dependencies)
+          api: String = ":projects.api" (config)
+          snapshots (extension Snapshots)
+            repo: String = "https://snapshots.example.com/" (config)
+
+  - name: recursive extension-of-extension activates at three levels with no with-clause
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension A for T {
+            a {
+            }
+          }
+
+          extension B for A {
+            b {
+            }
+          }
+
+          extension C for B {
+            c {
+              v: Int = 0
+            }
+          }
+    config: |
+      t {
+        a {
+          b {
+            c {
+            }
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        a (extension A)
+          b (extension B)
+            c (extension C)
+              v: Int = 0 (default)
+
+  - name: a direct target and a trait target reach the same body
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          trait M
+
+          root T with M {
+            t {
+            }
+          }
+
+          extension ByName for T {
+            byName {
+              v: Int = 1
+            }
+          }
+
+          extension ByTrait for M {
+            byTrait {
+              v: Int = 2
+            }
+          }
+    config: |
+      t {
+        byName {
+        }
+        byTrait {
+        }
+      }
+    definition: |
+      t (root T)
+        byName (extension ByName)
+          v: Int = 1 (default)
+        byTrait (extension ByTrait)
+          v: Int = 2 (default)
+
+  - name: an extension applicable inside another extension stays inactive until activated
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension Outer for T {
+            outer {
+              v: Int = 1
+            }
+          }
+
+          extension Inner for Outer {
+            inner {
+              w: Int = 2
+            }
+          }
+    config: |
+      t {
+        outer {
+        }
+      }
+    definition: |
+      t (root T)
+        outer (extension Outer)
+          v: Int = 1 (default)
+
+  - name: a for clause may name a record outright
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record SomeRecord { x: Int }
+
+          extension E for SomeRecord {
+            foo {
+              y: Int?
+            }
+          }
+
+          root T {
+            t {
+              r: SomeRecord
+            }
+          }
+    config: |
+      t {
+        r {
+          x 1
+          foo {
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        r: SomeRecord (config)
+          x: Int = 1 (config)
+          foo (extension E)
+            (empty)
+
+  - name: extension activates inside a nested record via a direct target
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          record Library {
+            group: String
+          }
+
+          extension Sbom for Library {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {
+        lib {
+          group "com.acme"
+          sbom {
+            license "Apache-2.0"
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        lib: Library (config)
+          group: String = "com.acme" (config)
+          sbom (extension Sbom)
+            license: String = "Apache-2.0" (config)
+
+  - name: a directly targeted record is extensible at every position it appears
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              libs: [Library]
+              byName: [String: Library]
+            }
+          }
+
+          record Library {
+            group: String
+          }
+
+          extension Sbom for Library {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {
+        libs [
+          {
+            group "com.acme"
+            sbom {
+              license "Apache-2.0"
+            }
+          }
+        ]
+        byName [
+          "core": {
+            group "com.acme.core"
+            sbom {
+              license "MIT"
+            }
+          }
+        ]
+      }
+    definition: |
+      t (root T)
+        libs: [Library] (config)
+          [0]: Library
+            group: String = "com.acme" (config)
+            sbom (extension Sbom)
+              license: String = "Apache-2.0" (config)
+        byName: [String: Library] (config)
+          "core": Library
+            group: String = "com.acme.core" (config)
+            sbom (extension Sbom)
+              license: String = "MIT" (config)
+
+  - name: a for target resolves qualified across packages and bare through an import
+    schemas:
+      - documentName: a.xdls
+        schema: |
+          package pkg.a
+
+          root T {
+            t {
+            }
+          }
+
+          extension Dependencies for T {
+            dependencies {
+              api: String?
+            }
+          }
+      - documentName: b.xdls
+        schema: |
+          package pkg.b
+
+          extension Snapshots for pkg.a.Dependencies {
+            snapshots {
+              repo: String?
+            }
+          }
+      - documentName: c.xdls
+        schema: |
+          package pkg.c
+          import pkg.a
+
+          extension Mirrors for Dependencies {
+            mirrors {
+              url: String?
+            }
+          }
+    config: |
+      t {
+        dependencies {
+          snapshots {
+          }
+          mirrors {
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        dependencies (extension Dependencies)
+          snapshots (extension Snapshots)
+            (empty)
+          mirrors (extension Mirrors)
+            (empty)
+
+  - name: structural inference picks the branch a directly targeted extension widens
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: U
+            }
+          }
+
+          record A {
+          }
+
+          record B {
+          }
+
+          type U = A | B
+
+          extension OnlyA for A {
+            onlyA {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        x {
+          onlyA {
+            v 1
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        x: U = A (config)
+          onlyA (extension OnlyA)
+            v: Int = 1 (config)
+  # endregion
+
+  # region Self-targets and target cycles
+  # See `docs/specs/extension-targets.md` §2.4.
+
+  - name: an extension targeting itself nests as deep as the config writes it
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension E for T & E {
+            e {
+              v: Int = 0
+            }
+          }
+    config: |
+      t {
+        e {
+          e {
+            v 1
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        e (extension E)
+          v: Int = 0 (default)
+          e (extension E)
+            v: Int = 1 (config)
+
+  - name: an extension whose only target is itself builds and is simply unreachable
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: Int = 1
+            }
+          }
+
+          extension E for E {
+            e {
+            }
+          }
+    config: |
+      t {
+      }
+    definition: |
+      t (root T)
+        x: Int = 1 (default)
+
+  - name: a target cycle between two extensions nests without bound
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension A for T & B {
+            a {
+            }
+          }
+
+          extension B for A {
+            b {
+            }
+          }
+    config: |
+      t {
+        a {
+          b {
+            a {
+            }
+          }
+        }
+      }
+    definition: |
+      t (root T)
+        a (extension A)
+          b (extension B)
+            a (extension A)
+              (empty)
+  # endregion
+
+invalid:
+  - name: R8 — record with-clause references non-trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R with NotATrait {
+            v: Int
+          }
+
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          record NotATrait {
+            n: Int
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:1:15:'NotATrait' is not a trait
+
+  - name: R8 — extension with-clause references non-trait
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with X {
+            t {
+            }
+          }
+
+          trait X
+          record NotATrait {
+            n: Int
+          }
+
+          extension E with NotATrait for X {
+            block {
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:11:18:'NotATrait' is not a trait
+
+  - name: R10 — record body and trait declare same property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          record R with X {
+            v: String
+          }
+
+          trait X {
+            v: Int
+          }
+
+          root T {
+            t {
+              x: R
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:1:1:property 'v' declared in both record 'R' and trait 'X'
+
+  - name: R10 — extension body and with-trait declare same property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with X {
+            t {
+            }
+          }
+
+          trait X
+          trait Y {
+            v: Int
+          }
+
+          extension E with Y for X {
+            e {
+              v: String
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:11:1:property 'v' declared in both extension 'E' and trait 'Y'
+
+  - name: R12 — extension block name collides with record property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          trait MyTrait
+
+          record R with MyTrait {
+            sbom: String
+          }
+
+          extension Sbom for MyTrait {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:13:1:extension 'Sbom' blockName 'sbom' conflicts with property 'sbom' on record 'R'
+
+  - name: R12 — extension block name collides with a trait-targeted extension's property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with X {
+            t {
+            }
+          }
+
+          trait X
+          trait Y
+
+          extension Outer with Y for X {
+            outer {
+              inner: String
+            }
+          }
+
+          extension InnerExt for Y {
+            inner {
+              v: String
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:15:1:extension 'InnerExt' blockName 'inner' conflicts with property 'inner' on extension 'Outer'
+
+  - name: did-you-mean inside record suggests applicable extension block name
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              lib: Library
+            }
+          }
+
+          trait LibraryEntry
+
+          record Library with LibraryEntry {
+            group: String
+          }
+
+          extension Sbom for LibraryEntry {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {
+        lib {
+          group "g"
+          sbon {
+            license "x"
+          }
+        }
+      }
+    evalErrors: |
+      config:4:5:unknown property 'sbon'; did you mean 'sbom'?
+
+  - name: did-you-mean inside extension body suggests further extension block name
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T with HasComponent {
+            t {
+            }
+          }
+
+          trait HasComponent
+          trait HasArtifacts
+
+          extension Dependencies with HasArtifacts for HasComponent {
+            dependencies {
+            }
+          }
+
+          extension Snapshots for HasArtifacts {
+            snapshots {
+              repo: String
+            }
+          }
+    config: |
+      t {
+        dependencies {
+          snapshot {
+            repo "x"
+          }
+        }
+      }
+    evalErrors: |
+      config:3:5:unknown property 'snapshot'; did you mean 'snapshots'?
+
+  # region Structural inference with extension block names
+  # See `docs/specs/extension-targets.md` §3.6.
+
+  - name: ambiguous union when block name applies to more than one branch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: U
+            }
+          }
+
+          trait Shared
+
+          record A with Shared {
+          }
+
+          record B with Shared {
+          }
+
+          type U = A | B
+
+          extension Common for Shared {
+            common {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        x {
+          common {
+            v 1
+          }
+        }
+      }
+    evalErrors: |
+      config:2:5:ambiguous record value matches branches [A, B]; clarify with 'BranchName { ... }'
+
+  - name: anonymous record with non-applicable block name matches no branch
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: U
+            }
+          }
+
+          trait MarkerA
+          trait MarkerB
+
+          record A with MarkerA {
+          }
+
+          record B with MarkerB {
+          }
+
+          type U = A | B
+
+          extension OnlyA for MarkerA {
+            onlyA {
+              v: Int
+            }
+          }
+
+          extension OnlyB for MarkerB {
+            onlyB {
+              v: Int
+            }
+          }
+    config: |
+      t {
+        x {
+          unknownProp 1
+        }
+      }
+    evalErrors: |
+      config:2:5:value does not structurally match any branch of union [A, B]
+  # endregion
+
+  - name: R12 — extension block name collides with a directly targeted extension's property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+            }
+          }
+
+          extension Outer for T {
+            outer {
+              inner: String
+            }
+          }
+
+          extension InnerExt for Outer {
+            inner {
+              v: String
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:12:1:extension 'InnerExt' blockName 'inner' conflicts with property 'inner' on extension 'Outer'
+
+  - name: R12 — extension block name collides with a directly targeted record's property
+    schemas:
+      - documentName: schema.xdls
+        schema: |
+          root T {
+            t {
+              x: R
+            }
+          }
+
+          record R {
+            sbom: String
+          }
+
+          extension Sbom for R {
+            sbom {
+              license: String
+            }
+          }
+    config: |
+      t {}
+    buildErrors: |
+      schema.xdls:11:1:extension 'Sbom' blockName 'sbom' conflicts with property 'sbom' on record 'R'

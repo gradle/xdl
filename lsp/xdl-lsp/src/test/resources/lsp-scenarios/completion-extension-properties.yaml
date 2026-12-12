@@ -1,0 +1,117 @@
+cases:
+  - name: extension body offers the extension's properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with Trait1 {
+            javaLib {
+              version: Int
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+              implementation: [String]
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            dependencies {
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: api
+        kind: Property
+        detail: "String?"
+      - label: implementation
+        kind: Property
+        detail: "[String]"
+
+  - name: extension body filters already-supplied properties
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root JavaLibrary with Trait1 {
+            javaLib {
+              version: Int
+            }
+          }
+
+          trait Trait1
+
+          extension Dependencies for Trait1 {
+            dependencies {
+              api: String?
+              implementation: [String]
+              testRuntime: Bool = false
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          javaLib {
+            dependencies {
+              api "com.acme:lib:1.0"
+              <CURSOR>
+            }
+          }
+    expectedCompletions:
+      - label: implementation
+        kind: Property
+        detail: "[String]"
+      - label: testRuntime
+        kind: Property
+        detail: "Bool = false"
+
+  - name: ambiguous extension block name yields no completions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T with Trait1 {
+            t {
+            }
+          }
+
+          trait Trait1
+
+          extension E1 for Trait1 {
+            shared {
+              a: Int = 1
+            }
+          }
+
+          extension E2 for Trait1 {
+            shared {
+              b: Int = 2
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            shared {
+              <CURSOR>
+            }
+          }
+    expectedCompletions: []
+
+  - name: unknown extension block name yields no completions
+    docs:
+      - uri: file:///s.xdls
+        text: |
+          root T {
+            t {
+              x: Int = 1
+            }
+          }
+      - uri: file:///app.xdl
+        text: |
+          t {
+            unknownExt {
+              <CURSOR>
+            }
+          }
+    expectedCompletions: []

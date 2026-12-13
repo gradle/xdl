@@ -36,9 +36,9 @@ change that gradle/gradle needs at the new version. Its maintainers adapt their 
 mirror here, `CLASS_REF_VERSION` of the IntelliJ plugin, follows it.
 
 A change can also break gradle/gradle in a way that the table does not name. The scheduled workflow
-`.github/workflows/gradle-canary.yml` builds the gradle/gradle branch of the integration against the head of this
-repository each day, with the XDL checks of that build. Its failure tells a maintainer that the two heads no longer
-build together. A change here that broke them needs a plan before the next release.
+`.github/workflows/gradle-canary.yml` builds the gradle/gradle branch that its `GRADLE_BRANCH` names against the head
+of this repository each day, with the XDL checks of that build. Its failure tells a maintainer that the two heads no
+longer build together. A change here that broke them needs a plan before the next release.
 
 ### 2. Raise the version
 

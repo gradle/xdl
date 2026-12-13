@@ -1,7 +1,7 @@
 # Whether the head of this repository breaks gradle/gradle, reported before a release is cut. The job builds the
-# gradle/gradle branch of the XDL integration with `--include-build` against a checkout of this repository, and runs
-# the XDL checks of that build. A failure follows from a change of either repository since the last run. A change here
-# that fails it needs a plan on the Gradle side before the next release (`contributing/releasing.md`, step 1).
+# gradle/gradle branch that `GRADLE_BRANCH` names, with `--include-build` against a checkout of this repository, and
+# runs the XDL checks of that build. A failure follows from a change of either repository since the last run. A change
+# here that fails it needs a plan on the Gradle side before the next release (`contributing/releasing.md`, step 1).
 #
 # The workflow runs on a schedule and on demand, and never on a pull request or a push, so it gates no merge.
 #
@@ -27,9 +27,7 @@ concurrency:
 
 env:
   # The gradle/gradle branch that carries the XDL integration.
-  #
-  # TODO: Point at `release` when the integration is merged into it.
-  GRADLE_BRANCH: bamboo/xdl-integration/i
+  GRADLE_BRANCH: release
 
 jobs:
   gradle-canary:

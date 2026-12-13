@@ -147,7 +147,7 @@ verified against the sources on `main`.
   the composite, the plugin build sets them for the included root build too, which would otherwise
   run without them.
 - **The project.** The build applies `java`, the Kotlin JVM and Compose compiler plugins, and the
-  IntelliJ Platform Gradle Plugin 2.19.0, and no convention plugin of the root build. Its toolchain
+  IntelliJ Platform Gradle Plugin 2.20.1, and no convention plugin of the root build. Its toolchain
   is Java 25 (§6, "Toolchain"). The IntelliJ Platform Gradle Plugin is clean under isolated projects
   and the configuration cache for this use. The comment at the `PrepareSandboxTask` configuration in
   `editors/intellij/plugin/build.gradle.kts` gives the one rule that the configuration cache sets

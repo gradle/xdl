@@ -3,7 +3,7 @@
 # (`docs/specs/intellij-lsp4ij-plugin.md` §4.1).
 
 [versions]
-intellijPlatformPlugin = "2.19.0"
+intellijPlatformPlugin = "2.20.1"
 # The IDE that the plugin compiles and runs against. The since-build in `editors/intellij/plugin/build.gradle.kts`
 # follows this version, since the plugin's Kotlin is compiled against the stdlib that this version bundles.
 intellijIdea = "2026.2.3"

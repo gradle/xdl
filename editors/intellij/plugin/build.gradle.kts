@@ -45,13 +45,6 @@ dependencies {
         testFramework(TestFrameworkType.Platform)
         // The Java PSI fixtures of the tests of the `ClassRef` slot (`LightJavaCodeInsightFixtureTestCase`).
         testFramework(TestFrameworkType.Plugin.Java)
-        // Deliberate: the test sandbox holds the Ultimate module. Without it, the sandbox of the IntelliJ Platform
-        // Gradle Plugin 2.19.0 cannot create the post-startup activity of that module, and every platform test
-        // fails (JetBrains/intellij-platform-gradle-plugin#2261).
-        //
-        // TODO(JetBrains/intellij-platform-gradle-plugin#2261): Remove this dependency when the Gradle plugin ships
-        // the fix.
-        testBundledPlugins("com.intellij.modules.ultimate")
     }
     // The two modules of the visual editor, which the classloader of the plugin loads. Each excludes the Kotlin
     // stdlib, since the platform provides it.

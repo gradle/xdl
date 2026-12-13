@@ -2,7 +2,7 @@
   "name": "xdl-vscode",
   "displayName": "XDL Language Support",
   "description": "Language support for XDL (.xdls schemas + .xdl configurations) via the xdl-lsp language server.",
-  "version": "0.1.0",
+  "version": "0.2.0-SNAPSHOT",
   "publisher": "xdl",
   "license": "Apache-2.0",
   "repository": {

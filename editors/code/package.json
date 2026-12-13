@@ -2,7 +2,7 @@
   "name": "xdl-vscode",
   "displayName": "XDL Language Support",
   "description": "Language support for XDL (.xdls schemas + .xdl configurations) via the xdl-lsp language server.",
-  "version": "0.1.0-SNAPSHOT",
+  "version": "0.1.0",
   "publisher": "xdl",
   "license": "Apache-2.0",
   "repository": {
@@ -42,14 +42,24 @@
     "languages": [
       {
         "id": "xdls",
-        "extensions": [".xdls"],
-        "aliases": ["XDLS", "xdls"],
+        "extensions": [
+          ".xdls"
+        ],
+        "aliases": [
+          "XDLS",
+          "xdls"
+        ],
         "configuration": "./language-configuration.json"
       },
       {
         "id": "xdl",
-        "extensions": [".xdl"],
-        "aliases": ["XDL", "xdl"],
+        "extensions": [
+          ".xdl"
+        ],
+        "aliases": [
+          "XDL",
+          "xdl"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
@@ -104,7 +114,10 @@
         },
         "xdl.inlayHints.tooltipFormat": {
           "type": "string",
-          "enum": ["plaintext", "markdown"],
+          "enum": [
+            "plaintext",
+            "markdown"
+          ],
           "default": "markdown",
           "description": "Format of inlay-hint label-part tooltips. `markdown` (default) renders `**bold**` and `\\`code\\`` properly in VS Code. Switch to `plaintext` only when sharing settings with an editor whose LSP client ignores `MarkupContent` on label parts."
         },

@@ -267,8 +267,9 @@ Press `Cmd/Ctrl+R` in the development window to reload it, or run
 ## Tests
 
 The tests of the discovery of the server, of its wiring in
-`extension.js`, and of the links of `package.js`, run with Node.js and
-need no `npm ci`. In this directory:
+`extension.js`, of the links of `package.js`, and of the version in
+`package-lock.json`, run with Node.js and need no `npm ci`. In this
+directory:
 
 ```sh
 node --test

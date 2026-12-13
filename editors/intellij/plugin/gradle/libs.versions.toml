@@ -11,7 +11,7 @@ intellijIdea = "2026.2.3"
 # time, since IntelliJ has no version range for a dependency of a plugin.
 lsp4ij = "0.21.0"
 # The Kotlin of the editor features, which is also the version of the Compose compiler plugin.
-kotlin = "2.4.20"
+kotlin = "2.4.21"
 # JUnit 4, on which IntelliJ's `BasePlatformTestCase`, the base class of most tests that run in an IDE, is built.
 junit4 = "4.13.2"
 

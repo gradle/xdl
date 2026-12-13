@@ -13,7 +13,7 @@ snakeyaml = "2.6"
 lsp4j = "1.0.0"
 jmh = "1.37"
 jmhPlugin = "0.7.4"
-asm = "9.8"
+asm = "9.11.1"
 
 [libraries]
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }

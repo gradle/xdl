@@ -8,7 +8,7 @@
 # fails, or the bytecode calls a function that the distribution's standard library lacks.
 # `.github/workflows/gradle-canary.yml` checks the rule against the pin of the branch of gradle/gradle that it builds.
 kotlin = "2.4.21"
-kotest = "6.1.11"
+kotest = "6.2.7"
 snakeyaml = "2.6"
 lsp4j = "1.0.0"
 jmh = "1.37"

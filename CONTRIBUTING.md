@@ -5,7 +5,7 @@ This file is the entry point for contributors. It points to the documents that d
 - `README.md`: the spec of the two languages, cited by heading in the code and in the specs. Read it before a change of the semantics of a language.
 - `docs/specs/`: the design specs of the language and the tooling. Read the spec of a topic before a change of its design. The design of the Gradle integration is gradle/gradle's, in `platforms/dsl/docs/xdl/`.
 - `contributing/code-comments.md`: the rules for code comments, followed whenever a comment is written, by hand or by an agent.
-- `contributing/commit-messages.md`: the rules of a commit message.
+- `contributing/commit-messages.md`: the rules of a commit message, and of its sign-off under the DCO.
 - `contributing/releasing.md`: the procedure of a release of the published modules, from the plan of the Gradle side to the publication.
 - `contributing/releasing-editors.md`: the procedure of a release of the IntelliJ plugin and of the VS Code extension, apart from the releases of the published modules.
 - `contributing/performance-measurements.md`: the procedure that measures the configuration time of one large Gradle build in the Kotlin DSL, the Groovy DSL and XDL, with the script `perf/gradle-configuration/measure.py`.

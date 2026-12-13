@@ -16,3 +16,22 @@ change for this repository. The subject starts with a prefix `type(scope): `, su
    columns.
 7. Use the body to explain what and why, not how. How is seen in the diff. The intent, the constraint behind the shape
    and the alternatives that were turned down are given in the message.
+
+## Sign-off
+
+Each commit of a pull request is signed off, to agree to the terms of the
+[Developer Certificate of Origin](https://developercertificate.org/). A sign-off is a last line `Signed-off-by: Name
+<email>` in the commit message, with the email of the author of the commit. `git commit --signoff` adds it. The check
+`DCO` of a pull request fails when a commit has no sign-off. The [DCO app](https://github.com/apps/dco) runs the check,
+with the configuration in `.github/dco.yml`.
+
+A commit by a member of the `gradle` organization on GitHub needs no sign-off when GitHub shows its signature as
+verified. Merge commits and commits by bots are not checked.
+
+To sign off the commits of a pull request that is open:
+
+```bash
+git commit --amend --signoff        # the last commit
+git rebase --signoff origin/main    # every commit of the branch
+git push --force-with-lease
+```

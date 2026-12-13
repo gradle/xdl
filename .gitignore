@@ -7,6 +7,4 @@ build/
 buildSrc/.gradle/
 buildSrc/.kotlin/
 buildSrc/build/
-# IntelliJ Platform Gradle Plugin cache (:xdl-intellij)
-/.intellijPlatform/
 .DS_Store

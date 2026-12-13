@@ -23,8 +23,8 @@ TeamCity administrator who creates the project.
   build looks for in the agent parameter `teamcity.agent.jvm.os.name`, and the one architecture of the builds, `amd64`,
   with the text that the requirement looks for in `teamcity.agent.jvm.os.arch`.
 - `jdks.yaml`: the JDKs that the JDK provider plugin provisions for the builds, one for Linux and one for Windows.
-- `pom.xml`: the Maven build that compiles the settings, for an IDE or for the goal `teamcity-configs:generate`. Its
-  output, `target/`, is in `.gitignore`.
+- `pom.xml`: the Maven build that compiles the settings, for an IDE or for the goal `teamcity-configs:generate`, whose
+  plugin needs Java 21 or later. Its output, `target/`, is in `.gitignore`.
 
 The project has four builds. The three that run on an agent, `LinuxJava17`, `WindowsJava17` and `Publish`, run with a
 clean checkout on the agent from the VCS root `Gradle_Xdl`, run Gradle through the wrapper, and require an agent whose
@@ -35,8 +35,7 @@ architecture is `amd64`.
   the job `test` of `.github/workflows/test.yml`. `check` runs the tests of every module and the `checkStableContract`
   of every published module with code, and any other verification task that a module adds to it. With `--continue`, a
   failed task keeps only the tasks that depend on it from running, so a run reports the failures of every test task that
-  runs. The first run on Windows stopped after the failed tests of one module and ran 476 of the 8,190 tests that Linux
-  ran.
+  runs.
   Each publishes its status to GitHub, and its pull-request feature builds the pull requests of `gradle/xdl` whose
   author is a member of the organization. Neither has a trigger.
 - `CheckTrigger`, named `Checks (Trigger)`, is a composite build, which runs no step and has a snapshot dependency on
@@ -71,12 +70,16 @@ reference no agent parameter that holds a JDK.
 ## The repository `remote`
 
 `buildSrc/src/main/kotlin/xdl.published-library.gradle.kts` declares the Maven repository `remote` when the environment
-variable `GRADLE_INTERNAL_REPO_URL` is set and not empty. Its URL is `$GRADLE_INTERNAL_REPO_URL/libs-releases-local`,
-or `$GRADLE_INTERNAL_REPO_URL/libs-snapshots-local` when the version ends with `-SNAPSHOT`. Each request carries the
-header `Authorization: Bearer <token>`, where the token is the Gradle property `artifactoryToken`.
+variable `GRADLE_INTERNAL_REPO_URL` is set and not empty. Its URL is `$GRADLE_INTERNAL_REPO_URL/libs-releases-local`, or
+`$GRADLE_INTERNAL_REPO_URL/libs-snapshots-local` when the version ends with `-SNAPSHOT`. Each request carries the header
+`Authorization: Bearer <token>`, where the token is the Gradle property `artifactoryToken`.
+`https://repo.gradle.org/gradle/public`, which gradle/gradle reads, serves what `libs-releases-local` holds, with no
+rule for the group.
 
-A task that publishes to `remote` fails before it uploads a file when the environment variable `PGP_SIGNING_KEY` is
-not set or is empty, and when the Gradle property `artifactoryToken` is not set or is empty. Its message names the missing value. The
+A task that publishes to `remote` fails before it uploads a file when the environment variable `PGP_SIGNING_KEY` is not
+set or is empty, and when the Gradle property `artifactoryToken` is not set or is empty. Its message names the missing
+value. With a key and no `PGP_SIGNING_KEY_PASSPHRASE` in the environment, the first signing task fails with `No
+configured signatory`, before an upload, so a key with no passphrase needs the variable set to the empty value. The
 repository `staging` needs neither a key nor a token.
 
 `publishAllPublicationsToRemoteRepository` at the root runs the task of that name in each of the 21 published modules,
@@ -89,9 +92,7 @@ which publishes each of its publications to `remote`. `publish` would also write
    `Gradle_Xdl`. The ids of the builds are relative to the project: under a project of id `Gradle_Xdl`, they are
    `Gradle_Xdl_LinuxJava17`, `Gradle_Xdl_WindowsJava17`, `Gradle_Xdl_CheckTrigger` and `Gradle_Xdl_Publish`, the uuids
    that the settings give them. The five ids follow the precedent's `Gradle_ConfigurationCacheReport`, and the
-   administrator confirms them or changes them in `XdlCheck.kt`, `XdlCheckTrigger.kt` and `Project.kt`. The build
-   `Gradle_Xdl_Check`, which ran on TeamCity before these settings, is no longer defined, so its history does not carry
-   over to the new builds.
+   administrator confirms them or changes them in `XdlCheck.kt`, `XdlCheckTrigger.kt` and `Project.kt`.
 2. The VCS root of external id `Gradle_Xdl`, which the settings name and do not define: the repository
    `https://github.com/gradle/xdl`, with the default branch `refs/heads/main`. While the repository is internal, the
    root needs credentials that can read it. The commit status publishers and the pull-request features name the root by
@@ -118,13 +119,11 @@ who runs the build sets in the dialog of a custom run.
 
 ## Trying the job without a release
 
-A release is immutable, and `gradle.properties` never holds a `-SNAPSHOT` version (the comment at `xdlVersion`). A run of
-`Publish` with an empty `extraGradleArguments` therefore publishes a release. A trial runs `Publish` with
-`extraGradleArguments` set to `-PxdlVersion=0.1.0-SNAPSHOT`, the value of `xdlVersion` followed by `-SNAPSHOT`. That
-run publishes every module at that version to `libs-snapshots-local`, and nothing to `libs-releases-local`.
-
-While this directory is on a branch only and not on `main`, the project takes its settings from that branch, and the
-trial runs `Publish` on it.
+A release is immutable, and `gradle.properties` never holds a `-SNAPSHOT` version (the comment at `xdlVersion`). A run
+of `Publish` with an empty `extraGradleArguments` therefore publishes a release. Artifactory refuses a second upload of
+a release version, so a second run of `Publish` at one version fails. A trial runs `Publish` with `extraGradleArguments`
+set to `-PxdlVersion=0.1.0-SNAPSHOT`, the value of `xdlVersion` followed by `-SNAPSHOT`. That run publishes every module
+at that version to `libs-snapshots-local`, and nothing to `libs-releases-local`.
 
 ## What a run uploads
 
@@ -134,11 +133,11 @@ module of each other one. No artifact id ends with `-js`, since the JS target is
 `xdl.published-library`).
 
 At version `0.1.0`, the run uploads 143 files of the publications, 63 jars, 33 POMs, 33 `.module` files, 12
-`kotlin-tooling-metadata.json` files and two zips. Each has an `.asc` signature beside it, and a `.md5`, `.sha1`,
-`.sha256` and `.sha512` file. Each artifact id also has a `maven-metadata.xml`, with the same four checksum files. The
-run makes 1,000 `PUT` requests and 32 `GET` requests, one for each `maven-metadata.xml` before it writes it. A
-signature has no checksum file. A snapshot also writes the `maven-metadata.xml` of each version directory, with its
-checksum files: 1,160 `PUT` requests and 64 `GET` requests.
+`kotlin-tooling-metadata.json` files and two zips, byte for byte those of the repository `staging`. Each has an `.asc`
+signature beside it, and a `.md5`, `.sha1`, `.sha256` and `.sha512` file. Each artifact id also has a
+`maven-metadata.xml`, with the same four checksum files. The run makes 1,000 `PUT` requests and 32 `GET` requests, one
+for each `maven-metadata.xml` before it writes it. A signature has no checksum file. A snapshot also writes the
+`maven-metadata.xml` of each version directory, with its checksum files: 1,160 `PUT` requests and 64 `GET` requests.
 
 `Publish` runs with `--no-isolated-projects --no-configuration-cache`. Gradle cannot use the configuration cache for a
 build whose tasks publish to a repository with explicit credentials: it disables the cache for that build and stores
@@ -148,77 +147,8 @@ no entry, so no entry on the agent holds the token. Without the two options, the
 report of the configuration cache counts 12 problems, which do not fail the build. Gradle refuses
 `--no-configuration-cache` alone, since isolated projects, which `gradle.properties` also turns on, needs the cache.
 
-## What was verified, and what was not
+## Not verified
 
-On 2026-11-26, with Gradle 9.8.1 of the wrapper, the publication ran against a local HTTP server on `127.0.0.1` that
-stored each `PUT` and logged each request with its `Authorization` header:
-
-- With the URL, the token and a test key, the 1,000 files of the list above reached `libs-releases-local`. Without the
-  `.asc` files, they are the 860 files of `build/staging-repo/`, the same paths; the files of the publications are
-  byte for byte those of the staging repository. `gpg --verify` accepted the 140 signatures, and every request carried
-  the token.
-- With `-PxdlVersion=0.1.0-SNAPSHOT`, the same artifact ids reached `libs-snapshots-local`, with the signatures, and
-  nothing reached `libs-releases-local`. The POMs, the `.module` files and the version resource of `xdl-lsp` state the
-  snapshot version.
-- With no key, and with no token, each of the 32 tasks failed with its message, and the server received no request.
-- With the two options of `Publish`, `--no-isolated-projects --no-configuration-cache`, the release run uploaded the
-  same 1,000 files, `gpg --verify` accepted the 140 signatures, and Gradle printed no notice of the configuration
-  cache. The other runs of this list ran without the two options.
-- With a key and no `PGP_SIGNING_KEY_PASSPHRASE` in the environment, the first signing task failed with `No configured
-  signatory`, before an upload. The run with a key that has no passphrase set the variable to the empty value.
-- Without `GRADLE_INTERNAL_REPO_URL`, no published module has a task that publishes to `remote`, and the publication
-  to `staging` has its tasks.
-
-On a copy of this directory, before the settings had a build on Windows, Maven 3.9.9 ran the goal
-`teamcity-configs:generate` of `teamcity-configs-maven-plugin` 2026.2, the version that the parent POM of the repository
-of the TeamCity server selects, with the DSL artifacts of that version. It compiled the settings and wrote the XML of
-the project and of both builds. That plugin runs on Java 21 or later, and fails on Java 17.
-
-On 2026-12-01, Maven 3.9.16 on Java 21 ran the same goal in this directory, with the plugin and the DSL artifacts of
-version 2026.2, and wrote the XML of the project and of the four builds. Compared with the XML of the settings before
-the build on Windows:
-
-- the project sets `JdkProviderEnabled` to `true` in place of `env.JAVA_HOME`;
-- the XML of `Publish` differs only by the requirement that `teamcity.agent.jvm.os.arch` contains `amd64`;
-- the XML of `LinuxJava17` differs from that of `Gradle_Xdl_Check` by its uuid, its name and its description, by the
-  toolchain options of its step, by the requirement that `teamcity.agent.jvm.os.arch` contains `amd64`, and by the VCS
-  trigger, which it does not have. Its Gradle tasks, its VCS settings, its status publisher and its pull-request
-  feature are those of `Gradle_Xdl_Check`.
-
-The XML of `WindowsJava17` differs from that of `LinuxJava17` only by its uuid, its name, its description and the text
-that its requirement looks for in `teamcity.agent.jvm.os.name`, `Windows`. The XML of `CheckTrigger` has the VCS
-trigger of `Gradle_Xdl_Check`, the pull-request feature, and a snapshot dependency on each check build. The two entries
-of `jdks.yaml` are those of the JDK 17 for Linux and for Windows on `amd64` of the `jdks.yaml` of gradle-profiler.
-
-On the same day, on a workstation, with Gradle 9.8.1 of the wrapper, the three toolchain options and `JDK17` set to a
-JDK 17, `./gradlew -q javaToolchains` listed that JDK and no other.
-
-On 2026-12-03, at the commit `82b9839c` of the default branch, `WindowsJava17` and `LinuxJava17` passed, each with
-8,215 tests passed and 9 ignored.
-
-On the same day, at the commit `de5547c9` of the default branch, `CheckTrigger` ran with its snapshot dependencies on
-`LinuxJava17` and `WindowsJava17`, and the three builds passed:
-
-- In each check build, the JDK provider plugin set `env.JAVA_HOME` and `env.JDK17` to the Temurin `jdk-17.0.21.1+2` of
-  `jdks.yaml` for the system of the agent, whose architecture was `amd64`. Gradle ran on that JDK, with the three
-  toolchain options.
-- GitHub showed the statuses `Linux - Java 17 (Xdl)` and `Windows - Java 17 (Xdl)` for the commit, each with a link to
-  its build, and no status of `Run the checks of XDL`.
-
-The last run of `Publish`, on 2026-11-30, ran on a Linux agent whose architecture was `amd64`.
-
-On 2026-12-11, the POMs of `org.gradle.xdl:xdl-text` at `0.1.0` and `0.2.0`, released to `libs-releases-local`, were
-served by `https://repo.gradle.org/gradle/public`, which is read by gradle/gradle. So no rule is needed for the group
-to be served there.
-
-A second upload of a release version is refused by Artifactory, so a second run of `Publish` at one version ends in a
-failure. This is known from the administration of Artifactory, and no run has tried it.
-
-Not verified:
-
-- `Publish` ran on TeamCity only with the JDK of the agent parameter `linux.java17.adoptiumopenjdk.64bit`, the release
-  `0.1.0` included. No run of `Publish` has used the JDK of `jdks.yaml`.
+- A run of `Publish` with the JDK of `jdks.yaml`.
 - Whether Artifactory takes the `.sha256` and `.sha512` files.
-- The download of a JDK of `jdks.yaml` by the JDK provider plugin, with the check of its SHA-256. Of the 72 builds of
-  `LinuxJava17` and `WindowsJava17` until 2026-12-03, each of the 70 whose log holds the output of the plugin found the
-  JDK on the agent, and the plugin skipped its download.
+- The download of a JDK of `jdks.yaml` by the JDK provider plugin, with the check of its SHA-256.

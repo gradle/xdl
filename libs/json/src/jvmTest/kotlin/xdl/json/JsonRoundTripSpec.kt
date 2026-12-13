@@ -138,8 +138,8 @@ private val arbJsonNum: Arb<Json> = Arb.choice(
  * A value nested at most [depth] levels deep. The keys of an object are independent draws, so duplicate keys
  * occur.
  *
- * Deliberate: kotest-property 6.1.11 has no depth-bounded recursive combinator (no `Arb.recursive`), so this
- * function passes the depth down.
+ * Deliberate: this function passes the depth down, since this version of `kotest-property` has no depth-bounded
+ * recursive combinator (no `Arb.recursive`).
  */
 private fun arbJson(depth: Int): Arb<Json> {
     val leaves: List<Arb<Json>> = listOf(
@@ -167,8 +167,7 @@ private val arbJsonValue: Arb<Json> = arbJson(3)
  * - the digits and the lowercase letters;
  * - the other characters of a number, `.`, `+`, `-` and `E`.
  *
- * Of the 300 strings the test draws from [SEED] with kotest-property 6.1.11, 299 are malformed JSON, and the
- * parser rejects 85 after their first character. Those reach the parser's number, string and bracket paths.
+ * With this alphabet, nearly every drawn string is malformed JSON.
  */
 private val jsonIshAlphabet: List<Char> =
     ('0'..'9').toList() + ('a'..'z').toList() +

@@ -7,13 +7,13 @@
 # distribution pins its own `kotlin-stdlib` strictly. With a newer version here, the resolution of the distribution
 # fails, or the bytecode calls a function that the distribution's standard library lacks.
 # `.github/workflows/gradle-canary.yml` checks the rule against the pin of the branch of gradle/gradle that it builds.
-kotlin = "2.4.20"
-kotest = "6.1.11"
+kotlin = "2.4.21"
+kotest = "6.2.7"
 snakeyaml = "2.6"
 lsp4j = "1.0.0"
 jmh = "1.37"
-jmhPlugin = "0.7.3"
-asm = "9.8"
+jmhPlugin = "0.7.4"
+asm = "9.11.1"
 
 [libraries]
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }

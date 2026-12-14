@@ -93,14 +93,14 @@ jobs:
         run: |
           cd "$HOME/acme-store"
           tools=$(./gradlew --quiet --print-tools-path)
-          "$tools/xdl-gradle-sync" sync .
+          "$tools/bin/xdl-gradle-sync" sync .
           echo "SAMPLE_DIR=$HOME/acme-store" >> "$GITHUB_ENV"
 
       - name: Take the screenshots
         run: >
           ./gradlew -p editors/intellij/plugin captureScreenshots
           -PxdlScreenshotsProject="$SAMPLE_DIR" -PxdlScreenshotsFile="$SAMPLE_FILE"
-          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_ARM64,JAVA_HOME_25_ARM64
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_AARCH64,JAVA_HOME_25_AARCH64
           --no-daemon --stacktrace
 
       - name: Upload the screenshots

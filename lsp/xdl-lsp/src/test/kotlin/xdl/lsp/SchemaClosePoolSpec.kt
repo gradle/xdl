@@ -22,7 +22,7 @@ import xdl.lsp.manifest.UniverseFiles
 import xdl.lsp.support.CoordinatorFixture
 import xdl.lsp.support.ManualExecutor
 import xdl.lsp.support.ManualScheduler
-import xdl.lsp.support.availableOrOnCi
+import xdl.lsp.support.gitTests
 import xdl.lsp.support.buildManifest
 import xdl.lsp.support.pluginSourcesManifest
 import xdl.lsp.support.uriOf
@@ -391,7 +391,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("a schema reached through a workspace symlink goes back to its disk text when it is closed")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         // Git's scan follows a symlink to a file, and the walk without git does not.
         val ws = tempdir().realpathed()
         check(gitInit(ws))
@@ -480,7 +480,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, deleting the one symlink to a schema outside the workspace drops that schema")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         val ws = tempdir().realpathed()
         check(gitInit(ws))
         val target = outsideSchema()
@@ -512,7 +512,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema found through a symlink to a file outside the folder leaves the pool with the folder")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         // Git lists the link by its path, so the schema belongs to the folder, though its file is outside it.
         val ws = tempdir().realpathed()
         check(gitInit(ws))
@@ -732,7 +732,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema saved after the scan is kept when closed as git would list it")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         val ws = tempdir().realpathed()
         check(gitInit(ws))
         File(ws, ".gitignore").writeText("ignored/\n")
@@ -923,7 +923,7 @@ class SchemaClosePoolSpec : FunSpec({
             fx.pool.entry(uriOf(file)).shouldNotBeNull().source shouldBe edited
         }
 
-        test("in a git work tree, claimed by a manifest and ignored since").config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        test("in a git work tree, claimed by a manifest and ignored since").config(enabled = gitTests) {
             val ws = tempdir().realpathed()
             check(gitInit(ws))
             val file = File(ws, "plugin/s.xdls").apply { parentFile.mkdirs(); writeText(schema) }
@@ -1004,7 +1004,7 @@ class SchemaClosePoolSpec : FunSpec({
             fx.pool.entry(uriOf(file)).shouldBeNull()
         }
 
-        test("in a git work tree, where git ignores it").config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        test("in a git work tree, where git ignores it").config(enabled = gitTests) {
             val ws = tempdir().realpathed()
             check(gitInit(ws))
             File(ws, ".gitignore").writeText("ignored/\n")
@@ -1036,7 +1036,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema the client reports where git ignores it leaves the pool when it is closed")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         val ws = tempdir().realpathed()
         check(gitInit(ws))
         File(ws, ".gitignore").writeText("ignored/\n")
@@ -1089,7 +1089,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema closed while git fails is judged again once it answers")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         // While git fails, the path rules would keep permanently a schema that git ignores.
         val ws = tempdir().realpathed()
         check(gitInit(ws))
@@ -1111,7 +1111,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema the client reports while git fails is pooled")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         val ws = tempdir().realpathed()
         check(gitInit(ws))
         val fx = autoClose(CoordinatorFixture())
@@ -1126,7 +1126,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema found through a symlink to a file outside the folder leaves the pool once a re-scan no longer finds the link")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         // A link deleted between two connections of a warm server, which only the next scan reads.
         val ws = tempdir().realpathed()
         check(gitInit(ws))
@@ -1145,7 +1145,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema the client reports while git fails is judged again once it answers")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         // While git fails, the path rules would keep permanently a schema that git ignores.
         val ws = tempdir().realpathed()
         check(gitInit(ws))
@@ -1165,7 +1165,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a folder scanned while git fails keeps what git ignores only until git answers")
-        .config(enabled = availableOrOnCi(gitInit(tempdir()))) {
+        .config(enabled = gitTests) {
         // The walk that stands in for git keeps the ignored schema, which git does not list when it answers.
         val ws = tempdir().realpathed()
         check(gitInit(ws))
@@ -1225,7 +1225,7 @@ class SchemaClosePoolSpec : FunSpec({
     }
 
     test("in a git work tree, a schema saved after the scan and opened under another case is kept when closed")
-        .config(enabled = availableOrOnCi(gitInit(tempdir())) && caseInsensitive(tempdir())) {
+        .config(enabled = gitTests && caseInsensitive(tempdir())) {
         val ws = tempdir().realpathed()
         check(gitInit(ws))
         val fx = autoClose(CoordinatorFixture())

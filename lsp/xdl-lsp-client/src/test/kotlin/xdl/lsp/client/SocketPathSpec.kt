@@ -25,8 +25,8 @@ class SocketPathSpec : FunSpec({
         else -> null
     }
 
-    val hookLib = System.getProperty("repoRoot")
-        ?.let { File(it, "agents/skills/xdl-lang/hooks/lib-socket-path.sh") }
+    val hookLib = System.getProperty("hooksDir")
+        ?.let { File(it, "lib-socket-path.sh") }
 
     test("hash matches the bash `printf '%s' | <sha256 tool> | cut -c1-16` the hook uses").config(
         enabled = hashPipeline != null,
@@ -115,6 +115,10 @@ class SocketPathSpec : FunSpec({
 /**
  * Whether [name] is on `PATH`, by the `command -v` probe the hook's library uses. It is also the gate
  * on bash, since with no bash no comparison runs.
+ *
+ * Deliberate: the test probes the tool, and the build does not compute the gate (`ToolVersion` in `buildSrc`). On
+ * Windows, the probe searches the `PATH` of the bash of Git for Windows, which differs from the `PATH` of the build;
+ * see [bashExecutable].
  */
 private fun hasTool(name: String): Boolean = runCatching {
     bash("command -v \"$1\" >/dev/null 2>&1", name)

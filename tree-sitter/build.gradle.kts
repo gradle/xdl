@@ -24,6 +24,14 @@ tasks.named<JavaExec>("run") {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("xdl.test.treeSitter", toolVersion("tree-sitter").get().isNotEmpty().toString())
+    listOf("tree-sitter-xdls", "tree-sitter-xdl").forEach { grammar ->
+        inputs.files(fileTree(grammar) { include("grammar.js", "src/**", "queries/**", "test/**") })
+            .withPropertyName(grammar).withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+    // Deliberate: in a build that runs both, this task runs after the rebuild tasks, which write `src/`, and does not
+    // depend on them. A rebuild requires the tree-sitter CLI, and this task runs without it.
+    mustRunAfter("rebuildXdlsGrammar", "rebuildXdlGrammar")
 }
 
 // The version of the tree-sitter CLI that generated the committed parsers. The rebuild tasks warn when the local CLI

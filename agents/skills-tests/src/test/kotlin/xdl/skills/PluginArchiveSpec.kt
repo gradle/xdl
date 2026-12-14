@@ -19,8 +19,7 @@ import java.util.zip.ZipFile
 class PluginArchiveSpec : FunSpec({
     val archive = File(System.getProperty("pluginArchive") ?: error("pluginArchive system property not set by the build"))
     val plugin = Galleries.skillsRoot.resolve("xdl-lang")
-    val repoRoot = File(System.getProperty("repoRoot") ?: error("repoRoot system property not set by the build"))
-    val license = repoRoot.resolve("LICENSE")
+    val license = File(System.getProperty("license") ?: error("license system property not set by the build"))
     val root = "xdl-lang/"
 
     val entries: List<String> = ZipFile(archive).use { zip -> zip.entries().asSequence().map { it.name }.toList() }

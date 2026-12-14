@@ -24,6 +24,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
       # `./gradlew check` runs no test of `buildSrc` (`docs/specs/stable-contract.md` §3.3).
       - name: Run the checks
@@ -60,6 +62,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
       - name: Test and build the plugin
         run: >
@@ -134,6 +138,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
       # Only the harness runs Node. Gradle builds the bundles with no JS runtime, since the JS targets declare no
       # environment (`xdl.kotlin-multiplatform-module`).
@@ -180,6 +186,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -195,9 +203,9 @@ jobs:
       - name: Regenerate corpora from the Kotlin translators
         run: ./gradlew :tree-sitter:run --no-daemon --stacktrace
 
-      # Each parser parses the corpus to its expected trees, with `tree-sitter test`. The test task declares no
-      # grammar directory as an input, so Gradle can find it up to date after a change to a corpus or a parser. With
-      # `--rerun-tasks`, the task runs in that case too.
+      # Each parser parses the corpus to its expected trees, with `tree-sitter test`. The result of `:tree-sitter:test`
+      # also depends on the version of the CLI and on the C compiler, which are not inputs of the task. With
+      # `--rerun-tasks`, the task runs even when Gradle finds it up to date or in the build cache.
       #
       # Deliberate: the step parses the corpus that `:tree-sitter:run` writes in this job, and not the committed
       # corpus. A stale committed corpus can lack a case that the grammar does not parse, and the step would then pass.

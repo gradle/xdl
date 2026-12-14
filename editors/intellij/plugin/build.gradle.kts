@@ -153,6 +153,11 @@ tasks.withType<PrepareSandboxTask>().configureEach {
 
 tasks.test {
     useJUnit()
+    // The same input as in `declareOperatingSystemInput`, in `buildSrc` of the root build.
+    inputs.property(
+        "operatingSystem",
+        providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch -> "$name $arch" },
+    )
 }
 
 providers.gradleProperty("xdlRunIdeProject").orNull?.let { projectDir ->

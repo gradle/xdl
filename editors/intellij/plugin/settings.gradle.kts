@@ -11,6 +11,11 @@ pluginManagement {
     }
 }
 
+plugins {
+    id("com.gradle.develocity") version "4.6.2"
+    id("io.github.gradle.develocity-conventions-plugin") version "0.16.0"
+}
+
 // The server, and the server extension and the two modules of the visual editor, come from the root build, whose
 // projects Gradle substitutes for their coordinates: `org.gradle.xdl:xdl-lsp`, `xdl-lsp-editor`, `xdl-editor-model` and
 // `xdl-editor-presentation` (`build.gradle.kts`).

@@ -23,4 +23,9 @@ kotlin {
 
 tasks.test {
     useJUnitPlatform()
+    // The same input as in `declareOperatingSystemInput`.
+    inputs.property(
+        "operatingSystem",
+        providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch -> "$name $arch" },
+    )
 }

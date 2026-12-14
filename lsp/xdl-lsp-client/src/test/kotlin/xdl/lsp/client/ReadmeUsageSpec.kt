@@ -10,8 +10,7 @@ import java.io.File
  */
 class ReadmeUsageSpec : FunSpec({
     test("the README shows the usage text verbatim in a fenced block") {
-        val repoRoot = File(System.getProperty("repoRoot") ?: error("repoRoot system property not set by the build"))
-        val readme = repoRoot.resolve("lsp/xdl-lsp-client/README.md").readText()
+        val readme = File(System.getProperty("readme") ?: error("readme system property not set by the build")).readText()
         readme shouldContain "```\n$USAGE\n```"
     }
 })

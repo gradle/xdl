@@ -24,7 +24,5 @@ tasks.test {
 
     // `ReadmeUsageSpec` compares the usage block of this module's `README.md` with `USAGE`. The README is an input
     // of this task, since a README edit changes no class file.
-    val repoRoot = projectDir.parentFile.parentFile
-    systemProperty("repoRoot", repoRoot.absolutePath)
-    inputs.file(file("README.md")).withPropertyName("readme").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemPropertyPath("readme", file("README.md"))
 }

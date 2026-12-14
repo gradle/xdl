@@ -52,18 +52,14 @@ tasks.test {
     // to the `:xdl-lsp` copy that shifts no code line leaves every class file on this task's classpath
     // unchanged. Without the file inputs, the task would stay up to date after it.
     val repoRoot = projectDir.parentFile.parentFile
-    systemProperty("repoRoot", repoRoot.absolutePath)
-    inputs.files(
-        file("src/main/kotlin/xdl/lsp/client/ChannelStreams.kt"),
-        File(repoRoot, "lsp/xdl-lsp/src/main/kotlin/xdl/lsp/ChannelStreams.kt"),
-    ).withPropertyName("channelStreamsTwins").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemPropertyPath("channelStreamsClient", file("src/main/kotlin/xdl/lsp/client/ChannelStreams.kt"))
+    systemPropertyPath("channelStreamsServer", File(repoRoot, "lsp/xdl-lsp/src/main/kotlin/xdl/lsp/ChannelStreams.kt"))
     // `SocketPathSpec` sources the hook's socket-path library and compares the derived paths with
     // `SocketPath`'s, and `HooksSpec` runs the hooks. A shell-only edit changes no class file either.
-    inputs.dir(File(repoRoot, "agents/skills/xdl-lang/hooks"))
-        .withPropertyName("hooks").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemPropertyPath("hooksDir", File(repoRoot, "agents/skills/xdl-lang/hooks"))
     // `ReadmeUsageSpec` compares the usage block of this module's `README.md` with `USAGE`. A README
     // edit changes no class file either.
-    inputs.file(file("README.md")).withPropertyName("readme").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemPropertyPath("readme", file("README.md"))
 
     // The images are inputs, not only system properties; see `ToolingDistribution.installImage`.
     inputs.files(lspFiles).withPropertyName("lspImage").withPathSensitivity(PathSensitivity.RELATIVE)

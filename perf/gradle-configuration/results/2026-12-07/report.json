@@ -1,6 +1,6 @@
 {
   "format": 3,
-  "generated": "2026-12-14T11:14:31Z",
+  "generated": "2026-12-14T14:52:54Z",
   "run": {
     "started": "2026-12-07T13:10:58Z",
     "gradleVersion": "9.10.0-20261207130424+0000",
@@ -796,13 +796,13 @@
       "results": {
         "Kotlin DSL": {
           "builds": 3,
-          "medianSeconds": 449.66,
-          "minSeconds": 431.93,
-          "maxSeconds": 455.64,
+          "medianSeconds": 407.35,
+          "minSeconds": 391.75,
+          "maxSeconds": 477.32,
           "seconds": [
-            455.64,
-            431.93,
-            449.66
+            477.32,
+            407.35,
+            391.75
           ]
         },
         "XDL": {
@@ -818,7 +818,7 @@
         }
       },
       "ratioToXdl": {
-        "Kotlin DSL": 24.5
+        "Kotlin DSL": 22.2
       }
     },
     {
@@ -828,29 +828,29 @@
       "results": {
         "Kotlin DSL": {
           "builds": 3,
-          "medianSeconds": 182.62,
-          "minSeconds": 178.73,
-          "maxSeconds": 184.48,
+          "medianSeconds": 200.08,
+          "minSeconds": 194.46,
+          "maxSeconds": 205.27,
           "seconds": [
-            182.62,
-            178.73,
-            184.48
+            205.27,
+            194.46,
+            200.08
           ]
         },
         "XDL": {
           "builds": 3,
-          "medianSeconds": 15.75,
-          "minSeconds": 15.43,
-          "maxSeconds": 16.15,
+          "medianSeconds": 16.56,
+          "minSeconds": 16.44,
+          "maxSeconds": 16.73,
           "seconds": [
-            15.75,
-            15.43,
-            16.15
+            16.73,
+            16.56,
+            16.44
           ]
         }
       },
       "ratioToXdl": {
-        "Kotlin DSL": 11.59
+        "Kotlin DSL": 12.08
       }
     },
     {
@@ -860,20 +860,20 @@
       "results": {
         "Kotlin DSL": {
           "builds": 10,
-          "medianSeconds": 4.54,
-          "minSeconds": 4.45,
-          "maxSeconds": 4.6,
+          "medianSeconds": 4.81,
+          "minSeconds": 4.72,
+          "maxSeconds": 5.27,
           "seconds": [
-            4.54,
-            4.6,
-            4.45,
-            4.57,
-            4.54,
-            4.6,
-            4.54,
-            4.45,
-            4.5,
-            4.55
+            5.27,
+            4.77,
+            4.8,
+            4.85,
+            4.82,
+            4.73,
+            4.82,
+            4.72,
+            4.82,
+            4.72
           ]
         },
         "XDL": {
@@ -896,7 +896,7 @@
         }
       },
       "ratioToXdl": {
-        "Kotlin DSL": 1.28
+        "Kotlin DSL": 1.35
       }
     },
     {
@@ -906,20 +906,20 @@
       "results": {
         "Kotlin DSL": {
           "builds": 10,
-          "medianSeconds": 4.67,
-          "minSeconds": 4.59,
-          "maxSeconds": 4.78,
+          "medianSeconds": 4.9,
+          "minSeconds": 4.82,
+          "maxSeconds": 5.03,
           "seconds": [
-            4.78,
-            4.76,
-            4.69,
-            4.64,
-            4.61,
-            4.59,
-            4.63,
-            4.71,
-            4.74,
-            4.59
+            5.03,
+            4.94,
+            4.86,
+            4.88,
+            5.01,
+            4.93,
+            5.01,
+            4.82,
+            4.83,
+            4.84
           ]
         },
         "XDL": {
@@ -942,7 +942,7 @@
         }
       },
       "ratioToXdl": {
-        "Kotlin DSL": 1.15
+        "Kotlin DSL": 1.21
       }
     },
     {
@@ -952,20 +952,20 @@
       "results": {
         "Kotlin DSL": {
           "builds": 10,
-          "medianSeconds": 4.71,
-          "minSeconds": 4.5,
-          "maxSeconds": 5.39,
+          "medianSeconds": 4.87,
+          "minSeconds": 4.74,
+          "maxSeconds": 4.97,
           "seconds": [
-            4.71,
-            4.72,
-            4.67,
-            4.5,
-            4.78,
-            4.7,
-            4.71,
-            4.62,
-            4.72,
-            5.39
+            4.9,
+            4.97,
+            4.74,
+            4.86,
+            4.83,
+            4.88,
+            4.87,
+            4.94,
+            4.82,
+            4.83
           ]
         },
         "XDL": {
@@ -988,7 +988,7 @@
         }
       },
       "ratioToXdl": {
-        "Kotlin DSL": 1.35
+        "Kotlin DSL": 1.4
       }
     },
     {
@@ -999,19 +999,19 @@
         "Kotlin DSL": {
           "builds": 10,
           "medianSeconds": 0.38,
-          "minSeconds": 0.36,
-          "maxSeconds": 0.4,
+          "minSeconds": 0.37,
+          "maxSeconds": 0.39,
           "seconds": [
-            0.4,
-            0.4,
+            0.39,
             0.37,
-            0.38,
-            0.38,
+            0.39,
             0.39,
             0.38,
-            0.36,
-            0.36,
-            0.37
+            0.37,
+            0.38,
+            0.37,
+            0.39,
+            0.38
           ]
         },
         "XDL": {
@@ -1044,15 +1044,15 @@
       "results": {
         "Kotlin DSL": {
           "builds": 5,
-          "medianSeconds": 29.89,
-          "minSeconds": 29.74,
-          "maxSeconds": 34.21,
+          "medianSeconds": 26.53,
+          "minSeconds": 26.19,
+          "maxSeconds": 27.73,
           "seconds": [
-            29.89,
-            31.6,
-            34.21,
-            29.77,
-            29.74
+            27.73,
+            27.71,
+            26.2,
+            26.19,
+            26.53
           ]
         },
         "XDL": {
@@ -1075,7 +1075,7 @@
         }
       },
       "ratioToXdl": {
-        "Kotlin DSL": 4.87
+        "Kotlin DSL": 4.32
       }
     },
     {

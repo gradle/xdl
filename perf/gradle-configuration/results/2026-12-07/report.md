@@ -16,13 +16,13 @@ The median of the total time of `classes --dry-run`, with the median of the conf
 | IDE sync, isolated projects, edit of one project | 19.5s (n=10) | 17.5s (n=10) | 18.8s (n=10) | 1.0× | 0.9× |
 | IDE sync, isolated projects, no change | 5.7s (n=5) | 5.4s (n=5) | 5.8s (n=5) | 1.0× | 0.9× |
 | IDE sync, no isolated projects, no change | 2m35s (configuration 9.3s, n=5) | 2m15s (configuration 6.2s, n=5) | 2m17s (configuration 6.0s, n=10) | 1.1× | 1.0× |
-| Build-file sync, first use | 7m30s (n=3) | – | 18.4s (n=3) | 24.5× | – |
-| Build-file sync, isolated projects, first use | 3m03s (n=3) | – | 15.8s (n=3) | 11.6× | – |
-| Build-file sync, isolated projects, edit of the settings file | 4.5s (n=10) | – | 3.6s (n=10) | 1.3× | – |
-| Build-file sync, isolated projects, cache miss | 4.7s (n=10) | – | 4.0s (n=10) | 1.1× | – |
-| Build-file sync, isolated projects, edit of one project | 4.7s (n=10) | – | 3.5s (n=10) | 1.4× | – |
+| Build-file sync, first use | 6m47s (n=3) | – | 18.4s (n=3) | 22.2× | – |
+| Build-file sync, isolated projects, first use | 3m20s (n=3) | – | 16.6s (n=3) | 12.1× | – |
+| Build-file sync, isolated projects, edit of the settings file | 4.8s (n=10) | – | 3.6s (n=10) | 1.4× | – |
+| Build-file sync, isolated projects, cache miss | 4.9s (n=10) | – | 4.0s (n=10) | 1.2× | – |
+| Build-file sync, isolated projects, edit of one project | 4.9s (n=10) | – | 3.5s (n=10) | 1.4× | – |
 | Build-file sync, isolated projects, no change | 0.4s (n=10) | – | 4.6s (n=10) | 0.1× | – |
-| Build-file sync, no isolated projects, no change | 29.9s (n=5) | – | 6.1s (n=10) | 4.9× | – |
+| Build-file sync, no isolated projects, no change | 26.5s (n=5) | – | 6.1s (n=10) | 4.3× | – |
 | Cold daemon, cached scripts, 3 GiB heap | 1m57s (configuration 26.1s, n=5) | – | 25.4s (configuration 7.8s, n=5) | 4.6× | – |
 
 The Gradle user home after a first use: Kotlin DSL 984 MiB, Groovy DSL 558 MiB, XDL 191 MiB.

@@ -252,13 +252,13 @@ the first commit of this repository, and the testbed at `1b0b699aa`.
 | IDE sync, isolated projects, edit of one project | 19.5s | 17.5s | 18.8s | 1.0× | 0.9× |
 | IDE sync, isolated projects, no change | 5.7s | 5.4s | 5.8s | 1.0× | 0.9× |
 | IDE sync, no isolated projects, no change | 2m35s | 2m15s | 2m17s | 1.1× | 1.0× |
-| Build-file sync, first use | 7m30s | – | 18.4s | 24.5× | – |
-| Build-file sync, isolated projects, first use | 3m03s | – | 15.8s | 11.6× | – |
-| Build-file sync, isolated projects, edit of the settings file | 4.5s | – | 3.6s | 1.3× | – |
-| Build-file sync, isolated projects, cache miss | 4.7s | – | 4.0s | 1.1× | – |
-| Build-file sync, isolated projects, edit of one project | 4.7s | – | 3.5s | 1.4× | – |
+| Build-file sync, first use | 6m47s | – | 18.4s | 22.2× | – |
+| Build-file sync, isolated projects, first use | 3m20s | – | 16.6s | 12.1× | – |
+| Build-file sync, isolated projects, edit of the settings file | 4.8s | – | 3.6s | 1.4× | – |
+| Build-file sync, isolated projects, cache miss | 4.9s | – | 4.0s | 1.2× | – |
+| Build-file sync, isolated projects, edit of one project | 4.9s | – | 3.5s | 1.4× | – |
 | Build-file sync, isolated projects, no change | 0.4s | – | 4.6s | 0.1× | – |
-| Build-file sync, no isolated projects, no change | 29.9s | – | 6.1s | 4.9× | – |
+| Build-file sync, no isolated projects, no change | 26.5s | – | 6.1s | 4.3× | – |
 | Cold daemon, cached scripts, 3 GiB heap | 1m57s | – | 25.4s | 4.6× | – |
 
 ![The chart of the reference measurement](../perf/gradle-configuration/results/2026-12-07/report.svg)
@@ -269,11 +269,11 @@ series and the time of every measured build are in `perf/gradle-configuration/re
 
 The rows of the IDE sync, and the results of XDL in the rows of the build-file sync, were measured on 2026-12-10, with
 the same distribution, testbed and machine. The results of the Kotlin DSL in the rows of the build-file sync, and the
-row "Build-file sync, isolated projects, first use", were measured on 2026-12-11, with the same three. The measurement
-of 2026-12-11 ran on battery power, and the others on mains power, where the machine is in its high power mode (effect
-on the times not measured). The two series of XDL of "IDE sync, no isolated projects, no change" gave 2m58s and 2m15s:
-the first three fetches of the first series took about 3m10s and its last two about 2m10s, and the fetches of the second
-took 2m09s to 2m19s (cause of the slow fetches not recorded).
+row "Build-file sync, isolated projects, first use", were measured on 2026-12-14, with the same three. Every measurement
+ran on mains power, where the machine is in its high power mode. A measurement of the series of 2026-12-14 on battery
+power, on 2026-12-11, gave medians from 9% lower to 13% higher (not in the report). The two series of XDL of "IDE sync,
+no isolated projects, no change" gave 2m58s and 2m15s: the first three fetches of the first series took about 3m10s and
+its last two about 2m10s, and the fetches of the second took 2m09s to 2m19s (cause of the slow fetches not recorded).
 
 With isolated projects, a fetch of the model after an edit of one project took the time of a fetch after a configuration
 cache miss, in the three DSLs: Gradle reported that the configuration cache entry cannot be reused because the file has

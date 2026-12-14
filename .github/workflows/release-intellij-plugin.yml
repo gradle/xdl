@@ -14,9 +14,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Deliberate: this job does not wait for a job that checks the version, the tag and the changelog. `release` makes
+  # that check in a step, after this job, so that the workflow has no third job. A run that the check stops has
+  # already used a macOS runner.
+  screenshots:
+    name: Take the screenshots of the IntelliJ plugin
+    permissions:
+      contents: read
+      # The called workflow reads secrets from AWS through OpenID Connect, and gets no more permissions than this job
+      # grants.
+      id-token: write
+    uses: ./.github/workflows/intellij-plugin-screenshots.yml
+
   # Gradle takes the two JDKs of the plugin build through `fromEnv` (`docs/specs/intellij-lsp4ij-plugin.md` §6).
   release:
     name: Draft a release of the IntelliJ plugin
+    needs: screenshots
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,7 +102,17 @@ jobs:
         with:
           subject-path: editors/intellij/plugin/build/distributions/xdl-intellij-${{ steps.version.outputs.version }}.zip
 
+      - name: Download the screenshots
+        uses: actions/download-artifact@v8
+        with:
+          name: intellij-plugin-screenshots
+          path: editors/intellij/plugin/build/distributions
+
       # Deliberate: the target is the built commit, not the branch, since GitHub creates the tag only at publication.
+      #
+      # Deliberate: this step attaches the two pictures without the shadow of the window, and not the `-shadow` pictures
+      # that the artifact also holds (`WindowCapture` in `editors/intellij/plugin`). A picture without the shadow has
+      # the size of the window, which is the ratio that JetBrains Marketplace recommends.
       - name: Create the draft release
         working-directory: editors/intellij/plugin/build/distributions
         env:
@@ -99,7 +122,7 @@ jobs:
         run: >
           gh release create "$TAG" --draft --target "$GITHUB_SHA"
           --title "XDL IntelliJ plugin $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
-          "xdl-intellij-$VERSION.zip" SHA256SUMS
+          "xdl-intellij-$VERSION.zip" SHA256SUMS text-editor.png visual-editor.png
 
       - name: Upload test reports on failure
         if: failure()

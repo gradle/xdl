@@ -1,3 +1,4 @@
+import java.time.Duration
 import org.gradle.api.attributes.Category
 import org.gradle.api.attributes.Usage
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
@@ -170,5 +171,87 @@ providers.gradleProperty("xdlRunIdeProject").orNull?.let { projectDir ->
 if (providers.gradleProperty("xdlTiming").isPresent) {
     tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
         jvmArgs("-Didea.log.debug.categories=#xdl.visual.timing")
+    }
+}
+
+// The helper plugin of `captureScreenshots`, whose `ScreenshotRun` drives the sandbox IDE of that task.
+val screenshots: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+
+// The jar of the helper plugin, with the descriptor of `src/screenshots/descriptor`.
+//
+// Deliberate: the jar takes only the class directories of the source set, and the descriptor is not in the resources of
+// the source set. The IntelliJ Platform Gradle Plugin copies the patched descriptor of the main plugin into the
+// resources of every source set. With that descriptor in the jar, the IDE loads the jar as a second copy of the XDL
+// plugin.
+val screenshotsJar by tasks.registering(Jar::class) {
+    archiveBaseName = "xdl-screenshots"
+    destinationDirectory = layout.buildDirectory.dir("screenshots-plugin")
+    from(screenshots.output.classesDirs)
+    from(layout.projectDirectory.dir("src/screenshots/descriptor"))
+}
+
+// The screenshots of the XDL editor for a release of the plugin, which the task writes to `build/screenshots`.
+// `text-editor.png` shows the editor in its Text layout, and `visual-editor.png` in its Visual Editor layout
+// (`docs/specs/visual-editor-ux.md` §2).
+//
+// The task starts the sandbox IDE on the project of `xdlScreenshotsProject`, with the helper plugin in the sandbox.
+// `ScreenshotRun` opens the file of `xdlScreenshotsFile` there, takes the pictures and exits the IDE.
+val captureScreenshots by intellijPlatformTesting.runIde.registering {
+    prepareSandboxTask {
+        from(screenshotsJar) {
+            into("xdl-screenshots/lib")
+        }
+    }
+    task {
+        val projectDirectory = layout.projectDirectory
+        val project = providers.gradleProperty("xdlScreenshotsProject").map { projectDirectory.dir(it).asFile.absolutePath }
+        val pictures = layout.buildDirectory.dir("screenshots")
+        val properties = mapOf(
+            "xdl.screenshots.file" to providers.gradleProperty("xdlScreenshotsFile"),
+            "xdl.screenshots.server" to providers.gradleProperty("xdlScreenshotsServer")
+                .map { projectDirectory.file(it).asFile.absolutePath },
+            // The default width and height give a picture of 16:10, the ratio that JetBrains Marketplace recommends for
+            // a screenshot.
+            "xdl.screenshots.width" to providers.gradleProperty("xdlScreenshotsWidth").orElse("1600"),
+            "xdl.screenshots.height" to providers.gradleProperty("xdlScreenshotsHeight").orElse("1000"),
+            // The two fixed waits of `ScreenshotRun`, each with a TODO there.
+            "xdl.screenshots.settleSeconds" to providers.gradleProperty("xdlScreenshotsSettleSeconds").orElse("40"),
+            "xdl.screenshots.layoutSeconds" to providers.gradleProperty("xdlScreenshotsLayoutSeconds").orElse("8"),
+            // The factor of Zoom IDE. A macOS runner that GitHub hosts has only display modes of 1x, the largest of
+            // 1920x1080. The zoom enlarges the interface in place of a HiDPI mode.
+            "ide.ui.scale" to providers.gradleProperty("xdlScreenshotsScale").orElse("1.25"),
+        )
+        argumentProviders.add(CommandLineArgumentProvider { listOf(project.get()) })
+        jvmArgumentProviders.add(CommandLineArgumentProvider {
+            listOf("-Dxdl.screenshots.dir=${pictures.get().asFile.absolutePath}") +
+                properties.mapNotNull { (name, value) -> value.orNull?.let { "-D$name=$it" } }
+        })
+        jvmArgs(
+            "-Didea.trust.all.projects=true",
+            "-Dide.show.tips.on.startup.default.value=false",
+            // The IDE opens the JetBrains User Agreement and the data sharing dialog on a machine that never ran it,
+            // such as a CI runner. Each dialog waits for an answer. This property and the next skip the two dialogs.
+            "-Djb.privacy.policy.text=<!--999.999-->",
+            "-Djb.consents.confirmation.enabled=false",
+            "-Didea.initially.ask.config=never",
+            "-Dnosplash=true",
+        )
+        outputs.dir(pictures)
+        timeout = Duration.ofMinutes(15)
+        // A picture or a failure file of an earlier run would pass or fail the checks of `doLast`.
+        doFirst {
+            pictures.get().asFile.deleteRecursively()
+        }
+        doLast {
+            val directory = pictures.get().asFile
+            // `ScreenshotRun` writes its failure to this file, whose name is its `FAILURE_FILE`.
+            val failure = directory.resolve("failure.txt")
+            if (failure.exists()) throw GradleException("The IDE took no screenshots:\n${failure.readText()}")
+            for (name in listOf("text-editor.png", "visual-editor.png")) {
+                if (!directory.resolve(name).exists()) throw GradleException("The IDE wrote no $name in $directory.")
+            }
+        }
     }
 }

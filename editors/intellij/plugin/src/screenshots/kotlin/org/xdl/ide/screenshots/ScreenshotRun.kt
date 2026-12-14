@@ -1,0 +1,144 @@
+package org.xdl.ide.screenshots
+
+import com.intellij.ide.projectView.ProjectView
+import com.intellij.notification.Notification
+import com.intellij.notification.NotificationsManager
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.TextEditorWithPreview
+import com.intellij.openapi.options.advanced.AdvancedSettings
+import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.startup.ProjectActivity
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.WindowManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.awt.Frame
+import java.awt.Toolkit
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.swing.JFrame
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The run of the `captureScreenshots` task inside its sandbox IDE (`editors/intellij/plugin/build.gradle.kts`). It
+ * opens a file of the project in the XDL editor, and [WindowCapture] writes a picture of the window in each of two
+ * layouts of the editor. It then exits the IDE, and reports a failure in the file [FAILURE_FILE] of the directory of
+ * the pictures.
+ *
+ * The task passes its input as system properties. Without the property [DIRECTORY], this activity does nothing.
+ */
+internal class ScreenshotRun : ProjectActivity {
+
+    override suspend fun execute(project: Project) {
+        val directory = System.getProperty(DIRECTORY)?.let(Path::of) ?: return
+        val exitCode = try {
+            Files.createDirectories(directory)
+            capture(project, directory)
+            0
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Files.writeString(directory.resolve(FAILURE_FILE), e.stackTraceToString())
+            1
+        }
+        val application = ApplicationManager.getApplication()
+        // Deliberate: `invokeLater` runs the exit, and not the coroutine of this activity. An exit inside the coroutine
+        // cancels the scope of the activity, and the IDE then logs an exception.
+        application.invokeLater { application.exit(true, true, false, exitCode) }
+    }
+
+    private suspend fun capture(project: Project, directory: Path) {
+        val root = project.basePath?.let(Path::of) ?: error("The project has no directory.")
+        val path = root.resolve(required(FILE))
+        val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path) ?: error("No file at $path.")
+        System.getProperty(SERVER)?.let { AdvancedSettings.setString(SERVER_SETTING, it) }
+        while (DumbService.getInstance(project).isDumb) delay(500.milliseconds)
+
+        val frame = WindowManager.getInstance().getFrame(project) ?: error("The project has no window.")
+        val width = required(WIDTH).toInt()
+        val height = required(HEIGHT).toInt()
+        resize(frame, width, height)
+        delay(2.seconds)
+        check(frame.width == width && frame.height == height) {
+            "The window is ${frame.width}x${frame.height}, and not ${width}x$height. The screen may be too small."
+        }
+
+        val editor = withContext(Dispatchers.EDT) { open(project, file) }
+        // The language server answers the requests of the editor some time after the file opens.
+        //
+        // TODO: Wait for the answers of the language server, and not for a fixed time. Today the wait is
+        // `SETTLE_SECONDS`, so a picture can show an editor that the server has not answered yet.
+        delay(required(SETTLE_SECONDS).toInt().seconds)
+
+        show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR)
+        WindowCapture.capture(frame, directory, "text-editor")
+        show(project, editor, TextEditorWithPreview.Layout.SHOW_PREVIEW)
+        WindowCapture.capture(frame, directory, "visual-editor")
+    }
+
+    private suspend fun resize(frame: JFrame, width: Int, height: Int) = withContext(Dispatchers.EDT) {
+        val configuration = frame.graphicsConfiguration
+        val screen = configuration.bounds
+        val insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration)
+        frame.extendedState = Frame.NORMAL
+        frame.setBounds(screen.x + maxOf(insets.left, (screen.width - width) / 2), screen.y + insets.top, width, height)
+        frame.toFront()
+    }
+
+    /**
+     * The XDL editor of [file]. Opens the file, and hides every tool window but Project. It runs on the event dispatch
+     * thread.
+     */
+    private fun open(project: Project, file: VirtualFile): TextEditorWithPreview {
+        val toolWindows = ToolWindowManager.getInstance(project)
+        for (id in toolWindows.toolWindowIds) {
+            val toolWindow = toolWindows.getToolWindow(id) ?: continue
+            if (id == PROJECT_TOOL_WINDOW) toolWindow.show() else toolWindow.hide()
+        }
+        val editors = FileEditorManager.getInstance(project).openFile(file, true)
+        ProjectView.getInstance(project).select(null, file, false)
+        return editors.filterIsInstance<TextEditorWithPreview>().firstOrNull()
+            ?: error("${file.name} has no editor with a Visual layout. Its editors are ${editors.map { it.name }}.")
+    }
+
+    private suspend fun show(project: Project, editor: TextEditorWithPreview, layout: TextEditorWithPreview.Layout) {
+        withContext(Dispatchers.EDT) {
+            editor.setLayout(layout)
+            // The balloon of a notification would be in the picture.
+            val notifications = NotificationsManager.getNotificationsManager()
+            for (owner in listOf(project, null)) {
+                notifications.getNotificationsOfType(Notification::class.java, owner).forEach { it.expire() }
+            }
+        }
+        // TODO: Wait until the IDE has rendered the layout, and not for a fixed time. Today the wait is
+        // `LAYOUT_SECONDS`, so a picture can show a layout that the IDE has not rendered completely.
+        delay(required(LAYOUT_SECONDS).toInt().seconds)
+    }
+
+    private fun required(property: String): String = System.getProperty(property) ?: error("The property $property is not set.")
+
+    private companion object {
+        const val DIRECTORY = "xdl.screenshots.dir"
+        const val FILE = "xdl.screenshots.file"
+        const val SERVER = "xdl.screenshots.server"
+        const val WIDTH = "xdl.screenshots.width"
+        const val HEIGHT = "xdl.screenshots.height"
+        const val SETTLE_SECONDS = "xdl.screenshots.settleSeconds"
+        const val LAYOUT_SECONDS = "xdl.screenshots.layoutSeconds"
+        const val FAILURE_FILE = "failure.txt"
+        /**
+         * The id of the advanced setting of the server path, a copy of `SERVER_PATH_SETTING` in
+         * `XdlServerConnectionProvider`.
+         */
+        const val SERVER_SETTING = "xdl.server.path"
+        const val PROJECT_TOOL_WINDOW = "Project"
+    }
+}

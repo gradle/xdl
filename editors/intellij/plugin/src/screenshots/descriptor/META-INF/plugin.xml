@@ -1,0 +1,11 @@
+<idea-plugin>
+    <!-- The descriptor of the helper plugin of the `captureScreenshots` task. Why it is not in the resources of its
+         source set is in the `Deliberate:` at `screenshotsJar` in `editors/intellij/plugin/build.gradle.kts`. -->
+    <id>org.xdl.ide.screenshots</id>
+    <name>XDL Screenshots</name>
+    <vendor>Gradle</vendor>
+    <depends>com.intellij.modules.platform</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="org.xdl.ide.screenshots.ScreenshotRun"/>
+    </extensions>
+</idea-plugin>

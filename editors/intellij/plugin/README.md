@@ -42,6 +42,18 @@ Two properties change `runIde`:
   `~/.gradle/gradle.properties`.
 - `-PxdlTiming` turns on the timing trace of the Visual tab (`docs/specs/visual-editor-ux.md` §12).
 
+`captureScreenshots` takes the screenshots of a release. It starts a sandbox IDE on a project, and writes
+`text-editor.png` and `visual-editor.png`, each a picture of the IDE window alone, to `build/screenshots`:
+
+```sh
+./gradlew -p editors/intellij/plugin captureScreenshots \
+    -PxdlScreenshotsProject=<dir> -PxdlScreenshotsFile=<path of an .xdl file under the project>
+```
+
+On macOS, it also writes each picture with the shadow of the window, as `<name>-shadow.png`. The other properties
+of the task, such as the size of the window and the zoom of the IDE, are at the task in `build.gradle.kts`. The
+workflow `intellij-plugin-screenshots.yml` runs the task on a macOS runner.
+
 ## What the build makes
 
 The zip installs as the plugin directory `xdl-intellij`:
@@ -77,6 +89,7 @@ draft release, by the procedure of `contributing/releasing-editors.md`.
 | `main/resources/META-INF/` | `plugin.xml`, `xdl-java.xml`, which registers what uses the Java plugin, and `xdl-gradle.xml`, which registers what uses the Gradle plugin |
 | `main/resources/messages/` | `XdlBundle.properties`, the texts of the advanced setting |
 | `main/resources/icons/xdl/` | The icons of the file types (`files/`) and of the Visual tab (`visual/`) |
+| `screenshots/` | The helper plugin of `captureScreenshots`, which only the sandbox of that task loads: `ScreenshotRun` drives the IDE, and `WindowCapture` takes the pictures |
 | `test/java/org/xdl/ide/` | `XdlPluginRegistrationTest`, in a headless IDE, `XdlSettingsContributorTest`, `XdlServerDiscoveryTest`, over shell scripts in place of `gradlew`, and `XdlServerFeaturesTest` |
 | `test/kotlin/org/xdl/ide/` | The tests of the Kotlin sources, in the same packages |
 

@@ -1,9 +1,10 @@
 # Performance measurements
 
-In this file we collect the procedure that measures the configuration time, and the time of an IDE sync, of one large
-Gradle build written three times, in the Kotlin DSL, in the Groovy DSL and in XDL. A maintainer follows it to reproduce
-the comparison for a commit of gradle/gradle and a commit of this repository. The script of the procedure is
-`perf/gradle-configuration/measure.py`, and its scenarios are `perf/gradle-configuration/java-extra-large.scenarios`.
+In this file we collect the procedure that measures the configuration time, the time of an IDE sync and the time of a
+build-file sync, of one large Gradle build written three times, in the Kotlin DSL, in the Groovy DSL and in XDL. A
+maintainer follows it to reproduce the comparison for a commit of gradle/gradle and a commit of this repository. The
+script of the procedure is `perf/gradle-configuration/measure.py`, and its scenarios are
+`perf/gradle-configuration/java-extra-large.scenarios`.
 
 ## What is measured
 
@@ -19,7 +20,7 @@ The testbed is the repository gradle/bt-performance-templates. Three of its buil
 One Gradle distribution runs the three builds: the one that gradle/gradle builds with XDL support. So the DSL is the
 only variable of a comparison.
 
-Every measured build but an IDE sync and a run of `xdl-gradle-sync` runs `classes --dry-run`, which configures every
+Every measured build but an IDE sync and a build-file sync runs `classes --dry-run`, which configures every
 project and computes the task graph, and executes no task. Its daemon has a 6 GiB heap and 8 workers. The testbed asks
 for a 32 GiB heap, which the script overrides. The result of a series is the median of the total time of its measured
 builds. Where Gradle Profiler runs the series, the report also gives the median of the configuration phase, the build
@@ -40,12 +41,13 @@ configuration cache entry runs none, and Gradle Profiler then gives the phase of
 | `ideSyncIPProjectEdit` | A warm daemon; isolated projects; an edit of the build file of one project | 3 and 10 |
 | `ideSyncIP` | A warm daemon; isolated projects; no change, so that the configuration cache entry is reused | 2 and 5 |
 | `ideSync` | A warm daemon; no configuration cache; no isolated projects | 2 and 5; XDL twice |
-| `xdlGradleSyncFirstUse` | As `firstUse`; XDL only | 0 and 3 |
-| `xdlGradleSyncIPSettingsEdit` | As `ideSyncIPSettingsEdit`; XDL only | 3 and 10 |
-| `xdlGradleSyncIPMiss` | As `ideSyncIPMiss`; XDL only | 3 and 10 |
-| `xdlGradleSyncIPProjectEdit` | As `ideSyncIPProjectEdit`; XDL only | 3 and 10 |
-| `xdlGradleSyncIP` | As `ideSyncIP`; XDL only | 3 and 10 |
-| `xdlGradleSync` | As `ideSync`; XDL only | 3 and 10 |
+| `buildFileSyncFirstUse` | As `firstUse`; Kotlin DSL and XDL only | 0 and 3 |
+| `buildFileSyncIPFirstUse` | As `firstUse`, with isolated projects; Kotlin DSL and XDL only | 0 and 3 |
+| `buildFileSyncIPSettingsEdit` | As `ideSyncIPSettingsEdit`; Kotlin DSL and XDL only | 3 and 10 |
+| `buildFileSyncIPMiss` | As `ideSyncIPMiss`; Kotlin DSL and XDL only | 3 and 10 |
+| `buildFileSyncIPProjectEdit` | As `ideSyncIPProjectEdit`; Kotlin DSL and XDL only | 3 and 10 |
+| `buildFileSyncIP` | As `ideSyncIP`; Kotlin DSL and XDL only | 3 and 10 |
+| `buildFileSync` | As `ideSync`; Kotlin DSL and XDL only | 3 and 10; Kotlin DSL 2 and 5 |
 | `cachedScripts3g` | As `cachedScripts`, with a 3 GiB heap; Kotlin DSL and XDL only | 2 and 5 |
 
 `cachedScripts3g` is not in a default run.
@@ -57,13 +59,28 @@ build do not run. Gradle Profiler runs these series, but for the two with an edi
 those, the script makes each edit and asks `ModelFetchClient.java`, beside the script, for the model, over one
 connection of the Tooling API.
 
-A measured run of a scenario whose name starts with `xdlGradleSync` is `xdl-gradle-sync sync` on the XDL build, the
-program in `tools/bin` of the distribution that writes the schemas of the build for the language server. An IDE runs
-it for an XDL build beside the fetch of the model. The report gives its time in rows of its own, and adds it to no
-fetch: the two are separate clients of the Tooling API, which an IDE can run at the same time. What the program writes
-is all that the language server reads to assist in the files of the build: its diagnostics, its effective view and its
-catalog of the schemas need no fetch of the model. The script times the program. Its daemon has the 6 GiB heap of the
-measured builds, and the number of workers that Gradle chooses.
+A measured run of a scenario whose name starts with `buildFileSync` is a build-file sync: the step that gives an editor
+what it needs to assist in the build files. The report gives its time in rows of its own, and adds it to no fetch of
+`IdeaProject`. What the step is differs by DSL:
+
+- For XDL, it is `xdl-gradle-sync sync` on the XDL build, the program in `tools/bin` of the distribution that writes
+  the schemas of the build for the language server. An IDE runs it for an XDL build beside the fetch of `IdeaProject`:
+  the two are separate clients of the Tooling API, which an IDE can run at the same time. What the program writes is
+  all that the language server reads to assist in the files of the build: its diagnostics, its effective view and its
+  catalog of the schemas need no fetch of a model. The script times the program. Its daemon has the 6 GiB heap of the
+  measured builds, and the number of workers that Gradle chooses.
+- For the Kotlin DSL, it is a fetch of the model `org.gradle.tooling.model.kotlin.dsl.KotlinDslScriptsModel` over the
+  Tooling API, which holds the class path, the source path and the implicit imports of every script of the build. The
+  fetch runs the task `prepareKotlinBuildScriptModel`, and its daemon has the system property
+  `org.gradle.kotlin.dsl.provider.mode=classpath`, with which Gradle goes on after a script that fails.
+  `ModelFetchClient.java` makes the fetch, over a connection of the Tooling API that stays open in a series with a warm
+  daemon, and the script times it. An IDE gets this model in its sync, with the models of the projects (request of an
+  IDE not recorded), so a user of the IDE waits for more than this fetch.
+- For the Groovy DSL, the report has no result. The model that Gradle has for its scripts,
+  `org.gradle.tooling.model.dsl.GradleDslBaseScriptModel`, holds only the class path of the Gradle API and the implicit
+  imports. It is the same for every build of one Gradle version, and Gradle builds it with no script evaluated. An IDE
+  takes the rest from model builders of its own, which the procedure does not run: IntelliJ IDEA 2026.3.1 ships
+  `GradleExtensions` and `GradleBuildScriptClasspathModel` (their use in a sync not recorded).
 
 The two edits are these:
 
@@ -76,9 +93,10 @@ The two edits are these:
 
 The script restores the edited file after a series.
 
-In `ideSyncIPFirstUse` and `xdlGradleSyncFirstUse`, the Gradle user home holds only a `gradle.properties` with the JVM
-arguments, and no build of Gradle runs before the measured one. With `--gradle-properties`, the `gradle.properties` of
-a first use also holds the lines of that option, and `firstUse` then has a Gradle user home with only that file.
+In `ideSyncIPFirstUse`, `buildFileSyncFirstUse` and `buildFileSyncIPFirstUse`, the Gradle user home holds only a
+`gradle.properties` with the JVM arguments, and no build of Gradle runs before the measured one. With
+`--gradle-properties`, the `gradle.properties` of a first use also holds the lines of that option, and `firstUse` then
+has a Gradle user home with only that file.
 
 A run can also take CPU captures of the XDL build, which a default run does not. A capture is one build of
 `buildLogicChange` under async-profiler, which Gradle Profiler downloads at its first use. The report gives the share
@@ -105,8 +123,9 @@ them, so their stacks are not the cost of XDL. The XDL code that a reaction call
 from that, a share counts a sample for every kind of code on its stack, so the shares do not add up, and the share of
 XDL code holds the work of the platform code that XDL calls, such as the reading of a file. The reasons for the shape of
 a scenario are in the comments of the scenario file, those of the first use at `Run.first_use` in the script, and those
-of the runs of `xdl-gradle-sync` at `Run.xdl_gradle_sync` and `Run.xdl_gradle_sync_first_use`, and those of a series
-with an edit at `Run.edit_series`.
+of the runs of `xdl-gradle-sync` at `Run.xdl_gradle_sync` and `Run.xdl_gradle_sync_first_use`, those of the fetches of
+the script models at `Run.script_models` and `Run.script_models_first_use`, and those of a series with an edit at
+`Run.edit_series`.
 
 ## What a run needs
 
@@ -117,7 +136,7 @@ with an edit at `Run.edit_series`.
   settings file in a series with an edit and restores it, and the builds write their `.gradle` and `build` directories.
 - A JDK 17, named by `JAVA_HOME` or by `--java-home`. The daemons of the measured builds run on it.
 - [Gradle Profiler](https://github.com/gradle/gradle-profiler) 0.26.0 or later on the `PATH`, and Python 3.9 or later.
-- A machine with 16 GiB of memory or more, with nothing else running, for about 7 hours. The first use of the Kotlin
+- A machine with 16 GiB of memory or more, with nothing else running, for about 8 hours. The first use of the Kotlin
   DSL and of the Groovy DSL resolves the dependencies of `build-logic` from the network. Where the JDK takes a proxy
   from the system that asks for credentials, `--gradle-properties` passes the proxy settings to the builds.
 - About 15 GiB of free disk space. On a file system with a fixed number of inodes, a build-logic series of the Kotlin
@@ -150,25 +169,26 @@ perf/gradle-configuration/measure.py run --distribution <distribution dir> --tes
 Name a work directory outside the three checkouts. The command refuses one inside the testbed, but for a `profile-out*`
 directory, which the testbed ignores. The work directory takes the results, the logs and the two Gradle user homes of
 the run. The command runs the series one after another, in this order: the cold series, the build-logic series, the warm
-series, the IDE sync series, the runs of `xdl-gradle-sync`, the series with an edit, the first use of `xdl-gradle-sync`,
-then the first use of each DSL. XDL takes the cold series and the series of `ideSync` twice, before and after the other
-two DSLs, so that the report shows how far the machine drifted over the stage. Before a build-logic series of the Kotlin
-DSL or of the Groovy DSL, the command removes the compiled scripts from the Gradle user home, since each such build
-writes the compiled scripts of every project again.
+series, the IDE sync series, the runs of `xdl-gradle-sync`, the fetches of the script models, the series with an edit,
+the first use of a build-file sync, then the first use of each DSL. XDL takes the cold series and the series of
+`ideSync` twice, before and after the other two DSLs, so that the report shows how far the machine drifted over the
+stage. Before a build-logic series of the Kotlin DSL or of the Groovy DSL, the command removes the compiled scripts from
+the Gradle user home, since each such build writes the compiled scripts of every project again.
 
 A series that failed does not stop the run, nor does a run of `xdl-gradle-sync` that failed. The command names what
 failed at its end and exits with 1.
 
 A series that has measured builds in the work directory is not measured again, so the same command resumes a run that
 stopped. Nor is a run of `xdl-gradle-sync` with a row in a table of `xdl-gradle-sync/` timed again, but the warm-ups run
-again. A series with an edit that stopped runs again from its start. The command refuses a work directory that holds
-results of another distribution, of another build of the distribution at the same path, or of another commit of the
-testbed. Options narrow a run:
+again. Nor is a first-use fetch of the script models with a row in a table of `script-models/`. A series with an edit
+that stopped runs again from its start, as does a series of fetches of the script models in a warm daemon. The command
+refuses a work directory that holds results of another distribution, of another build of the distribution at the same
+path, or of another commit of the testbed. Options narrow a run:
 
 - `--scenarios firstUse,cachedScripts` measures only the scenarios it names.
 - `--also cachedScripts3g` adds a scenario to the default ones.
 - `--dsls xdl,groovy` measures only the DSLs it names.
-- `--first-use-runs 5` sets the builds of a first use per DSL, and the first-use runs of `xdl-gradle-sync`.
+- `--first-use-runs 5` sets the builds of a first use per DSL, and the first-use runs of a build-file sync.
 - `--cpu-captures 3` takes the CPU captures of the XDL build, after the series.
 - `--gradle-properties <file>` adds the lines of a file to `gradle.properties` of each Gradle user home of the run, such
   as `systemProp.https.proxyHost`.
@@ -198,7 +218,8 @@ The raw results stay in the work directory, which is not committed:
 | `run.json` | The distribution, the commits, the JDK, the version of Gradle Profiler and the machine, with their paths |
 | `series/<series>/` | The output of Gradle Profiler for a series: `benchmark.json`, `benchmark.html`, `profile.log` |
 | `first-use/` | `first-use.csv`, with the size of the Gradle user home after each build, and the log of each build |
-| `xdl-gradle-sync/` | A table for each scenario of `xdl-gradle-sync` with no edit, such as `xdl-gradle-sync-ip.csv` and `first-use.csv`, with the time of each run, and the log of each run |
+| `xdl-gradle-sync/` | A table for each scenario of a build-file sync of XDL with no edit, such as `xdl-gradle-sync-ip.csv` and `first-use.csv`, with the time of each run, and the log of each run |
+| `script-models/` | A table for each scenario of a build-file sync of the Kotlin DSL with no edit, such as `script-models-ip.csv` and `first-use.csv`, with the time of each fetch, and the log of each series or first-use fetch |
 | `sync-after-edit/` | For each series with an edit, `<scenario>-<dsl>.csv` with the time of each measured build or run, and the log of the series |
 | `cpu-shares/code-origins.json` | The packages of the jars of the distribution, by which a report tells the code of XDL |
 | `cpu-shares/capture-<n>/` | The output of Gradle Profiler for a CPU capture: the flame graphs, the stacks and the JFR file |
@@ -231,12 +252,13 @@ the first commit of this repository, and the testbed at `1b0b699aa`.
 | IDE sync, isolated projects, edit of one project | 19.5s | 17.5s | 18.8s | 1.0× | 0.9× |
 | IDE sync, isolated projects, no change | 5.7s | 5.4s | 5.8s | 1.0× | 0.9× |
 | IDE sync, no isolated projects, no change | 2m35s | 2m15s | 2m17s | 1.1× | 1.0× |
-| xdl-gradle-sync, first use | – | – | 18.4s | – | – |
-| xdl-gradle-sync, isolated projects, edit of the settings file | – | – | 3.6s | – | – |
-| xdl-gradle-sync, isolated projects, cache miss | – | – | 4.0s | – | – |
-| xdl-gradle-sync, isolated projects, edit of one project | – | – | 3.5s | – | – |
-| xdl-gradle-sync, isolated projects, no change | – | – | 4.6s | – | – |
-| xdl-gradle-sync, no isolated projects, no change | – | – | 6.1s | – | – |
+| Build-file sync, first use | 7m30s | – | 18.4s | 24.5× | – |
+| Build-file sync, isolated projects, first use | 3m03s | – | 15.8s | 11.6× | – |
+| Build-file sync, isolated projects, edit of the settings file | 4.5s | – | 3.6s | 1.3× | – |
+| Build-file sync, isolated projects, cache miss | 4.7s | – | 4.0s | 1.1× | – |
+| Build-file sync, isolated projects, edit of one project | 4.7s | – | 3.5s | 1.4× | – |
+| Build-file sync, isolated projects, no change | 0.4s | – | 4.6s | 0.1× | – |
+| Build-file sync, no isolated projects, no change | 29.9s | – | 6.1s | 4.9× | – |
 | Cold daemon, cached scripts, 3 GiB heap | 1m57s | – | 25.4s | 4.6× | – |
 
 ![The chart of the reference measurement](../perf/gradle-configuration/results/2026-12-07/report.svg)
@@ -245,16 +267,19 @@ The two cold series of XDL, before and after the other two DSLs, gave 23.6s and 
 home of 984 MiB for the Kotlin DSL, 558 MiB for the Groovy DSL and 191 MiB for XDL. The configuration phase of each
 series and the time of every measured build are in `perf/gradle-configuration/results/2026-12-07/`.
 
-The rows of the IDE sync and of `xdl-gradle-sync` were measured on 2026-12-10, with the same distribution, testbed and
-machine. The two series of XDL of "IDE sync, no isolated projects, no change" gave 2m58s and 2m15s: the first three
-fetches of the first series took about 3m10s and its last two about 2m10s, and the fetches of the second took 2m09s to
-2m19s (cause of the slow fetches not recorded).
+The rows of the IDE sync, and the results of XDL in the rows of the build-file sync, were measured on 2026-12-10, with
+the same distribution, testbed and machine. The results of the Kotlin DSL in the rows of the build-file sync, and the
+row "Build-file sync, isolated projects, first use", were measured on 2026-12-11, with the same three. The two series of
+XDL of "IDE sync, no isolated projects, no change" gave 2m58s and 2m15s: the first three fetches of the first series
+took about 3m10s and its last two about 2m10s, and the fetches of the second took 2m09s to 2m19s (cause of the slow
+fetches not recorded).
 
 With isolated projects, a fetch of the model after an edit of one project took the time of a fetch after a configuration
 cache miss, in the three DSLs: Gradle reported that the configuration cache entry cannot be reused because the file has
 changed, and built the model of every project again. No run of `xdl-gradle-sync` reused a configuration cache entry,
 with no change either: Gradle reported that no cached configuration is available for the requested model (cause not
-recorded). So its rows with isolated projects measure the same work.
+recorded). So the results of XDL in the rows of the build-file sync with isolated projects measure the same work. A
+fetch of the script models of the Kotlin DSL with no change reused the entry, in each of its 13 fetches.
 
 The CPU samples of an XDL build of `buildLogicChange`, the median of 3 captures of about 7,100 samples each:
 

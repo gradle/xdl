@@ -4,6 +4,7 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 import org.gradle.tooling.GradleConnector;
+import org.gradle.tooling.ModelBuilder;
 import org.gradle.tooling.ProjectConnection;
 
 /**
@@ -21,7 +22,8 @@ public final class ModelFetchClient {
      * The output of Gradle and the stack trace of a failed fetch go to standard error.
      *
      * <p>The command line is the usage text in the body. A {@code --jvm-arg=} argument gives one JVM argument of the
-     * daemon, and each other argument after the model is an argument of Gradle. It exits with 2 for a usage error.
+     * daemon, a {@code --task=} argument gives one task that the build runs before it builds the model, and each other
+     * argument after the model is an argument of Gradle. It exits with 2 for a usage error.
      *
      * @throws Exception when the class path holds no class of the name of the model, or the read of standard input
      *     fails
@@ -29,15 +31,18 @@ public final class ModelFetchClient {
     public static void main(String[] args) throws Exception {
         if (args.length < 4) {
             System.err.println("usage: ModelFetchClient <project-dir> <gradle-installation> <gradle-user-home> <model>"
-                + " [--jvm-arg=<argument>]... [<gradle-argument>]...");
+                + " [--jvm-arg=<argument>]... [--task=<task>]... [<gradle-argument>]...");
             System.exit(2);
         }
         Class<?> model = Class.forName(args[3]);
         List<String> jvmArguments = new ArrayList<>();
+        List<String> tasks = new ArrayList<>();
         List<String> arguments = new ArrayList<>();
         for (String argument : List.of(args).subList(4, args.length)) {
             if (argument.startsWith("--jvm-arg=")) {
                 jvmArguments.add(argument.substring("--jvm-arg=".length()));
+            } else if (argument.startsWith("--task=")) {
+                tasks.add(argument.substring("--task=".length()));
             } else {
                 arguments.add(argument);
             }
@@ -51,12 +56,17 @@ public final class ModelFetchClient {
             while (requests.readLine() != null) {
                 long start = System.nanoTime();
                 try {
-                    connection.model(model)
+                    ModelBuilder<?> fetch = connection.model(model)
                         .withArguments(arguments)
                         .setJvmArguments(jvmArguments)
                         .setStandardOutput(System.err)
-                        .setStandardError(System.err)
-                        .get();
+                        .setStandardError(System.err);
+                    // Deliberate: no call with an empty list. The fetch of a model with no task then stays the
+                    // request that it was before this program took tasks.
+                    if (!tasks.isEmpty()) {
+                        fetch.forTasks(tasks);
+                    }
+                    fetch.get();
                 } catch (RuntimeException failure) {
                     failure.printStackTrace();
                     System.out.println("FAILED");

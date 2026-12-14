@@ -1,6 +1,6 @@
 {
-  "format": 2,
-  "generated": "2026-12-10T15:42:37Z",
+  "format": 3,
+  "generated": "2026-12-14T11:14:31Z",
   "run": {
     "started": "2026-12-07T13:10:58Z",
     "gradleVersion": "9.10.0-20261207130424+0000",
@@ -38,6 +38,7 @@
     "workers": 8,
     "statistic": "the median of the measured builds",
     "ideSyncModel": "org.gradle.tooling.model.idea.IdeaProject",
+    "scriptModelsModel": "org.gradle.tooling.model.kotlin.dsl.KotlinDslScriptsModel",
     "scenarios": "perf/gradle-configuration/java-extra-large.scenarios"
   },
   "comparison": [
@@ -789,10 +790,21 @@
       }
     },
     {
-      "scenario": "xdlGradleSyncFirstUse",
-      "title": "xdl-gradle-sync, first use",
+      "scenario": "buildFileSyncFirstUse",
+      "title": "Build-file sync, first use",
       "heap": "6 GiB",
       "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 449.66,
+          "minSeconds": 431.93,
+          "maxSeconds": 455.64,
+          "seconds": [
+            455.64,
+            431.93,
+            449.66
+          ]
+        },
         "XDL": {
           "builds": 3,
           "medianSeconds": 18.35,
@@ -805,13 +817,65 @@
           ]
         }
       },
-      "ratioToXdl": {}
+      "ratioToXdl": {
+        "Kotlin DSL": 24.5
+      }
     },
     {
-      "scenario": "xdlGradleSyncIPSettingsEdit",
-      "title": "xdl-gradle-sync, isolated projects, edit of the settings file",
+      "scenario": "buildFileSyncIPFirstUse",
+      "title": "Build-file sync, isolated projects, first use",
       "heap": "6 GiB",
       "results": {
+        "Kotlin DSL": {
+          "builds": 3,
+          "medianSeconds": 182.62,
+          "minSeconds": 178.73,
+          "maxSeconds": 184.48,
+          "seconds": [
+            182.62,
+            178.73,
+            184.48
+          ]
+        },
+        "XDL": {
+          "builds": 3,
+          "medianSeconds": 15.75,
+          "minSeconds": 15.43,
+          "maxSeconds": 16.15,
+          "seconds": [
+            15.75,
+            15.43,
+            16.15
+          ]
+        }
+      },
+      "ratioToXdl": {
+        "Kotlin DSL": 11.59
+      }
+    },
+    {
+      "scenario": "buildFileSyncIPSettingsEdit",
+      "title": "Build-file sync, isolated projects, edit of the settings file",
+      "heap": "6 GiB",
+      "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 4.54,
+          "minSeconds": 4.45,
+          "maxSeconds": 4.6,
+          "seconds": [
+            4.54,
+            4.6,
+            4.45,
+            4.57,
+            4.54,
+            4.6,
+            4.54,
+            4.45,
+            4.5,
+            4.55
+          ]
+        },
         "XDL": {
           "builds": 10,
           "medianSeconds": 3.56,
@@ -831,13 +895,33 @@
           ]
         }
       },
-      "ratioToXdl": {}
+      "ratioToXdl": {
+        "Kotlin DSL": 1.28
+      }
     },
     {
-      "scenario": "xdlGradleSyncIPMiss",
-      "title": "xdl-gradle-sync, isolated projects, cache miss",
+      "scenario": "buildFileSyncIPMiss",
+      "title": "Build-file sync, isolated projects, cache miss",
       "heap": "6 GiB",
       "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 4.67,
+          "minSeconds": 4.59,
+          "maxSeconds": 4.78,
+          "seconds": [
+            4.78,
+            4.76,
+            4.69,
+            4.64,
+            4.61,
+            4.59,
+            4.63,
+            4.71,
+            4.74,
+            4.59
+          ]
+        },
         "XDL": {
           "builds": 10,
           "medianSeconds": 4.05,
@@ -857,13 +941,33 @@
           ]
         }
       },
-      "ratioToXdl": {}
+      "ratioToXdl": {
+        "Kotlin DSL": 1.15
+      }
     },
     {
-      "scenario": "xdlGradleSyncIPProjectEdit",
-      "title": "xdl-gradle-sync, isolated projects, edit of one project",
+      "scenario": "buildFileSyncIPProjectEdit",
+      "title": "Build-file sync, isolated projects, edit of one project",
       "heap": "6 GiB",
       "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 4.71,
+          "minSeconds": 4.5,
+          "maxSeconds": 5.39,
+          "seconds": [
+            4.71,
+            4.72,
+            4.67,
+            4.5,
+            4.78,
+            4.7,
+            4.71,
+            4.62,
+            4.72,
+            5.39
+          ]
+        },
         "XDL": {
           "builds": 10,
           "medianSeconds": 3.49,
@@ -883,13 +987,33 @@
           ]
         }
       },
-      "ratioToXdl": {}
+      "ratioToXdl": {
+        "Kotlin DSL": 1.35
+      }
     },
     {
-      "scenario": "xdlGradleSyncIP",
-      "title": "xdl-gradle-sync, isolated projects, no change",
+      "scenario": "buildFileSyncIP",
+      "title": "Build-file sync, isolated projects, no change",
       "heap": "6 GiB",
       "results": {
+        "Kotlin DSL": {
+          "builds": 10,
+          "medianSeconds": 0.38,
+          "minSeconds": 0.36,
+          "maxSeconds": 0.4,
+          "seconds": [
+            0.4,
+            0.4,
+            0.37,
+            0.38,
+            0.38,
+            0.39,
+            0.38,
+            0.36,
+            0.36,
+            0.37
+          ]
+        },
         "XDL": {
           "builds": 10,
           "medianSeconds": 4.58,
@@ -909,13 +1033,28 @@
           ]
         }
       },
-      "ratioToXdl": {}
+      "ratioToXdl": {
+        "Kotlin DSL": 0.08
+      }
     },
     {
-      "scenario": "xdlGradleSync",
-      "title": "xdl-gradle-sync, no isolated projects, no change",
+      "scenario": "buildFileSync",
+      "title": "Build-file sync, no isolated projects, no change",
       "heap": "6 GiB",
       "results": {
+        "Kotlin DSL": {
+          "builds": 5,
+          "medianSeconds": 29.89,
+          "minSeconds": 29.74,
+          "maxSeconds": 34.21,
+          "seconds": [
+            29.89,
+            31.6,
+            34.21,
+            29.77,
+            29.74
+          ]
+        },
         "XDL": {
           "builds": 10,
           "medianSeconds": 6.14,
@@ -935,7 +1074,9 @@
           ]
         }
       },
-      "ratioToXdl": {}
+      "ratioToXdl": {
+        "Kotlin DSL": 4.87
+      }
     },
     {
       "scenario": "cachedScripts3g",

@@ -22,8 +22,8 @@ can be committed.
 `run` does not measure again a series that has measured builds in the work directory, so that the
 same command resumes a run that stopped. Nor does it time again a run of `xdl-gradle-sync` that has
 its row there, or take again a CPU capture that has its stacks there. It measures a series with an
-edit again from its start, unless the work directory has every run of the series. A new work
-directory gives a new measurement.
+edit, and a series of fetches of the script models in a warm daemon, again from its start, unless
+the work directory has every run of the series. A new work directory gives a new measurement.
 """
 import argparse
 import csv
@@ -67,12 +67,13 @@ SCENARIOS = [
     ("ideSyncIPProjectEdit", "IDE sync, isolated projects, edit of one project"),
     ("ideSyncIP", "IDE sync, isolated projects, no change"),
     ("ideSync", "IDE sync, no isolated projects, no change"),
-    ("xdlGradleSyncFirstUse", "xdl-gradle-sync, first use"),
-    ("xdlGradleSyncIPSettingsEdit", "xdl-gradle-sync, isolated projects, edit of the settings file"),
-    ("xdlGradleSyncIPMiss", "xdl-gradle-sync, isolated projects, cache miss"),
-    ("xdlGradleSyncIPProjectEdit", "xdl-gradle-sync, isolated projects, edit of one project"),
-    ("xdlGradleSyncIP", "xdl-gradle-sync, isolated projects, no change"),
-    ("xdlGradleSync", "xdl-gradle-sync, no isolated projects, no change"),
+    ("buildFileSyncFirstUse", "Build-file sync, first use"),
+    ("buildFileSyncIPFirstUse", "Build-file sync, isolated projects, first use"),
+    ("buildFileSyncIPSettingsEdit", "Build-file sync, isolated projects, edit of the settings file"),
+    ("buildFileSyncIPMiss", "Build-file sync, isolated projects, cache miss"),
+    ("buildFileSyncIPProjectEdit", "Build-file sync, isolated projects, edit of one project"),
+    ("buildFileSyncIP", "Build-file sync, isolated projects, no change"),
+    ("buildFileSync", "Build-file sync, no isolated projects, no change"),
     ("cachedScripts3g", "Cold daemon, cached scripts, 3 GiB heap"),
 ]
 TITLE = dict(SCENARIOS)
@@ -143,20 +144,42 @@ WORKERS = 8
 # free inodes fails the series in its middle, with "No space left on device".
 INODES_OF_A_SCRIPT_SERIES = 1_500_000
 # The version of the format of `report.json`.
-REPORT_FORMAT = 2
+REPORT_FORMAT = 3
 # The model that a measured build of an IDE sync fetches, which a report names in its `method`. It
 # is equal to `model` of `ide-sync` in `java-extra-large.scenarios`. A change to one file goes with
 # the same change to the other.
 IDE_SYNC_MODEL = "org.gradle.tooling.model.idea.IdeaProject"
+# What a build-file sync of the Kotlin DSL asks Gradle for, which a report names in its `method`:
+# the model of the scripts, the task that the build runs before it builds the model, and the JVM
+# argument of the daemon, with which Gradle goes on after a script that fails. The test fixture
+# `KotlinScriptModelParameters` of gradle/gradle asks for the model so (request of an IDE not
+# recorded).
+SCRIPT_MODELS_MODEL = "org.gradle.tooling.model.kotlin.dsl.KotlinDslScriptsModel"
+SCRIPT_MODELS_TASK = "prepareKotlinBuildScriptModel"
+SCRIPT_MODELS_JVM_ARG = "-Dorg.gradle.kotlin.dsl.provider.mode=classpath"
 XDL_GRADLE_SYNC_WARM_UPS = 3
 XDL_GRADLE_SYNC_RUNS = 10
 # The series of `Run.xdl_gradle_sync`, in the order of a run: the scenario of the series, the name
 # of its table and of its steps, whether isolated projects are on, and whether the run deletes the
 # configuration cache entry before each run of the program.
 XDL_GRADLE_SYNC_SERIES = [
-    ("xdlGradleSync", "xdl-gradle-sync", False, False),
-    ("xdlGradleSyncIP", "xdl-gradle-sync-ip", True, False),
-    ("xdlGradleSyncIPMiss", "xdl-gradle-sync-ip-miss", True, True),
+    ("buildFileSync", "xdl-gradle-sync", False, False),
+    ("buildFileSyncIP", "xdl-gradle-sync-ip", True, False),
+    ("buildFileSyncIPMiss", "xdl-gradle-sync-ip-miss", True, True),
+]
+# The series of `Run.script_models`, in the order of a run: the scenario of the series, the name of
+# its table and of its log, whether isolated projects are on, whether the run deletes the
+# configuration cache entry before each fetch, and its warm-ups and its measured fetches.
+SCRIPT_MODELS_SERIES = [
+    ("buildFileSyncIPMiss", "script-models-ip-miss", True, True, 3, 10),
+    ("buildFileSyncIP", "script-models-ip", True, False, 3, 10),
+    ("buildFileSync", "script-models", False, False, 2, 5),
+]
+# The first-use series of a build-file sync, in the order of a run: the scenario of the series, the
+# name of its table and of its logs, and whether isolated projects are on.
+BUILD_FILE_SYNC_FIRST_USE = [
+    ("buildFileSyncFirstUse", "first-use", False),
+    ("buildFileSyncIPFirstUse", "first-use-ip", True),
 ]
 EDIT_WARM_UPS = 3
 EDIT_RUNS = 10
@@ -172,7 +195,7 @@ SETTINGS_PLUGINS_ANCHOR = '    { id "java-library-conventions" }\n'
 # next edit. The distribution ships the plugin `declarative-plugins`; see `Run.edit_series`.
 SETTINGS_PLUGINS_LINE = '    { id "declarative-plugins" }\n'
 # The series with an edit, in the order of a run: the scenario of the series, its DSL, whether it
-# times a run of `xdl-gradle-sync` and not a fetch of the model, and whether it edits the settings
+# times a build-file sync and not a fetch of `IDE_SYNC_MODEL`, and whether it edits the settings
 # file and not the build file of `EDITED_PROJECT`.
 EDIT_SERIES = [
     ("ideSyncIPProjectEdit", "xdl", False, False),
@@ -181,11 +204,13 @@ EDIT_SERIES = [
     ("ideSyncIPSettingsEdit", "xdl", False, True),
     ("ideSyncIPSettingsEdit", "groovy", False, True),
     ("ideSyncIPSettingsEdit", "kts", False, True),
-    ("xdlGradleSyncIPProjectEdit", "xdl", True, False),
-    ("xdlGradleSyncIPSettingsEdit", "xdl", True, True),
+    ("buildFileSyncIPProjectEdit", "xdl", True, False),
+    ("buildFileSyncIPProjectEdit", "kts", True, False),
+    ("buildFileSyncIPSettingsEdit", "xdl", True, True),
+    ("buildFileSyncIPSettingsEdit", "kts", True, True),
 ]
-# The source file of the program that fetches the model in a series with an edit; see
-# `Run.edit_series`.
+# The source file of the program that fetches a model in a daemon that stays warm; see
+# `Run.model_fetch_client`.
 MODEL_FETCH_CLIENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ModelFetchClient.java")
 
 # The scenario of a CPU capture, which builds only XDL (`contributing/performance-measurements.md`,
@@ -317,6 +342,7 @@ class Run:
         self.first_use_dir = os.path.join(self.work, "first-use")
         self.cpu_shares_dir = os.path.join(self.work, "cpu-shares")
         self.xdl_gradle_sync_dir = os.path.join(self.work, "xdl-gradle-sync")
+        self.script_models_dir = os.path.join(self.work, "script-models")
         self.edits_dir = os.path.join(self.work, "sync-after-edit")
         self.env = dict(os.environ)
         if args.java_home:
@@ -444,11 +470,7 @@ class Run:
             done = sum(1 for row in csv.DictReader(source) if row["dsl"] == dsl)
         build = os.path.join(self.testbed, BUILD[dsl])
         for run in range(done + 1, runs + 1):
-            self.stop_first_use_daemons()
-            for directory in (self.first_use_home, os.path.join(build, ".gradle"),
-                              os.path.join(build, "build-logic", ".gradle"),
-                              os.path.join(build, "build-logic", "build")):
-                shutil.rmtree(directory, ignore_errors=True)
+            self.clear_for_first_use(build)
             if self.extra_properties:
                 os.makedirs(self.first_use_home)
                 with open(os.path.join(self.first_use_home, "gradle.properties"), "w") as out:
@@ -528,20 +550,23 @@ class Run:
             subprocess.call([self.gradle, "--stop", "-g", self.user_home], env=self.env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def edit_series(self, scenario, dsl, xdl_gradle_sync, settings, warm_ups, runs):
+    def edit_series(self, scenario, dsl, build_file_sync, settings, warm_ups, runs):
         """Times `runs` syncs of the build of `dsl` with isolated projects, each after an edit of one
         file of the build, after `warm_ups` syncs with an edit whose time it does not keep. What a
-        sync and each edit are is `contributing/performance-measurements.md`, "What is measured". A
-        sync is a run of `xdl-gradle-sync sync` with `xdl_gradle_sync`, and else a fetch of
-        `IDE_SYNC_MODEL` that `MODEL_FETCH_CLIENT` makes in a daemon that stays warm. The edited
-        file is the settings file with `settings`, and else the build file of `EDITED_PROJECT`.
+        sync and each edit are is `contributing/performance-measurements.md`, "What is measured".
+        With `build_file_sync`, a sync is a run of `xdl-gradle-sync sync` for XDL, and a fetch of
+        the script models for the Kotlin DSL. Else it is a fetch of `IDE_SYNC_MODEL`. The program of
+        `model_fetch_client` makes the fetches. The edited file is the settings file with
+        `settings`, and else the build file of `EDITED_PROJECT`.
 
         The time of a fetch is the time from the request line that the script writes to the answer
         line of the program, and not the time that the answer line holds.
 
         Writes `<scenario>-<dsl>.csv` of `edits_dir` only when every sync passed, so a resumed
         series starts again. Writes the edited file again as it was at the end, also when a sync
-        fails. Turns isolated projects on for `xdl-gradle-sync` as `Run.xdl_gradle_sync` does.
+        fails. Turns isolated projects on for `xdl-gradle-sync` as `Run.xdl_gradle_sync` does. Fails
+        for a build-file sync of the Groovy DSL, which the procedure does not measure
+        (`contributing/performance-measurements.md`, "What is measured").
 
         Deliberate: the script makes the edits and times the syncs, and not a scenario of Gradle
         Profiler, which has no mutator for these edits. Its `apply-build-script-change-to` appends a
@@ -552,6 +577,9 @@ class Run:
         measured".
         """
         name = "%s-%s" % (scenario, dsl)
+        if build_file_sync and dsl == "groovy":
+            fail("no build-file sync of the Groovy DSL to time for %s" % name)
+        xdl_gradle_sync = build_file_sync and dsl == "xdl"
         table = os.path.join(self.edits_dir, name + ".csv")
         os.makedirs(self.edits_dir, exist_ok=True)
         if os.path.isfile(table):
@@ -589,22 +617,13 @@ class Run:
                 command = [os.path.join(self.distribution, "tools", "bin", "xdl-gradle-sync"), "sync", build,
                            "--gradle-installation", self.distribution]
             else:
-                jars = glob.glob(os.path.join(self.distribution, "tools", "lib", "gradle-tooling-api-shaded-*.jar")) \
-                    + glob.glob(os.path.join(self.distribution, "tools", "lib", "slf4j-*.jar"))
-                client = subprocess.Popen(
-                    [os.path.join(self.env["JAVA_HOME"], "bin", "java"), "-cp", os.pathsep.join(jars),
-                     MODEL_FETCH_CLIENT, build, self.distribution, self.user_home, IDE_SYNC_MODEL]
-                    + ["--jvm-arg=" + argument for argument in JVM_ARGS.split()]
-                    + ["-Dorg.gradle.unsafe.isolated-projects=true", "-Dorg.gradle.workers.max=%d" % WORKERS],
-                    env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
+                client = self.model_fetch_client(build, self.user_home, build_file_sync, True, log)
             for run in range(1 - warm_ups, runs + 1):
                 with open(path, "w") as out:
                     out.write(edited(run + warm_ups))
                 start = time.monotonic()
                 if client:
-                    client.stdin.write("\n")
-                    client.stdin.flush()
-                    passed = client.stdout.readline().strip().isdigit()
+                    passed = fetched(client)
                 else:
                     passed = subprocess.call(command, env=dict(self.env, GRADLE_USER_HOME=self.user_home),
                                              stdout=log, stderr=subprocess.STDOUT) == 0
@@ -632,18 +651,142 @@ class Run:
             subprocess.call([self.gradle, "--stop", "-g", self.user_home], env=self.env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def xdl_gradle_sync_first_use(self, runs):
-        """Times the first-use runs of `xdl-gradle-sync sync` on the XDL build that `first-use.csv`
-        of `xdl_gradle_sync_dir` lacks, up to `runs`. Such a run has the state of a build of
+    def model_fetch_client(self, build, user_home, script_models, isolated_projects, log):
+        """Starts the program `MODEL_FETCH_CLIENT` for the build `build` and the Gradle user home
+        `user_home`, and returns its process. The program fetches one model for each call of
+        `fetched`, over one connection of the Tooling API, so that one daemon serves the fetches.
+        The model is that of the scripts of the Kotlin DSL with `script_models`, which the program
+        asks for with `SCRIPT_MODELS_TASK` and `SCRIPT_MODELS_JVM_ARG`, and else `IDE_SYNC_MODEL`.
+        The daemon has `JVM_ARGS` and `WORKERS`. The output of Gradle goes to the file `log`.
+        """
+        jars = glob.glob(os.path.join(self.distribution, "tools", "lib", "gradle-tooling-api-shaded-*.jar")) \
+            + glob.glob(os.path.join(self.distribution, "tools", "lib", "slf4j-*.jar"))
+        command = [os.path.join(self.env["JAVA_HOME"], "bin", "java"), "-cp", os.pathsep.join(jars),
+                   MODEL_FETCH_CLIENT, build, self.distribution, user_home,
+                   SCRIPT_MODELS_MODEL if script_models else IDE_SYNC_MODEL]
+        command += ["--jvm-arg=" + argument for argument in JVM_ARGS.split()]
+        if script_models:
+            command += ["--jvm-arg=" + SCRIPT_MODELS_JVM_ARG, "--task=" + SCRIPT_MODELS_TASK]
+        if isolated_projects:
+            command.append("-Dorg.gradle.unsafe.isolated-projects=true")
+        command.append("-Dorg.gradle.workers.max=%d" % WORKERS)
+        return subprocess.Popen(command, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                text=True)
+
+    def script_models(self, name, isolated_projects, cache_miss, warm_ups, runs):
+        """Times `runs` fetches of the script models of the Kotlin DSL build, in a daemon that stays
+        warm, after `warm_ups` fetches whose time it does not keep. With `cache_miss`, it deletes the
+        configuration cache entries of the build before each fetch, the warm-ups included. The time
+        of a fetch is that of `edit_series`.
+
+        Writes `<name>.csv` of `script_models_dir` only when every fetch passed, so a resumed series
+        starts again.
+
+        Deliberate: the script times the fetches, and not a scenario of Gradle Profiler. The fetch
+        is then the same request as in `edit_series` and in `script_models_first_use`, which Gradle
+        Profiler cannot run.
+        """
+        table = os.path.join(self.script_models_dir, name + ".csv")
+        os.makedirs(self.script_models_dir, exist_ok=True)
+        if os.path.isfile(table):
+            with open(table) as source:
+                if sum(1 for _ in csv.DictReader(source)) >= runs:
+                    print("== %s is measured already" % name)
+                    return
+        build = os.path.join(self.testbed, BUILD["kts"])
+        seconds = []
+        print("== %s  %s" % (datetime.datetime.now().strftime("%F %T"), name), flush=True)
+        log = open(os.path.join(self.script_models_dir, name + ".log"), "w")
+        client = self.model_fetch_client(build, self.user_home, True, isolated_projects, log)
+        try:
+            for run in range(1 - warm_ups, runs + 1):
+                if cache_miss:
+                    shutil.rmtree(os.path.join(build, ".gradle", "configuration-cache"), ignore_errors=True)
+                start = time.monotonic()
+                passed = fetched(client)
+                elapsed = time.monotonic() - start
+                if not passed:
+                    print("== FAILED: %s" % name, flush=True)
+                    self.failures.append(name)
+                    return
+                print("   %s %.2f s" % ("run %d" % run if run > 0 else "warm-up", elapsed), flush=True)
+                if run > 0:
+                    seconds.append(elapsed)
+            with open(table, "w") as out:
+                out.write("run,wallClockSeconds\n")
+                for run, elapsed in enumerate(seconds, 1):
+                    out.write("%d,%.2f\n" % (run, elapsed))
+        finally:
+            client.stdin.close()
+            client.wait()
+            log.close()
+            subprocess.call([self.gradle, "--stop", "-g", self.user_home], env=self.env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def clear_for_first_use(self, build):
+        """Stops the daemons of `first_use_home`, and removes that Gradle user home and what an
+        earlier build left in the build `build`, as a build of `first_use` starts.
+        """
+        self.stop_first_use_daemons()
+        for directory in (self.first_use_home, os.path.join(build, ".gradle"),
+                          os.path.join(build, "build-logic", ".gradle"),
+                          os.path.join(build, "build-logic", "build")):
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def script_models_first_use(self, scenario, name, isolated_projects, runs):
+        """Times the first-use fetches of the script models of the Kotlin DSL build that
+        `<name>.csv` of `script_models_dir` lacks, up to `runs`. Such a fetch has the state of a run
+        of `xdl_gradle_sync_first_use`, and a daemon and a program of `model_fetch_client` of its
+        own. Each fetch adds its row to the table, and a fetch that fails ends the series.
+
+        The time of a fetch is the time from the start of the program to its answer line, since
+        `xdl_gradle_sync_first_use` times a program from its start.
+        """
+        table = os.path.join(self.script_models_dir, name + ".csv")
+        os.makedirs(self.script_models_dir, exist_ok=True)
+        if not os.path.isfile(table):
+            with open(table, "w") as out:
+                out.write("run,wallClockSeconds\n")
+        with open(table) as source:
+            done = sum(1 for _ in csv.DictReader(source))
+        build = os.path.join(self.testbed, BUILD["kts"])
+        for run in range(done + 1, runs + 1):
+            self.clear_for_first_use(build)
+            os.makedirs(self.first_use_home)
+            with open(os.path.join(self.first_use_home, "gradle.properties"), "w") as out:
+                out.write(self.properties)
+            step = "%s-kts, run %d of %d" % (scenario, run, runs)
+            print("== %s  %s" % (datetime.datetime.now().strftime("%F %T"), step), flush=True)
+            with open(os.path.join(self.script_models_dir, "%s-%d.log" % (name, run)), "w") as log:
+                start = time.monotonic()
+                client = self.model_fetch_client(build, self.first_use_home, True, isolated_projects, log)
+                passed = fetched(client)
+                seconds = time.monotonic() - start
+                client.stdin.close()
+                client.wait()
+            self.stop_first_use_daemons()
+            if not passed:
+                print("== FAILED: %s" % step, flush=True)
+                self.failures.append(step)
+                return
+            with open(table, "a") as out:
+                out.write("%d,%.2f\n" % (run, seconds))
+            print("   %.2f s" % seconds, flush=True)
+        shutil.rmtree(self.first_use_home, ignore_errors=True)
+
+    def xdl_gradle_sync_first_use(self, scenario, name, isolated_projects, runs):
+        """Times the first-use runs of `xdl-gradle-sync sync` on the XDL build that `<name>.csv` of
+        `xdl_gradle_sync_dir` lacks, up to `runs`. Such a run has the state of a build of
         `first_use`, and no build of Gradle runs before it
         (`contributing/performance-measurements.md`, "What is measured"). Its Gradle user home holds
-        only a `gradle.properties` with `properties`. Each run adds its row to the table, and a run
-        that fails ends the series.
+        only a `gradle.properties` with `properties`, and with the property of isolated projects
+        with `isolated_projects`. Each run adds its row to the table, and a run that fails ends the
+        series.
 
         Deliberate: the script times the program, and not a scenario of Gradle Profiler; see
         `xdl_gradle_sync`.
         """
-        table = os.path.join(self.xdl_gradle_sync_dir, "first-use.csv")
+        table = os.path.join(self.xdl_gradle_sync_dir, name + ".csv")
         os.makedirs(self.xdl_gradle_sync_dir, exist_ok=True)
         if not os.path.isfile(table):
             with open(table, "w") as out:
@@ -653,20 +796,18 @@ class Run:
         build = os.path.join(self.testbed, BUILD["xdl"])
         env = dict(self.env, GRADLE_USER_HOME=self.first_use_home)
         for run in range(done + 1, runs + 1):
-            self.stop_first_use_daemons()
-            for directory in (self.first_use_home, os.path.join(build, ".gradle"),
-                              os.path.join(build, "build-logic", ".gradle"),
-                              os.path.join(build, "build-logic", "build")):
-                shutil.rmtree(directory, ignore_errors=True)
+            self.clear_for_first_use(build)
             # The daemon of the program takes its JVM arguments from this file, as in `xdl_gradle_sync`.
             os.makedirs(self.first_use_home)
             with open(os.path.join(self.first_use_home, "gradle.properties"), "w") as out:
                 out.write(self.properties)
+                if isolated_projects:
+                    out.write("org.gradle.unsafe.isolated-projects=true\n")
             start = time.monotonic()
-            passed = self.step("xdlGradleSyncFirstUse, run %d of %d" % (run, runs),
+            passed = self.step("%s-xdl, run %d of %d" % (scenario, run, runs),
                                [os.path.join(self.distribution, "tools", "bin", "xdl-gradle-sync"), "sync", build,
                                 "--gradle-installation", self.distribution],
-                               env=env, log=os.path.join(self.xdl_gradle_sync_dir, "first-use-%d.log" % run))
+                               env=env, log=os.path.join(self.xdl_gradle_sync_dir, "%s-%d.log" % (name, run)))
             seconds = time.monotonic() - start
             self.stop_first_use_daemons()
             if not passed:
@@ -695,6 +836,15 @@ class Run:
         if passed and not stacks_of(out):
             print("== FAILED: %s wrote no CPU stacks" % name, flush=True)
             self.failures.append(name)
+
+
+def fetched(client):
+    """Asks `client`, a process of `Run.model_fetch_client`, for one fetch of its model, and waits
+    for its answer. True when the fetch passed.
+    """
+    client.stdin.write("\n")
+    client.stdin.flush()
+    return client.stdout.readline().strip().isdigit()
 
 
 def stacks_of(capture_dir):
@@ -732,11 +882,17 @@ def run(args):
         if scenario in selected and "xdl" in dsls:
             measurement.xdl_gradle_sync(name, isolated_projects, cache_miss,
                                         XDL_GRADLE_SYNC_WARM_UPS, XDL_GRADLE_SYNC_RUNS)
-    for scenario, dsl, xdl_gradle_sync, settings in EDIT_SERIES:
+    for scenario, name, isolated_projects, cache_miss, warm_ups, runs in SCRIPT_MODELS_SERIES:
+        if scenario in selected and "kts" in dsls:
+            measurement.script_models(name, isolated_projects, cache_miss, warm_ups, runs)
+    for scenario, dsl, build_file_sync, settings in EDIT_SERIES:
         if scenario in selected and dsl in dsls:
-            measurement.edit_series(scenario, dsl, xdl_gradle_sync, settings, EDIT_WARM_UPS, EDIT_RUNS)
-    if "xdlGradleSyncFirstUse" in selected and "xdl" in dsls:
-        measurement.xdl_gradle_sync_first_use(args.first_use_runs)
+            measurement.edit_series(scenario, dsl, build_file_sync, settings, EDIT_WARM_UPS, EDIT_RUNS)
+    for scenario, name, isolated_projects in BUILD_FILE_SYNC_FIRST_USE:
+        if scenario in selected and "xdl" in dsls:
+            measurement.xdl_gradle_sync_first_use(scenario, name, isolated_projects, args.first_use_runs)
+        if scenario in selected and "kts" in dsls:
+            measurement.script_models_first_use(scenario, name, isolated_projects, args.first_use_runs)
     if "firstUse" in selected:
         for dsl in ("xdl", "groovy", "kts"):
             if dsl in dsls:
@@ -776,9 +932,9 @@ def collect(work):
     An entry pools the series of its scenario and its DSL, such as the two cold series of XDL, and
     its `series` holds the median total time of each. Its `configuration` is empty for a scenario
     of `REUSED_ENTRY_SCENARIOS`. An entry of `firstUse` has `userHomeBytes` in place of
-    `configuration` and `series`. An entry of a series of `XDL_GRADLE_SYNC_SERIES` or of
-    `EDIT_SERIES`, and the entry `("xdlGradleSyncFirstUse", "xdl")`, have only `total`, the times
-    of the measured runs of the series.
+    `configuration` and `series`. An entry of a series of `XDL_GRADLE_SYNC_SERIES`, of
+    `SCRIPT_MODELS_SERIES`, of `BUILD_FILE_SYNC_FIRST_USE` or of `EDIT_SERIES` has only `total`, the
+    times of the measured runs of the series.
     """
     results = {}
     for path in sorted(glob.glob(os.path.join(work, "series", "*", "benchmark.json"))):
@@ -803,14 +959,17 @@ def collect(work):
                 entry = results.setdefault(("firstUse", row["dsl"]), {"total": [], "userHomeBytes": []})
                 entry["total"].append(float(row["wallClockSeconds"]))
                 entry["userHomeBytes"].append(int(row["userHomeBytes"]))
-    tables = [(scenario, name) for scenario, name, _, _ in XDL_GRADLE_SYNC_SERIES]
-    for scenario, name in tables + [("xdlGradleSyncFirstUse", "first-use")]:
-        table = os.path.join(work, "xdl-gradle-sync", name + ".csv")
+    tables = [(scenario, "xdl", "xdl-gradle-sync", name) for scenario, name, _, _ in XDL_GRADLE_SYNC_SERIES]
+    tables += [(series[0], "kts", "script-models", series[1]) for series in SCRIPT_MODELS_SERIES]
+    for scenario, name, _ in BUILD_FILE_SYNC_FIRST_USE:
+        tables += [(scenario, "xdl", "xdl-gradle-sync", name), (scenario, "kts", "script-models", name)]
+    for scenario, dsl, directory, name in tables:
+        table = os.path.join(work, directory, name + ".csv")
         if os.path.isfile(table):
             with open(table) as source:
                 seconds = [float(row["wallClockSeconds"]) for row in csv.DictReader(source)]
             if seconds:
-                results[(scenario, "xdl")] = {"total": seconds}
+                results[(scenario, dsl)] = {"total": seconds}
     for scenario, dsl, _, _ in EDIT_SERIES:
         table = os.path.join(work, "sync-after-edit", "%s-%s.csv" % (scenario, dsl))
         if os.path.isfile(table):
@@ -965,8 +1124,9 @@ def build_report(work):
     label of the DSL. Its `ratioToXdl` is the median of each other DSL divided by the median of XDL.
     Its `cpuShares` is null for a work directory with no CPU capture; see `collect_cpu_shares`.
 
-    A row of a scenario of `xdl-gradle-sync` has a result of XDL only, whose `builds` is the number
-    of the measured runs of the program.
+    A row of a build-file sync has no result of the Groovy DSL. The `builds` of its results is the
+    number of the measured runs of `xdl-gradle-sync`, or of the measured fetches of the script
+    models.
     """
     results = collect(work)
     if not results:
@@ -999,6 +1159,7 @@ def build_report(work):
         "method": {"tasks": "classes --dry-run", "jvmArgs": JVM_ARGS, "workers": WORKERS,
                    "statistic": "the median of the measured builds",
                    "ideSyncModel": IDE_SYNC_MODEL,
+                   "scriptModelsModel": SCRIPT_MODELS_MODEL,
                    "scenarios": os.path.relpath(SCENARIO_FILE, XDL_CHECKOUT)},
         "comparison": comparison,
         "cpuShares": collect_cpu_shares(work),
@@ -1043,8 +1204,10 @@ def markdown(result):
     lines = ["# Configuration time: Kotlin DSL, Groovy DSL and XDL", "",
              "The median of the total time of `classes --dry-run`, with the median of the configuration "
              "phase where Gradle Profiler measured it, and the number of measured builds. An IDE sync is "
-             "a fetch of the model `IdeaProject` over the Tooling API, and not `classes --dry-run`. A row of "
-             "`xdl-gradle-sync` is a run of that program, with no build of `classes`.", "",
+             "a fetch of the model `IdeaProject` over the Tooling API, and not `classes --dry-run`. A "
+             "build-file sync is the step that gives an editor what it needs to assist in the build files: "
+             "a run of `xdl-gradle-sync` for XDL, and a fetch of the model `KotlinDslScriptsModel` for the "
+             "Kotlin DSL. The report has no build-file sync of the Groovy DSL.", "",
              "| Scenario | Kotlin DSL | Groovy DSL | XDL | Kotlin DSL / XDL | Groovy DSL / XDL |",
              "|---|---|---|---|---|---|"]
     for row in result["comparison"]:
@@ -1125,7 +1288,7 @@ def svg(result):
            % (width, height, width, height),
            '<rect width="100%" height="100%" fill="#ffffff"/>',
            '<text x="16" y="26" font-size="15" font-weight="600" fill="#1f2328">'
-           'Time of classes --dry-run, of an IDE sync or of xdl-gradle-sync, 8,190 projects (median, lower is better)</text>']
+           'Time of classes --dry-run, of an IDE sync or of a build-file sync, 8,190 projects (median, lower is better)</text>']
     x = 16
     for _, label, _ in DSLS:
         out.append('<rect x="%d" y="40" width="12" height="12" rx="2" fill="%s"/>' % (x, SVG_COLORS[label]))
@@ -1203,7 +1366,7 @@ def main():
     command.add_argument("--also", help="scenarios to measure beside the default ones, such as cachedScripts3g")
     command.add_argument("--dsls", help="the DSLs to measure, of kts, groovy and xdl, with commas (default: all)")
     command.add_argument("--gradle-properties", help="a file whose lines the run adds to gradle.properties of each Gradle user home, such as the settings of a proxy")
-    command.add_argument("--first-use-runs", type=int, default=3, help="the builds of a first use per DSL, and the first-use runs of xdl-gradle-sync (default: 3)")
+    command.add_argument("--first-use-runs", type=int, default=3, help="the builds of a first use per DSL, and the first-use runs of a build-file sync (default: 3)")
     command.add_argument("--cpu-captures", type=int, default=0,
                          help="the async-profiler captures of an XDL build-logic change, for the CPU shares (default: 0)")
     command.add_argument("--out", help="where the report goes (default: the work directory)")

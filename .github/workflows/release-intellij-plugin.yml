@@ -55,10 +55,19 @@ jobs:
             25
             17
 
+      - name: Get Secrets
+        uses: gradle/actions-internal/get-aws-secrets@v1
+        if: github.repository_owner == 'gradle'
+        continue-on-error: true
+        with:
+          role-to-assume: arn:aws:iam::992382829881:role/GHASecrets_xdl_all
+          secret-ids: |
+            DEVELOCITY_ACCESS_KEY,gha/xdl/_all/DEVELOCITY_ACCESS_KEY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          develocity-access-key: ${{ env.DEVELOCITY_ACCESS_KEY }}
 
       # Deliberate: this step runs Gradle with the build cache off, and not with the build cache that
       # `editors/intellij/plugin/gradle.properties` turns on. With the build cache on, the zip of the release could

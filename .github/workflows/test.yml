@@ -1,4 +1,6 @@
 # The checks of every pull request and of every push to `main`.
+#
+# Deliberate: "Get Secrets" continues on error, so a pull request from a fork builds with no access key.
 
 name: test
 
@@ -13,6 +15,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -22,10 +27,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Get Secrets
+        uses: gradle/actions-internal/get-aws-secrets@v1
+        if: github.repository_owner == 'gradle'
+        continue-on-error: true
+        with:
+          role-to-assume: arn:aws:iam::992382829881:role/GHASecrets_xdl_all
+          secret-ids: |
+            DEVELOCITY_ACCESS_KEY,gha/xdl/_all/DEVELOCITY_ACCESS_KEY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          develocity-access-key: ${{ env.DEVELOCITY_ACCESS_KEY }}
 
       # `./gradlew check` runs no test of `buildSrc` (`docs/specs/stable-contract.md` §3.3).
       - name: Run the checks
@@ -49,6 +63,9 @@ jobs:
   intellij-plugin:
     name: IntelliJ plugin
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -60,10 +77,19 @@ jobs:
             25
             17
 
+      - name: Get Secrets
+        uses: gradle/actions-internal/get-aws-secrets@v1
+        if: github.repository_owner == 'gradle'
+        continue-on-error: true
+        with:
+          role-to-assume: arn:aws:iam::992382829881:role/GHASecrets_xdl_all
+          secret-ids: |
+            DEVELOCITY_ACCESS_KEY,gha/xdl/_all/DEVELOCITY_ACCESS_KEY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          develocity-access-key: ${{ env.DEVELOCITY_ACCESS_KEY }}
 
       - name: Test and build the plugin
         run: >
@@ -127,6 +153,9 @@ jobs:
   js-parity:
     name: JVM↔JS golden parity
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -136,10 +165,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Get Secrets
+        uses: gradle/actions-internal/get-aws-secrets@v1
+        if: github.repository_owner == 'gradle'
+        continue-on-error: true
+        with:
+          role-to-assume: arn:aws:iam::992382829881:role/GHASecrets_xdl_all
+          secret-ids: |
+            DEVELOCITY_ACCESS_KEY,gha/xdl/_all/DEVELOCITY_ACCESS_KEY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          develocity-access-key: ${{ env.DEVELOCITY_ACCESS_KEY }}
 
       # Only the harness runs Node. Gradle builds the bundles with no JS runtime, since the JS targets declare no
       # environment (`xdl.kotlin-multiplatform-module`).
@@ -175,6 +213,9 @@ jobs:
   tree-sitter:
     name: tree-sitter grammar consistency
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -184,10 +225,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Get Secrets
+        uses: gradle/actions-internal/get-aws-secrets@v1
+        if: github.repository_owner == 'gradle'
+        continue-on-error: true
+        with:
+          role-to-assume: arn:aws:iam::992382829881:role/GHASecrets_xdl_all
+          secret-ids: |
+            DEVELOCITY_ACCESS_KEY,gha/xdl/_all/DEVELOCITY_ACCESS_KEY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+          develocity-access-key: ${{ env.DEVELOCITY_ACCESS_KEY }}
 
       - name: Set up Node
         uses: actions/setup-node@v7

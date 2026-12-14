@@ -3,6 +3,7 @@ package org.xdl.ide.screenshots
 import com.intellij.ide.projectView.ProjectView
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationsManager
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -15,16 +16,19 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.openapi.wm.WindowManager
+import com.intellij.openapi.wm.ex.StatusBarEx
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.awt.Frame
 import java.awt.Toolkit
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.JFrame
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -62,6 +66,12 @@ internal class ScreenshotRun : ProjectActivity {
         System.getProperty(SERVER)?.let { AdvancedSettings.setString(SERVER_SETTING, it) }
         while (DumbService.getInstance(project).isDumb) delay(500.milliseconds)
 
+        // The button of this action is not a part of the XDL plugin, and would be in the pictures. When a later
+        // version of the IDE renames the action, `unregisterAction` does nothing, and the button is in the pictures.
+        //
+        // Deliberate: this activity unregisters the action, and does not hide the button with a setting. The IDE has
+        // no setting that hides it.
+        withContext(Dispatchers.EDT) { ActionManager.getInstance().unregisterAction(TRIAL_WIDGET_ACTION) }
         val frame = WindowManager.getInstance().getFrame(project) ?: error("The project has no window.")
         val width = required(WIDTH).toInt()
         val height = required(HEIGHT).toInt()
@@ -77,6 +87,7 @@ internal class ScreenshotRun : ProjectActivity {
         // TODO: Wait for the answers of the language server, and not for a fixed time. Today the wait is
         // `SETTLE_SECONDS`, so a picture can show an editor that the server has not answered yet.
         delay(required(SETTLE_SECONDS).toInt().seconds)
+        awaitBackgroundProcesses(project)
 
         show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR)
         WindowCapture.capture(frame, directory, "text-editor")
@@ -123,6 +134,26 @@ internal class ScreenshotRun : ProjectActivity {
         delay(required(LAYOUT_SECONDS).toInt().seconds)
     }
 
+    /**
+     * Waits until the status bar of [project] shows no background process. The progress bar of a process, such as
+     * "Analyzing project...", would be in the pictures.
+     */
+    private suspend fun awaitBackgroundProcesses(project: Project) {
+        val statusBar = WindowManager.getInstance().getStatusBar(project) as? StatusBarEx
+            ?: error("The project has no status bar that lists the background processes.")
+        val idle = withTimeoutOrNull(BACKGROUND_PROCESSES_TIMEOUT) {
+            // Deliberate: the loop ends after three quiet checks in a row, and not at the first quiet check. A process
+            // can start right after another process ends.
+            var quietChecks = 0
+            while (quietChecks < 3) {
+                val busy = withContext(Dispatchers.EDT) { statusBar.backgroundProcessModels.isNotEmpty() }
+                quietChecks = if (busy) 0 else quietChecks + 1
+                delay(2.seconds)
+            }
+        }
+        checkNotNull(idle) { "The IDE still runs background processes after $BACKGROUND_PROCESSES_TIMEOUT." }
+    }
+
     private fun required(property: String): String = System.getProperty(property) ?: error("The property $property is not set.")
 
     private companion object {
@@ -134,6 +165,12 @@ internal class ScreenshotRun : ProjectActivity {
         const val SETTLE_SECONDS = "xdl.screenshots.settleSeconds"
         const val LAYOUT_SECONDS = "xdl.screenshots.layoutSeconds"
         const val FAILURE_FILE = "failure.txt"
+        /**
+         * The id of the action of the "Start Free Trial" button, which IntelliJ IDEA without a license shows in its
+         * main toolbar. The module `intellij.platform.trialPromotion.idesWithFreeTier` of IntelliJ registers it.
+         */
+        const val TRIAL_WIDGET_ACTION = "TrialStateWidget"
+        val BACKGROUND_PROCESSES_TIMEOUT = 10.minutes
         /**
          * The id of the advanced setting of the server path, a copy of `SERVER_PATH_SETTING` in
          * `XdlServerConnectionProvider`.

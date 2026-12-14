@@ -15,9 +15,12 @@ import java.io.File
  */
 class ChannelStreamsTwinSpec : FunSpec({
 
-    val repoRoot = File(System.getProperty("repoRoot") ?: error("repoRoot system property not set by the build"))
-    val server = repoRoot.resolve("lsp/xdl-lsp/src/main/kotlin/xdl/lsp/ChannelStreams.kt")
-    val client = repoRoot.resolve("lsp/xdl-lsp-client/src/main/kotlin/xdl/lsp/client/ChannelStreams.kt")
+    val server = File(
+        System.getProperty("channelStreamsServer") ?: error("channelStreamsServer system property not set by the build"),
+    )
+    val client = File(
+        System.getProperty("channelStreamsClient") ?: error("channelStreamsClient system property not set by the build"),
+    )
 
     fun body(file: File, packageLine: String): String {
         val text = file.readText()

@@ -42,23 +42,17 @@ tasks.test {
     // The tests read the workspaces, the tasks and the patch file under `evalDir`, and the shipped skills, in
     // `agents/skills/` beside it and in `gradleSkills`. These directories are inputs of the task, so that an edit to
     // one of them runs the tests again.
-    systemProperty("evalDir", projectDir.absolutePath)
-    gradleSkills?.let { systemProperty("gradleSkills", it.absolutePath) }
-    inputs.dir(projectDir.resolve("workspaces")).withPropertyName("workspaces").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(projectDir.resolve("tasks")).withPropertyName("tasks").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(projectDir.resolve("skills")).withPropertyName("skillVariants").withPathSensitivity(PathSensitivity.RELATIVE)
+    //
+    // `ReadmeUsageSpec` compares the usage block of the README with `USAGE`, so an edit of the README runs it again.
+    systemPropertyTree("evalDir", projectDir) { include("workspaces/**", "tasks/**", "skills/**", "README.md") }
     // Deliberate: the input of `agents/skills/` is its file tree without `build/`, and not `inputs.dir`. `build/` is
     // the build directory of `:xdl-lang`, and Gradle fails a task whose input holds an output of another task that it
     // does not depend on.
     inputs.files(fileTree(projectDir.resolve("../skills")) { exclude("build") })
         .withPropertyName("shippedSkills").withPathSensitivity(PathSensitivity.RELATIVE)
-    // Deliberate: `inputs.files`, not `inputs.dir`. The Gradle property can name a directory that does not exist, and
-    // Gradle fails the task on an input directory that does not exist.
-    gradleSkills?.let {
-        inputs.files(it).withPropertyName("gradleSkills").withPathSensitivity(PathSensitivity.RELATIVE)
-    }
-    // `ReadmeUsageSpec` compares the usage block of the README with `USAGE`, so an edit of the README runs it again.
-    inputs.file(projectDir.resolve("README.md")).withPropertyName("readme").withPathSensitivity(PathSensitivity.RELATIVE)
+    // The Gradle property can name a directory that does not exist, which the `@InputFiles` of
+    // `SystemPropertyPathArgumentProvider` accepts.
+    gradleSkills?.let { systemPropertyPath("gradleSkills", it) }
 }
 
 // region agentEvals

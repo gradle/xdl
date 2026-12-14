@@ -45,13 +45,9 @@ tasks.test {
     // properties. The task takes them as inputs, so that it depends on the compilation of the fixtures and runs again
     // when one changes.
     contractFixtures.forEach { name ->
-        val classes = fixtureClasses(name)
-        inputs.files(classes).withPropertyName("${name}Classes").withPathSensitivity(PathSensitivity.RELATIVE)
-        systemProperty("contract.$name.classes", classes.files.joinToString(File.pathSeparator) { it.absolutePath })
-        systemProperty("contract.$name.sources", file("src/$name/kotlin").absolutePath)
+        systemPropertyPath("contract.$name.classes", fixtureClasses(name))
     }
-    inputs.dir("src/contractConsumer/kotlin").withPropertyName("contractConsumerSources")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir("src/contractConsumerTest/kotlin").withPropertyName("contractConsumerTestSources")
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    listOf("contractConsumer", "contractConsumerTest").forEach { name ->
+        systemPropertyPath("contract.$name.sources", file("src/$name/kotlin"))
+    }
 }

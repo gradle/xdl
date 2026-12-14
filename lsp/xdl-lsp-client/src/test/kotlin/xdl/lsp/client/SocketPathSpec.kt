@@ -25,8 +25,8 @@ class SocketPathSpec : FunSpec({
         else -> null
     }
 
-    val hookLib = System.getProperty("repoRoot")
-        ?.let { File(it, "agents/skills/xdl-lang/hooks/lib-socket-path.sh") }
+    val hookLib = System.getProperty("hooksDir")
+        ?.let { File(it, "lib-socket-path.sh") }
 
     test("hash matches the bash `printf '%s' | <sha256 tool> | cut -c1-16` the hook uses").config(
         enabled = hashPipeline != null,

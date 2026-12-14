@@ -23,33 +23,22 @@ dependencies {
 val pluginArchive = ToolingDistribution.skillPluginArchive(project, "skillPlugin", ":xdl-lang")
 
 tasks.test {
-    // The specs read the skills, the tree-sitter examples and the `LICENSE` of the repository as files of the checkout,
-    // under its root.
-    systemProperty("repoRoot", rootDir.absolutePath)
-    jvmArgumentProviders.add(
-        objects.newInstance(SystemPropertyPathArgumentProvider::class.java).apply {
-            systemPropertyName.set("pluginArchive")
-            location.from(pluginArchive)
-        },
-    )
+    systemPropertyPath("pluginArchive", pluginArchive)
+    systemPropertyPath("license", rootDir.resolve("LICENSE"))
 
-    // A system property is a string only. Without these inputs, an edit of a gallery file would leave this task up
-    // to date, and the configuration cache would reuse its run. The specs read the `agents/skills/` tree, and the
-    // tree-sitter examples that `GalleryValiditySpec` compares with the language gallery. The paths are relative,
-    // since the specs read the layout and the content of the trees, not where the checkout is.
+    // The specs read the `agents/skills/` tree, and the tree-sitter examples that `GalleryValiditySpec` compares with
+    // the language gallery. Without these inputs, this task would stay up to date after an edit of a gallery file, or
+    // take its result from the build cache.
     //
     // Deliberate: the paths are under `rootDir`, and not read from the model of the `:tree-sitter` project. Isolated
     // projects forbid a project to read the model of another.
     //
-    // Deliberate: the input of `agents/skills/` is its file tree without `build/`, and not `inputs.dir`. `build/` is
-    // the build directory of `:xdl-lang`, and Gradle fails a task whose input holds an output of another task that it
-    // does not depend on.
-    inputs.files(fileTree(rootDir.resolve("agents/skills")) { exclude("build") })
-        .withPropertyName("agentSkills").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(rootDir.resolve("tree-sitter/tree-sitter-xdls/examples"))
-        .withPropertyName("treeSitterXdlsExamples").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.dir(rootDir.resolve("tree-sitter/tree-sitter-xdl/examples"))
-        .withPropertyName("treeSitterXdlExamples").withPathSensitivity(PathSensitivity.RELATIVE)
+    // Deliberate: the input of `agents/skills/` is its file tree without `build/`, and not the whole directory.
+    // `build/` is the build directory of `:xdl-lang`, and Gradle fails a task whose input holds an output of another
+    // task that it does not depend on.
+    systemPropertyTree("skillsRoot", rootDir.resolve("agents/skills")) { exclude("build") }
+    systemPropertyPath("xdlsExamples", rootDir.resolve("tree-sitter/tree-sitter-xdls/examples"))
+    systemPropertyPath("xdlExamples", rootDir.resolve("tree-sitter/tree-sitter-xdl/examples"))
 }
 
 // region Skill evals

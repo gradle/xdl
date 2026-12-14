@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
  */
 class HooksSpec : FunSpec({
 
-    val hooks = System.getProperty("repoRoot")?.let { File(it, "agents/skills/xdl-lang/hooks") }
+    val hooks = System.getProperty("hooksDir")?.let(::File)
     // Deliberate: the test probes the hashing tools, and the build does not compute the gate; see `hasTool` in
     // `SocketPathSpec.kt`.
     val hashTool = runCatching {

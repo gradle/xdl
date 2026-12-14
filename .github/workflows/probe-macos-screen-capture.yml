@@ -8,7 +8,11 @@
 # macOS asks for that permission only for the content of the windows of other processes. The two captures from the
 # owning process show whether a process can capture its window on a runner that lacks the permission.
 #
-# TODO: Delete this workflow when a run has shown what the runner captures.
+# The job then switches the display to a larger mode, and captures a window of 1280x800 points. The pictures of a
+# release show a window of that size, at 2560x1600 pixels where the display has a mode with them. In a run of this job
+# on the image `macos-26-arm64`, the display had 1024x768 pixels at scale 1.
+#
+# TODO: Delete this workflow when its runs have shown what the runner captures, and at which size.
 
 name: probe-macos-screen-capture
 
@@ -90,6 +94,11 @@ jobs:
       # capture has the shadow and the title bar of the window. The two `1 << 3` are the values of
       # `kCGWindowListOptionIncludingWindow` and `kCGWindowImageBestResolution`.
       #
+      # The program takes the size of the content of the window, in points, as two optional arguments, given together.
+      # It puts the window at the origin of the screen, since elsewhere a window as large as the display extends past
+      # an edge. The frame and the scale that it prints show whether macOS kept the size. The frame is higher than the
+      # content by the title bar.
+      #
       # Deliberate: the program reaches the function through `dlsym`, and not by a direct call. The macOS SDK marks
       # the function unavailable to Swift from macOS 15, while the library still exports it.
       - name: Capture a window from its own process
@@ -100,8 +109,10 @@ jobs:
           let out = CommandLine.arguments[1]
           let app = NSApplication.shared
           app.setActivationPolicy(.regular)
+          let width = CommandLine.arguments.count > 3 ? Int(CommandLine.arguments[2])! : 640
+          let height = CommandLine.arguments.count > 3 ? Int(CommandLine.arguments[3])! : 400
           let window = NSWindow(
-              contentRect: NSRect(x: 200, y: 200, width: 640, height: 400),
+              contentRect: NSRect(x: 0, y: 0, width: width, height: height),
               styleMask: [.titled, .closable, .miniaturizable, .resizable],
               backing: .buffered,
               defer: false)
@@ -124,6 +135,7 @@ jobs:
               }
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
               try! png.write(to: URL(fileURLWithPath: out))
+              print("frame: \(Int(window.frame.width))x\(Int(window.frame.height)), scale \(window.backingScaleFactor)")
               print("pixelWidth: \(image.width)")
               print("pixelHeight: \(image.height)")
               exit(0)
@@ -169,6 +181,58 @@ jobs:
           EOF
           java -version
           java "$RUNNER_TEMP/robot/RobotProbe.java" "$RUNNER_TEMP/shots/robot-window.png"
+
+      # The program prints each mode of the main display, and switches the display to the smallest mode of 1280x800
+      # points or more. Among those modes, it takes one with at least twice as many pixels as points in its width, when
+      # there is one. It fails when no mode is that large, or when macOS does not make the switch. The file comment
+      # says why the size is 1280x800 points.
+      #
+      # The program lists the modes with `kCGDisplayShowDuplicateLowResolutionModes`, since without the option the
+      # list leaves out the modes with more pixels than points.
+      #
+      # Deliberate: the switch is `.forSession`, and not `.forAppOnly`. A switch for the program ends when the program
+      # exits, before the next step captures.
+      - name: Switch the display to a larger mode
+        if: ${{ !cancelled() }}
+        run: |
+          cat > "$RUNNER_TEMP/modes.swift" <<'EOF'
+          import CoreGraphics
+          import Foundation
+          let display = CGMainDisplayID()
+          let options = [kCGDisplayShowDuplicateLowResolutionModes as String: true] as CFDictionary
+          let modes = CGDisplayCopyAllDisplayModes(display, options) as! [CGDisplayMode]
+          for mode in modes {
+              print("\(mode.width)x\(mode.height) points, \(mode.pixelWidth)x\(mode.pixelHeight) pixels")
+          }
+          let large = modes.filter { $0.width >= 1280 && $0.height >= 800 }
+          let dense = large.filter { $0.pixelWidth >= 2 * $0.width }
+          let area = { (mode: CGDisplayMode) in mode.width * mode.height }
+          guard let pick = dense.min(by: { area($0) < area($1) }) ?? large.min(by: { area($0) < area($1) }) else {
+              print("no mode of 1280x800 points or more")
+              exit(1)
+          }
+          print("switching to \(pick.width)x\(pick.height) points, \(pick.pixelWidth)x\(pick.pixelHeight) pixels")
+          var config: CGDisplayConfigRef?
+          var error = CGBeginDisplayConfiguration(&config)
+          if error == .success { error = CGConfigureDisplayWithDisplayMode(config, display, pick, nil) }
+          if error == .success { error = CGCompleteDisplayConfiguration(config, .forSession) }
+          print("result: \(error.rawValue)")
+          exit(error == .success ? 0 : 1)
+          EOF
+          swiftc -O -o "$RUNNER_TEMP/modes" "$RUNNER_TEMP/modes.swift"
+          "$RUNNER_TEMP/modes"
+
+      # The step waits a fixed time for the display to take the new mode. The pixel size of the capture of the screen
+      # shows the mode that the display has. The step then runs `selfshot` with a content size of 1280x800 points.
+      #
+      # When the switch has failed, the capture shows what macOS gives for a window larger than the screen.
+      - name: Capture a window of 1280x800 points
+        if: ${{ !cancelled() }}
+        run: |
+          sleep 3
+          screencapture -x "$RUNNER_TEMP/shots/screen-after-switch.png"
+          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/shots/screen-after-switch.png"
+          "$RUNNER_TEMP/selfshot" "$RUNNER_TEMP/shots/self-window-large.png" 1280 800
 
       - name: Upload the captures
         if: always()

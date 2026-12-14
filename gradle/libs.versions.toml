@@ -12,7 +12,7 @@ kotest = "6.2.7"
 snakeyaml = "2.6"
 lsp4j = "1.0.0"
 jmh = "1.37"
-jmhPlugin = "0.7.4"
+jmhPlugin = "0.7.3"
 asm = "9.11.1"
 
 [libraries]

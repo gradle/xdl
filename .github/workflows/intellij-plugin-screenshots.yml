@@ -1,5 +1,6 @@
 # Takes the screenshots of the IntelliJ plugin for a release, and uploads them as a workflow artifact. They show the XDL
-# editor on a sample build, in its Text layout and in its Visual Editor layout (`docs/specs/visual-editor-ux.md` §2).
+# editor on a sample build, in its layout "Text" and in its layout "Text and Visual Editor"
+# (`docs/specs/visual-editor-ux.md` §2).
 
 name: intellij-plugin-screenshots
 

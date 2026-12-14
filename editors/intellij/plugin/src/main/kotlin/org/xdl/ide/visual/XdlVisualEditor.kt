@@ -62,6 +62,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.ResponseError
 import org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode
 import org.jetbrains.jewel.bridge.JewelComposePanel
 import org.jetbrains.jewel.intui.markdown.bridge.ProvideMarkdownStyling
+import xdl.editor.model.EditorModel
 import xdl.editor.model.RootChoice
 
 /**
@@ -77,6 +78,11 @@ class XdlVisualEditor(private val project: Project, private val file: VirtualFil
 
     private val document: Document? = FileDocumentManager.getInstance().getDocument(file)
     private val state: MutableState<VisualState> = mutableStateOf(VisualState())
+    /**
+     * The model that the tab shows, or null while the tab has none. It is `internal` for the helper plugin of the
+     * `captureScreenshots` task, which reads the rows of the tab from it.
+     */
+    internal val model: EditorModel? get() = state.value.model
     private val refreshAlarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
     /** The failed fetches before the first model. After [MAX_STARTUP_RETRIES], the tab shows the failure. */
     private var startupRetries = 0

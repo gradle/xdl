@@ -179,6 +179,11 @@ val screenshots: SourceSet by sourceSets.creating {
     compileClasspath += sourceSets.main.get().compileClasspath
 }
 
+// `ScreenshotRun` uses `internal` declarations of the `main` source set.
+kotlin.target.compilations.named("screenshots") {
+    associateWith(kotlin.target.compilations.getByName("main"))
+}
+
 // The jar of the helper plugin, with the descriptor of `src/screenshots/descriptor`.
 //
 // Deliberate: the jar takes only the class directories of the source set, and the descriptor is not in the resources of
@@ -193,8 +198,8 @@ val screenshotsJar by tasks.registering(Jar::class) {
 }
 
 // The screenshots of the XDL editor for a release of the plugin, which the task writes to `build/screenshots`.
-// `text-editor.png` shows the editor in its Text layout, and `visual-editor.png` in its Visual Editor layout
-// (`docs/specs/visual-editor-ux.md` §2).
+// `text-editor.png` shows the editor in its layout "Text", and `visual-editor.png` in its layout "Text and Visual
+// Editor" (`docs/specs/visual-editor-ux.md` §2).
 //
 // The task starts the sandbox IDE on the project of `xdlScreenshotsProject`, with the helper plugin in the sandbox.
 // `ScreenshotRun` opens the file of `xdlScreenshotsFile` there, takes the pictures and exits the IDE.
@@ -216,7 +221,7 @@ val captureScreenshots by intellijPlatformTesting.runIde.registering {
             // a screenshot.
             "xdl.screenshots.width" to providers.gradleProperty("xdlScreenshotsWidth").orElse("1600"),
             "xdl.screenshots.height" to providers.gradleProperty("xdlScreenshotsHeight").orElse("1000"),
-            // The two fixed waits of `ScreenshotRun`, each with a TODO there.
+            // The two fixed waits of `ScreenshotRun` that a property sets, each with a TODO there.
             "xdl.screenshots.settleSeconds" to providers.gradleProperty("xdlScreenshotsSettleSeconds").orElse("40"),
             "xdl.screenshots.layoutSeconds" to providers.gradleProperty("xdlScreenshotsLayoutSeconds").orElse("8"),
             // The factor of Zoom IDE. A macOS runner that GitHub hosts has only display modes of 1x, the largest of

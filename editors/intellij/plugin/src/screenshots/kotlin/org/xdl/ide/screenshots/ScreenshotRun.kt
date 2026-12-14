@@ -23,10 +23,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.awt.Frame
+import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
+import java.awt.event.KeyEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.JFrame
+import javax.swing.SwingUtilities
+import org.xdl.ide.visual.VisualEditorState
+import org.xdl.ide.visual.XdlVisualEditor
+import xdl.editor.model.Node
+import xdl.editor.model.NodeState
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -91,7 +98,11 @@ internal class ScreenshotRun : ProjectActivity {
 
         show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR)
         WindowCapture.capture(frame, directory, "text-editor")
-        show(project, editor, TextEditorWithPreview.Layout.SHOW_PREVIEW)
+        // The second picture shows the text and the Visual side, side by side. The Project tool window would leave them
+        // less width.
+        withContext(Dispatchers.EDT) { ToolWindowManager.getInstance(project).getToolWindow(PROJECT_TOOL_WINDOW)?.hide() }
+        show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
+        collapseUnsetBlocks(editor)
         WindowCapture.capture(frame, directory, "visual-editor")
     }
 
@@ -105,8 +116,8 @@ internal class ScreenshotRun : ProjectActivity {
     }
 
     /**
-     * The XDL editor of [file]. Opens the file, and hides every tool window but Project. It runs on the event dispatch
-     * thread.
+     * The XDL editor of [file]. Opens the file, closes the other open files, and hides every tool window but Project.
+     * It runs on the event dispatch thread.
      */
     private fun open(project: Project, file: VirtualFile): TextEditorWithPreview {
         val toolWindows = ToolWindowManager.getInstance(project)
@@ -114,7 +125,10 @@ internal class ScreenshotRun : ProjectActivity {
             val toolWindow = toolWindows.getToolWindow(id) ?: continue
             if (id == PROJECT_TOOL_WINDOW) toolWindow.show() else toolWindow.hide()
         }
-        val editors = FileEditorManager.getInstance(project).openFile(file, true)
+        val manager = FileEditorManager.getInstance(project)
+        val editors = manager.openFile(file, true)
+        // The IDE opens other files with the project, such as `README.md`. The tab of each would be in the pictures.
+        manager.openFiles.filter { it != file }.forEach(manager::closeFile)
         ProjectView.getInstance(project).select(null, file, false)
         return editors.filterIsInstance<TextEditorWithPreview>().firstOrNull()
             ?: error("${file.name} has no editor with a Visual layout. Its editors are ${editors.map { it.name }}.")
@@ -132,6 +146,65 @@ internal class ScreenshotRun : ProjectActivity {
         // TODO: Wait until the IDE has rendered the layout, and not for a fixed time. Today the wait is
         // `LAYOUT_SECONDS`, so a picture can show a layout that the IDE has not rendered completely.
         delay(required(LAYOUT_SECONDS).toInt().seconds)
+    }
+
+    /**
+     * Closes each outermost row of the Visual side of [editor] that has children and that the file does not set. The
+     * state of such a row is [NodeState.NOT_SET], or [NodeState.AVAILABLE] for an extension that the file does not use.
+     * Every row is open at first, and the children of such a row would fill the picture with rows that say "not set".
+     * It then scrolls the tree to its top.
+     */
+    private suspend fun collapseUnsetBlocks(editor: TextEditorWithPreview) {
+        val visual = editor.previewEditor as? XdlVisualEditor ?: error("The editor has no Visual side.")
+        val root = withTimeoutOrNull(MODEL_TIMEOUT) {
+            var root: Node? = null
+            while (root == null) {
+                root = withContext(Dispatchers.EDT) { visual.model?.root }
+                if (root == null) delay(500.milliseconds)
+            }
+            root
+        } ?: error("The Visual side has no model after $MODEL_TIMEOUT.")
+        val blocks = buildList {
+            fun walk(node: Node) {
+                val unset = node.state == NodeState.NOT_SET || node.state == NodeState.AVAILABLE
+                if (unset && node.children.isNotEmpty()) add(node.id) else node.children.forEach(::walk)
+            }
+            walk(root)
+        }
+        // Deliberate: this loop closes a row with the Left key, as a user does (`docs/specs/visual-editor-ux.md` §3a),
+        // and not with a call to the Visual side. The Visual side keeps which rows are open in its Compose tree, and
+        // no declaration of it changes them.
+        for (id in blocks) pressOnRow(visual, id, KeyEvent.VK_LEFT)
+        // Home moves to the first row, which scrolls the tree to its top for the picture.
+        pressOnRow(visual, root.id, KeyEvent.VK_HOME)
+    }
+
+    private suspend fun pressOnRow(visual: XdlVisualEditor, id: String, keyCode: Int) {
+        // This function selects the row first, since `XdlVisualEditor.focusTree` gives the keyboard focus to the
+        // selected row.
+        withContext(Dispatchers.EDT) {
+            visual.setState(VisualEditorState(id))
+            visual.focusTree()
+        }
+        // TODO: Wait until Compose has given the row the focus, and not for a fixed time. Today the key can go to the
+        // tree before the row has the focus.
+        delay(400.milliseconds)
+        withContext(Dispatchers.EDT) {
+            val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
+                ?: error("No component has the keyboard focus.")
+            check(SwingUtilities.isDescendingFrom(owner, visual.component)) {
+                "The keyboard focus is on ${owner.javaClass.name}, outside the Visual side."
+            }
+            // Deliberate: this loop dispatches the key events to the focus owner inside the IDE process, and not with
+            // `java.awt.Robot`. On macOS, `Robot` sends a key only with the Accessibility permission. A workflow cannot
+            // grant that permission on a runner that GitHub hosts.
+            for (type in listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
+                owner.dispatchEvent(KeyEvent(owner, type, System.currentTimeMillis(), 0, keyCode, KeyEvent.CHAR_UNDEFINED))
+            }
+        }
+        // TODO: Wait until Compose has drawn the result of the key, and not for a fixed time. Today the next key or the
+        // picture can come before the tree has changed.
+        delay(300.milliseconds)
     }
 
     /**
@@ -171,6 +244,7 @@ internal class ScreenshotRun : ProjectActivity {
          */
         const val TRIAL_WIDGET_ACTION = "TrialStateWidget"
         val BACKGROUND_PROCESSES_TIMEOUT = 10.minutes
+        val MODEL_TIMEOUT = 2.minutes
         /**
          * The id of the advanced setting of the server path, a copy of `SERVER_PATH_SETTING` in
          * `XdlServerConnectionProvider`.

@@ -5,6 +5,8 @@
     <name>XDL Screenshots</name>
     <vendor>Gradle</vendor>
     <depends>com.intellij.modules.platform</depends>
+    <!-- With this dependency, the IDE gives this plugin the classes of the XDL plugin, which `ScreenshotRun` uses. -->
+    <depends>org.xdl.ide</depends>
     <extensions defaultExtensionNs="com.intellij">
         <postStartupActivity implementation="org.xdl.ide.screenshots.ScreenshotRun"/>
     </extensions>

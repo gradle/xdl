@@ -8,7 +8,9 @@ import java.io.File
  * translators wrote ([main]) and those of the corpus file `handwritten.txt`.
  */
 class TreeSitterIntegrationSpec : StringSpec({
-    val cliAvailable = isTreeSitterCliAvailable()
+    // Deliberate: the build computes the gate, and the test does not probe the CLI; see `ToolVersion` in `buildSrc`.
+    val cliAvailable = System.getProperty("xdl.test.treeSitter")?.toBooleanStrict()
+        ?: error("xdl.test.treeSitter system property not set by the build")
 
     "tree-sitter test against the xdls corpus".config(enabled = cliAvailable) {
         runTreeSitterTest("tree-sitter-xdls")
@@ -34,16 +36,5 @@ private fun runTreeSitterTest(grammarDirName: String) {
     val exit = proc.waitFor()
     check(exit == 0) {
         "tree-sitter test failed in $grammarDirName: exit $exit:\n$output"
-    }
-}
-
-private fun isTreeSitterCliAvailable(): Boolean {
-    return try {
-        val proc = ProcessBuilder("which", "tree-sitter")
-            .redirectErrorStream(true)
-            .start()
-        proc.waitFor() == 0
-    } catch (_: Exception) {
-        false
     }
 }

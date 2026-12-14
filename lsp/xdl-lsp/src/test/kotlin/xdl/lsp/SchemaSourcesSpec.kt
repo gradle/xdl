@@ -9,7 +9,8 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import xdl.lsp.internal.SchemaSources
-import xdl.lsp.support.availableOrOnCi
+import xdl.lsp.support.gitRefusesBareRepositories
+import xdl.lsp.support.gitTests
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -19,13 +20,9 @@ import kotlin.io.path.writeText
 
 /**
  * The scan of a workspace folder for schemas ([SchemaSources]), through git in a work tree and by a walk of the
- * folder otherwise, and the read-only test of a schema file. A test that runs `git` is disabled where `git` is
- * missing, except on CI (`availableOrOnCi`), so that the suite passes for a contributor who has no `git`. One test
- * also requires a version of `git`, on CI too (`gitRefusesBareRepositories`).
+ * folder otherwise, and the read-only test of a schema file.
  */
 class SchemaSourcesSpec : FunSpec({
-
-    val gitAvailable = isGitAvailable()
 
     test("gitCommand hardens against repo-config code execution before -C/subcommand") {
         // See `SchemaSources.gitCommand`.
@@ -64,7 +61,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("discovery fetches nothing from the promisor remote of a work tree").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         // A promisor remote with a local path, whose fetch would run the `uploadpack` command of the repository (see
         // `gitCommand` in `SchemaSources.kt`). The test asserts that neither `discover` nor `discoverable` ran it.
@@ -81,7 +78,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("discovery fetches nothing when the repository allows the transport of its promisor remote").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         // A promisor remote with an `ext::` URL, whose command would create the marker, in a repository whose
         // configuration allows the `ext` and `file` transports (see `GIT_ENVIRONMENT` in `SchemaSources.kt`).
@@ -99,7 +96,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("the guards refuse every transport to a git that fetches a missing object").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         // Each repository allows the transport of its promisor remote, whose fetch would create the marker (see
         // `gitCommand` in `SchemaSources.kt`). The `core.gitProxy` is the command of the `git://` remote. The
@@ -137,7 +134,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("discovery runs no command of a git directory that a work tree holds as plain files").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         // The test asserts only that no scan ran the `uploadpack` command of `embedded`. What `gitToplevel` and
         // `discover` give depends on the version of git (see `gitCommand` in `SchemaSources.kt`), and the next test
@@ -154,7 +151,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("discovery reads no git directory that a work tree holds as plain files").config(
-        enabled = gitRefusesBareRepositories(),
+        enabled = gitRefusesBareRepositories,
     ) {
         withTempDir { tmp ->
             val embedded = embeddedGitDirectory(tmp, tmp.resolve("ran"))
@@ -165,7 +162,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("git-aware discovery honors .gitignore (excludes ignored files via -co --exclude-standard)").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
@@ -185,7 +182,7 @@ class SchemaSourcesSpec : FunSpec({
         }
     }
 
-    test("git-aware discovery honors nested .gitignore patterns").config(enabled = availableOrOnCi(gitAvailable)) {
+    test("git-aware discovery honors nested .gitignore patterns").config(enabled = gitTests) {
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
             sh(tmp, "git", "config", "user.email", "test@example.com")
@@ -230,7 +227,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("git-aware discovery drops generated schema copies under META-INF/xdl even when not gitignored").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
@@ -281,7 +278,7 @@ class SchemaSourcesSpec : FunSpec({
         }
     }
 
-    test("gitToplevel returns the work-tree root for a directory inside a repo").config(enabled = availableOrOnCi(gitAvailable)) {
+    test("gitToplevel returns the work-tree root for a directory inside a repo").config(enabled = gitTests) {
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
             Files.createDirectories(tmp.resolve("nested/inner"))
@@ -295,7 +292,7 @@ class SchemaSourcesSpec : FunSpec({
         }
     }
 
-    test("git discovery keeps a non-ASCII schema name").config(enabled = availableOrOnCi(gitAvailable)) {
+    test("git discovery keeps a non-ASCII schema name").config(enabled = gitTests) {
         // A name that git escapes by default (see `gitCommand` in `SchemaSources.kt`, on `core.quotepath=off`).
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
@@ -311,7 +308,7 @@ class SchemaSourcesSpec : FunSpec({
     }
 
     test("git discovery honors .gitignore even when ls-files output exceeds the pipe buffer").config(
-        enabled = availableOrOnCi(gitAvailable),
+        enabled = gitTests,
     ) {
         // An output of `ls-files` larger than a pipe buffer of about 64 KiB (see `git` in `SchemaSources.kt`). Its
         // 2,500 lines of 60 bytes, such as `d0/file_00000_` with 40 more characters and `.xdls`, make about 146 KiB.
@@ -359,7 +356,7 @@ class SchemaSourcesSpec : FunSpec({
         }
     }
 
-    test("discoverable answers for each schema as the scan finds it, in a git work tree").config(enabled = availableOrOnCi(gitAvailable)) {
+    test("discoverable answers for each schema as the scan finds it, in a git work tree").config(enabled = gitTests) {
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
             mixedTree(tmp)
@@ -373,7 +370,7 @@ class SchemaSourcesSpec : FunSpec({
         }
     }
 
-    test("discoverable asks git about a batch of any size in calls of a bounded number of paths").config(enabled = availableOrOnCi(gitAvailable)) {
+    test("discoverable asks git about a batch of any size in calls of a bounded number of paths").config(enabled = gitTests) {
         // At most 500 paths a call (`GIT_PATHS_PER_CALL` in `SchemaSources.kt`), so that a command line stays
         // within the limit of its length.
         withTempDir { tmp ->
@@ -391,7 +388,7 @@ class SchemaSourcesSpec : FunSpec({
         }
     }
 
-    test("discoverable tells nothing when git fails in a work tree").config(enabled = availableOrOnCi(gitAvailable)) {
+    test("discoverable tells nothing when git fails in a work tree").config(enabled = gitTests) {
         withTempDir { tmp ->
             sh(tmp, "git", "init", "--quiet")
             val file = tmp.resolve("s.xdls").apply { writeText("record R {\n}\n") }
@@ -416,34 +413,6 @@ private fun canDetectReadOnly(): Boolean = try {
     } finally {
         probe.toFile().setWritable(true)
         Files.deleteIfExists(probe)
-    }
-} catch (_: Exception) {
-    false
-}
-
-private fun isGitAvailable(): Boolean = try {
-    ProcessBuilder("git", "--version")
-        .redirectErrorStream(true)
-        .start()
-        .waitFor() == 0
-} catch (_: Exception) {
-    false
-}
-
-/**
- * Whether the `git` of this machine is version 2.38 or later, the first with `safe.bareRepository`
- * ([SchemaSources.gitCommand]). It is false where there is no `git`.
- *
- * Deliberate: the test that this condition enables is disabled on CI too, with no [availableOrOnCi]. With
- * [availableOrOnCi], a CI agent with an older git would run the test, whose assertions hold only with the flag. The
- * test before it runs with any git.
- */
-private fun gitRefusesBareRepositories(): Boolean = try {
-    val proc = ProcessBuilder("git", "--version").redirectErrorStream(true).start()
-    val out = proc.inputStream.bufferedReader().readText()
-    val version = Regex("""(\d+)\.(\d+)""").find(out)?.destructured
-    proc.waitFor() == 0 && version != null && version.let { (major, minor) ->
-        major.toInt() > 2 || (major.toInt() == 2 && minor.toInt() >= 38)
     }
 } catch (_: Exception) {
     false

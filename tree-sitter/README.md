@@ -39,7 +39,7 @@ own with `git subtree split`.
 | The S-expression of a parse, and what a change to a grammar requires of its translator | `XdlsTranslator` and `Sexp` |
 | What the translator of the configuration language reads from the source besides the AST | `XdlTranslator` |
 | The rebuild tasks, the ABI of a generated parser, the `.so` name and the pinned version of the CLI | `registerRebuildGrammarTask` and `ciPinnedTreeSitterCli` in `build.gradle.kts` |
-| What the integration test runs, and when it is skipped | `TreeSitterIntegrationSpec` |
+| What the integration test runs, and when it is skipped | `TreeSitterIntegrationSpec`, and `tasks.test` in `build.gradle.kts` |
 | What CI checks | the `tree-sitter` job of `.github/workflows/test.yml` |
 
 The Kotlin sources are in `src/main/kotlin/xdl/treesitter/`, and the tests in

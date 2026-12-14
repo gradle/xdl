@@ -103,10 +103,27 @@ tasks.processResources {
     }
 }
 
+fun gitAtLeast(version: String, major: Int, minor: Int): Boolean {
+    val (actualMajor, actualMinor) = Regex("""(\d+)\.(\d+)""").find(version)?.destructured ?: return false
+    return actualMajor.toInt() > major || (actualMajor.toInt() == major && actualMinor.toInt() >= minor)
+}
+
 // The test task depends on `installDist`, since `LauncherSmokeSpec` runs the installed launcher and
 // `EditorFreePackageSpec` reads the image. The other specs run in process. The dependency costs about 1 s (measurement
 // not recorded), and saves building the image by hand.
 tasks.test {
     dependsOn("installDist")
     systemProperty("xdlVersion", version.toString())
+
+    // Deliberate: the gates are Booleans, and not the version of `git` or the `CI` variable. A build on CI and a
+    // local build then share the keys of the build cache when their gates agree, whatever their versions of `git`.
+    val gitVersion = toolVersion("git").get()
+    val onCi = providers.environmentVariable("CI").isPresent
+    // Deliberate: on CI, a test that runs `git` fails on a runner without `git`, and is not skipped. The production
+    // path runs `git`, and a skip would drop that coverage with no report.
+    systemProperty("xdl.test.git", (gitVersion.isNotEmpty() || onCi).toString())
+    // Deliberate: `xdl.test.gitRefusesBareRepositories` has no exception for CI, and is false with a `git` older than
+    // 2.38, the first version with `safe.bareRepository` (`SchemaSources.gitCommand`). A CI runner with an older `git`
+    // would otherwise run a test whose assertions hold only with the flag.
+    systemProperty("xdl.test.gitRefusesBareRepositories", gitAtLeast(gitVersion, 2, 38).toString())
 }

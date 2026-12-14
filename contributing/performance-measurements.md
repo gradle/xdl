@@ -269,10 +269,11 @@ series and the time of every measured build are in `perf/gradle-configuration/re
 
 The rows of the IDE sync, and the results of XDL in the rows of the build-file sync, were measured on 2026-12-10, with
 the same distribution, testbed and machine. The results of the Kotlin DSL in the rows of the build-file sync, and the
-row "Build-file sync, isolated projects, first use", were measured on 2026-12-11, with the same three. The two series of
-XDL of "IDE sync, no isolated projects, no change" gave 2m58s and 2m15s: the first three fetches of the first series
-took about 3m10s and its last two about 2m10s, and the fetches of the second took 2m09s to 2m19s (cause of the slow
-fetches not recorded).
+row "Build-file sync, isolated projects, first use", were measured on 2026-12-11, with the same three. The measurement
+of 2026-12-11 ran on battery power, and the others on mains power, where the machine is in its high power mode (effect
+on the times not measured). The two series of XDL of "IDE sync, no isolated projects, no change" gave 2m58s and 2m15s:
+the first three fetches of the first series took about 3m10s and its last two about 2m10s, and the fetches of the second
+took 2m09s to 2m19s (cause of the slow fetches not recorded).
 
 With isolated projects, a fetch of the model after an edit of one project took the time of a fetch after a configuration
 cache miss, in the three DSLs: Gradle reported that the configuration cache entry cannot be reused because the file has

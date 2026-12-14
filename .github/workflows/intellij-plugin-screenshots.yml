@@ -6,6 +6,9 @@ name: intellij-plugin-screenshots
 on:
   # `release-intellij-plugin.yml` calls this workflow.
   workflow_call:
+    secrets:
+      XDL_SAMPLE_BUILD_READ_TOKEN:
+        required: true
   # TODO: Remove this trigger before the merge to `main`. Today each push to the branch that develops the workflow runs
   # it.
   push:
@@ -49,21 +52,6 @@ jobs:
           secret-ids: |
             DEVELOCITY_ACCESS_KEY,gha/xdl/_all/DEVELOCITY_ACCESS_KEY
 
-      # `XDL_SAMPLE_BUILD_READ_TOKEN` is a read token for gradle/xdl-sample-build, which is an internal repository.
-      #
-      # Deliberate: the token is read in a step of its own. A secret that is missing must not fail the step that reads
-      # the access key of Develocity.
-      #
-      # TODO: Add `gha/xdl/_all/XDL_SAMPLE_BUILD_READ_TOKEN` to the AWS secrets. Today it does not exist.
-      - name: Get the read token of the sample build
-        uses: gradle/actions-internal/get-aws-secrets@v1
-        if: github.repository_owner == 'gradle'
-        continue-on-error: true
-        with:
-          role-to-assume: arn:aws:iam::992382829881:role/GHASecrets_xdl_all
-          secret-ids: |
-            XDL_SAMPLE_BUILD_READ_TOKEN,gha/xdl/_all/XDL_SAMPLE_BUILD_READ_TOKEN
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -85,32 +73,28 @@ jobs:
       # Deliberate: the clone is in `$HOME/acme-store`, and not under the workspace of the job, so that the Project tool
       # window shows a short path.
       #
+      # The repository secret `XDL_SAMPLE_BUILD_READ_TOKEN` is a read token for gradle/xdl-sample-build, which is an
+      # internal repository.
+      #
       # TODO: Clone with no token when gradle/xdl-sample-build is public.
       - name: Check out the sample build
-        if: env.XDL_SAMPLE_BUILD_READ_TOKEN != ''
         env:
-          GH_TOKEN: ${{ env.XDL_SAMPLE_BUILD_READ_TOKEN }}
+          GH_TOKEN: ${{ secrets.XDL_SAMPLE_BUILD_READ_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The repository has no secret XDL_SAMPLE_BUILD_READ_TOKEN."
+            exit 1
+          fi
           gh repo clone gradle/xdl-sample-build "$HOME/acme-store" -- --depth 1 --branch "$SAMPLE_TAG"
 
       # `xdl-gradle-sync` writes the manifest that the language server reads (`docs/specs/multiverse-manifest.md`). The
       # IDE does not run it.
       - name: Sync the schemas of the sample build
-        if: env.XDL_SAMPLE_BUILD_READ_TOKEN != ''
         run: |
           cd "$HOME/acme-store"
           tools=$(./gradlew --quiet --print-tools-path)
           "$tools/xdl-gradle-sync" sync .
           echo "SAMPLE_DIR=$HOME/acme-store" >> "$GITHUB_ENV"
-
-      # TODO: Remove this step when `XDL_SAMPLE_BUILD_READ_TOKEN` is among the AWS secrets. Today the job has no token,
-      # and the pictures show a workspace of `agents/edit-planner-eval` in place of the sample build.
-      - name: Use a workspace of the repository as the sample
-        if: env.XDL_SAMPLE_BUILD_READ_TOKEN == ''
-        run: |
-          cp -R agents/edit-planner-eval/workspaces/orders "$HOME/orders"
-          echo "SAMPLE_DIR=$HOME/orders" >> "$GITHUB_ENV"
-          echo "SAMPLE_FILE=service/build.gradle.xdl" >> "$GITHUB_ENV"
 
       - name: Take the screenshots
         run: >

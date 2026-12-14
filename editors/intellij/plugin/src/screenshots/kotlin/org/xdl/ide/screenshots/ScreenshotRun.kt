@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.awt.Component
+import java.awt.Desktop
 import java.awt.Frame
 import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
@@ -184,22 +186,37 @@ internal class ScreenshotRun : ProjectActivity {
         pressOnRow(visual, root.id, KeyEvent.VK_HOME)
     }
 
+    /** Presses and releases the key [keyCode] on the row [id] of [visual]. It selects that row first. */
     private suspend fun pressOnRow(visual: XdlVisualEditor, id: String, keyCode: Int) {
-        // This function selects the row first, since `XdlVisualEditor.focusTree` gives the keyboard focus to the
-        // selected row.
+        // The selected row is the row that gets the keyboard focus; see `XdlVisualEditor.focusTree`.
         withContext(Dispatchers.EDT) {
             visual.setState(VisualEditorState(id))
             visual.focusTree()
         }
-        // TODO: Wait until Compose has given the row the focus, and not for a fixed time. Today the key can go to the
-        // tree before the row has the focus.
-        delay(400.milliseconds)
-        withContext(Dispatchers.EDT) {
-            val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
-                ?: error("No component has the keyboard focus.")
-            check(SwingUtilities.isDescendingFrom(owner, visual.component)) {
-                "The keyboard focus is on ${owner.javaClass.name}, outside the Visual side."
+        val owner = withTimeoutOrNull(FOCUS_TIMEOUT) {
+            var owner: Component? = null
+            while (owner == null) {
+                // TODO: Wait until Compose has given the row the focus, and not for a fixed time. Today the loop checks
+                // only the focus owner of `KeyboardFocusManager`, so the key can go to the tree before the row has the
+                // focus.
+                delay(400.milliseconds)
+                owner = withContext(Dispatchers.EDT) {
+                    val current = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
+                    if (current != null && SwingUtilities.isDescendingFrom(current, visual.component)) {
+                        current
+                    } else {
+                        // On a macOS runner that GitHub hosts, the IDE is not always the foreground application.
+                        // `KeyboardFocusManager` then reports no focus owner.
+                        val desktop = Desktop.getDesktop()
+                        if (desktop.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) desktop.requestForeground(true)
+                        visual.focusTree()
+                        null
+                    }
+                }
             }
+            owner
+        } ?: error("The Visual side did not get the keyboard focus within $FOCUS_TIMEOUT.")
+        withContext(Dispatchers.EDT) {
             // Deliberate: this loop dispatches the key events to the focus owner inside the IDE process, and not with
             // `java.awt.Robot`. On macOS, `Robot` sends a key only with the Accessibility permission. A workflow cannot
             // grant that permission on a runner that GitHub hosts.
@@ -253,6 +270,7 @@ internal class ScreenshotRun : ProjectActivity {
         const val TRIAL_WIDGET_ACTION = "TrialStateWidget"
         val BACKGROUND_PROCESSES_TIMEOUT = 10.minutes
         val MODEL_TIMEOUT = 2.minutes
+        val FOCUS_TIMEOUT = 30.seconds
         /**
          * The id of the advanced setting of the server path, a copy of `SERVER_PATH_SETTING` in
          * `XdlServerConnectionProvider`.

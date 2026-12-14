@@ -53,6 +53,7 @@ tasks.test {
     // The Gradle property can name a directory that does not exist, which the `@InputFiles` of
     // `SystemPropertyPathArgumentProvider` accepts.
     gradleSkills?.let { systemPropertyPath("gradleSkills", it) }
+    outputs.dir(layout.buildDirectory.dir("dumps"))
 }
 
 // region agentEvals

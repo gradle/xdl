@@ -44,5 +44,10 @@ kotlin {
 // Passes `-Dxdl.regen=true` of the Gradle invocation to the test JVM, where it turns on the rewrite of the expected
 // dumps of the model goldens.
 tasks.withType<Test>().configureEach {
-    systemProperty("xdl.regen", providers.systemProperty("xdl.regen").getOrElse("false"))
+    val regen = providers.systemProperty("xdl.regen").getOrElse("false")
+    systemProperty("xdl.regen", regen)
+    if (regen == "true") {
+        outputs.doNotCacheIf("it writes the expected dumps of the model goldens") { true }
+        outputs.upToDateWhen { false }
+    }
 }

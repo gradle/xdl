@@ -49,6 +49,7 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    declareOperatingSystemInput()
 }
 
 // Without this alias, `./gradlew test` would skip these modules and succeed, since the multiplatform plugin

@@ -126,4 +126,9 @@ tasks.test {
     // 2.38, the first version with `safe.bareRepository` (`SchemaSources.gitCommand`). A CI runner with an older `git`
     // would otherwise run a test whose assertions hold only with the flag.
     systemProperty("xdl.test.gitRefusesBareRepositories", gitAtLeast(gitVersion, 2, 38).toString())
+
+    if (providers.environmentVariable("XDL_STARTUP_BENCH").orNull == "true") {
+        outputs.doNotCacheIf("StartupScalingSpec measures the start of the server") { true }
+        outputs.upToDateWhen { false }
+    }
 }

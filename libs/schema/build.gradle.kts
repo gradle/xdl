@@ -25,6 +25,12 @@ kotlin {
 
 tasks.named<Test>("jvmTest") {
     // `SnapshotRefinements` reads `xdl.snapshot`, and prints its dumps to the standard output.
-    System.getProperty("xdl.snapshot")?.let { systemProperty("xdl.snapshot", it) }
+    System.getProperty("xdl.snapshot")?.let { snapshot ->
+        systemProperty("xdl.snapshot", snapshot)
+        if (snapshot == "true") {
+            outputs.doNotCacheIf("SnapshotRefinements prints its dumps to the standard output") { true }
+            outputs.upToDateWhen { false }
+        }
+    }
     testLogging.showStandardStreams = true
 }

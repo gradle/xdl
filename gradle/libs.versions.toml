@@ -1,5 +1,6 @@
-# Every version of a dependency of this build is declared here, Kotlin's included, and none in a build script.
-# `buildSrc` has this catalog too (`buildSrc/settings.gradle.kts`).
+# Every version of a dependency of this build is declared here, Kotlin's included, and none in a build script. The
+# versions of the two Develocity plugins are the exception, since `settings.gradle.kts` applies them before a catalog
+# exists. `buildSrc` has this catalog too (`buildSrc/settings.gradle.kts`).
 [versions]
 # The Kotlin version is no newer than the version that each gradle/gradle branch consuming the published modules
 # pins. That pin is `kotlin` in `gradle/dependency-management/distribution.versions.toml` of gradle/gradle. A

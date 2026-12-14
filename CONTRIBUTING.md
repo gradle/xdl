@@ -36,6 +36,8 @@ In a multiplatform module, `test` is an alias of `jvmTest`, and a `--tests` filt
 
 The IntelliJ plugin is a build of its own, apart from `./gradlew build`, so it is built and tested with `-p editors/intellij/plugin`.
 
+A run of either build publishes a Build Scan to `develocity.gradle.org`, the Develocity server of gradle/gradle, when Gradle has an access key for that server, and none without one. `--no-scan` turns the publication off for one run. The two Develocity plugins that do it are applied in the `settings.gradle.kts` of each build.
+
 After a change of a golden scenario of a parser, or of a translator of `:tree-sitter`, write both tree-sitter corpora again with `./gradlew :tree-sitter:run`, and commit them with the change. A change to the named nodes or the fields of a parse needs the same change in the grammar and in its translator (`docs/specs/tree-sitter-grammars.md` §2).
 
 To check a change against the Gradle integration, keep a checkout of gradle/gradle beside this one, so that this checkout is reached from it with `--include-build ../xdl`. The `org.gradle.xdl` modules are taken by the build of gradle/gradle from a Maven repository, from the staging repository of this build (`./gradlew publishAllPublicationsToStagingRepository`), or from this checkout. How each is done is in §8 of `platforms/dsl/docs/xdl/gradle-scripting-language.md` of gradle/gradle, in its paragraphs "The source of the `org.gradle.xdl` modules" and "Building against an XDL checkout".

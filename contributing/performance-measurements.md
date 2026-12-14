@@ -65,10 +65,9 @@ scenario file, and those of the first use at `Run.first_use` in the script.
 
 - A checkout of gradle/gradle at the branch of the integration, `bamboo/xdl-integration/i`.
 - A checkout of this repository at the commit to measure.
-- A checkout of gradle/bt-performance-templates at the branch `sigushkin/java-extra-large-xdl-migration`, which holds
-  `java-extra-large-xdl` in the current XDL language. The script changes files of this checkout while it runs: Gradle
-  Profiler edits the Java class of a build-logic change and restores it, and the builds write their `.gradle` and
-  `build` directories.
+- A checkout of gradle/bt-performance-templates at `main`. The script changes files of this checkout while it runs:
+  Gradle Profiler edits the Java class of a build-logic change and restores it, and the builds write their `.gradle`
+  and `build` directories.
 - A JDK 17, named by `JAVA_HOME` or by `--java-home`. The daemons of the measured builds run on it.
 - [Gradle Profiler](https://github.com/gradle/gradle-profiler) 0.26.0 or later on the `PATH`, and Python 3.9 or later.
 - A machine with 16 GiB of memory or more, with nothing else running, for about 4 hours. The first use of the Kotlin

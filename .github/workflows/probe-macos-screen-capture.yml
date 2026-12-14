@@ -1,0 +1,91 @@
+# A temporary probe of screen capture on a GitHub-hosted macOS runner. The job captures the screen and one window with
+# `screencapture`, and prints the pixel size of each capture. The captures show whether a job on such a runner can
+# take screenshots of an IDE.
+#
+# The job passes also when the captures are of no use. Without the Screen Recording permission of macOS, a capture
+# shows only the desktop background, so a person looks at the uploaded pictures.
+#
+# TODO: Delete this workflow when a run has shown what the runner captures.
+
+name: probe-macos-screen-capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: The label of the macOS runner
+        default: macos-latest
+  # GitHub offers `workflow_dispatch` only for a workflow whose file is on the default branch, and the probe is not
+  # merged. A push to the branch of the probe starts a run instead.
+  push:
+    branches: [sigushkin/intellij-screenshots-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Capture the screen and a window
+    # A run that a push starts has no `runner` input.
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Report the system and its displays
+        run: |
+          sw_vers
+          uname -m
+          csrutil status || true
+          system_profiler SPDisplaysDataType
+
+      - name: Capture the whole screen
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          screencapture -x "$RUNNER_TEMP/shots/screen.png"
+          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/shots/screen.png"
+
+      # The lister prints a line for each on-screen window of the process whose id is its argument, with the id and the
+      # size of the window. `screencapture -l` takes that id.
+      - name: Build the window lister
+        run: |
+          cat > "$RUNNER_TEMP/winids.swift" <<'EOF'
+          import CoreGraphics
+          import Foundation
+          let pid = Int32(CommandLine.arguments[1])!
+          let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+          for w in list where (w[kCGWindowOwnerPID as String] as? Int32) == pid {
+              if let n = w[kCGWindowNumber as String] as? Int, let layer = w[kCGWindowLayer as String] as? Int, layer < 1000 {
+                  let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+                  let wd = b["Width"] as? Double ?? 0, ht = b["Height"] as? Double ?? 0
+                  if wd > 40 && ht > 20 { print("\(n) \(Int(wd))x\(Int(ht))") }
+              }
+          }
+          EOF
+          swiftc -O -o "$RUNNER_TEMP/winids" "$RUNNER_TEMP/winids.swift"
+
+      # `open` returns before TextEdit shows its window, and the step waits a fixed time for it. The last capture is
+      # of the whole screen with the window on it.
+      #
+      # Deliberate: the capture of a window keeps the shadow of the window, with no `-o`, since the look of a macOS
+      # window is the reason to capture on macOS. The pixel size that `sips` prints for it includes the shadow.
+      - name: Capture a window of TextEdit
+        run: |
+          printf 'XDL screen capture probe\n' > "$RUNNER_TEMP/probe.txt"
+          open -a TextEdit "$RUNNER_TEMP/probe.txt"
+          sleep 10
+          pid=$(pgrep -x TextEdit)
+          "$RUNNER_TEMP/winids" "$pid" | tee "$RUNNER_TEMP/windows.txt"
+          test -s "$RUNNER_TEMP/windows.txt"
+          while read -r id size; do
+            screencapture -x -l "$id" "$RUNNER_TEMP/shots/window-$id.png"
+            sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/shots/window-$id.png"
+          done < "$RUNNER_TEMP/windows.txt"
+          screencapture -x "$RUNNER_TEMP/shots/screen-with-window.png"
+
+      - name: Upload the captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-screen-capture-probe
+          path: ${{ runner.temp }}/shots/
+          if-no-files-found: error
+          retention-days: 7

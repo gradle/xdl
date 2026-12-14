@@ -71,9 +71,12 @@ object Publish : BuildType({
             // Deliberate: this step turns isolated projects off too, and does not pass only `--no-configuration-cache`,
             // which Gradle refuses while isolated projects are on.
             //
+            // Deliberate: this step runs Gradle with the build cache off, and not with the build cache that
+            // `gradle.properties` turns on. With the build cache on, a task could load its outputs from an entry that
+            // another build wrote, and this build would publish them.
+            //
             // Deliberate: this step passes none of the options of `toolchainConfiguration`, which a check build passes.
-            // This build published the release `0.1.0` with this command line.
-            gradleParams = "--no-isolated-projects --no-configuration-cache %extraGradleArguments%"
+            gradleParams = "--no-isolated-projects --no-configuration-cache --no-build-cache %extraGradleArguments%"
         }
     }
 

@@ -45,8 +45,8 @@ architecture is `amd64`.
   successful one; a failed check build adds a problem to it, and a check build that is canceled or fails to start
   cancels it.
 - `Publish` runs `./gradlew publishAllPublicationsToRemoteRepository --no-isolated-projects
-  --no-configuration-cache`, followed by the value of the parameter `extraGradleArguments`, on a Linux agent. It has no
-  trigger.
+  --no-configuration-cache --no-build-cache`, followed by the value of the parameter `extraGradleArguments`, on a Linux
+  agent. It has no trigger.
 
 Every module compiles with a Java 17 toolchain (`JVM_TOOLCHAIN_VERSION` in `buildSrc/src/main/kotlin/JvmToolchain.kt`),
 and the build has no resolver that downloads a toolchain. The project sets the parameter `JdkProviderEnabled` to
@@ -151,6 +151,9 @@ no entry, so no entry on the agent holds the token. Without the two options, the
 `buildKotlinToolingMetadata` of each of the 12 published multiplatform modules then reads `Task.project` while it runs, and the
 report of the configuration cache counts 12 problems, which do not fail the build. Gradle refuses
 `--no-configuration-cache` alone, since isolated projects, which `gradle.properties` also turns on, needs the cache.
+
+`Publish` also runs with `--no-build-cache`, so that the files it publishes come from the compilations of the run, and
+not from entries of the build cache that other builds wrote.
 
 ## Not verified
 

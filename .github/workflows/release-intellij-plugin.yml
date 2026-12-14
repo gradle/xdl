@@ -60,11 +60,14 @@ jobs:
         with:
           develocity-access-key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
+      # Deliberate: this step runs Gradle with the build cache off, and not with the build cache that
+      # `editors/intellij/plugin/gradle.properties` turns on. With the build cache on, the zip of the release could
+      # hold task outputs from an entry that another build wrote.
       - name: Test, build and verify the plugin
         run: >
           ./gradlew -p editors/intellij/plugin test buildPlugin verifyPluginStructure verifyPlugin
           -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_25_X64
-          --no-daemon --stacktrace
+          --no-build-cache --no-daemon --stacktrace
 
       - name: Write the checksums
         working-directory: editors/intellij/plugin/build/distributions

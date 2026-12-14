@@ -76,6 +76,12 @@ jobs:
           swiftc -O -o "$RUNNER_TEMP/set-macos-display-mode" .github/scripts/set-macos-display-mode.swift
           "$RUNNER_TEMP/set-macos-display-mode" 1920 1080
 
+      - name: Hide the Dock, which takes height that the window needs
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock
+          sleep 5
+
       # Deliberate: the clone is in `$HOME/acme-store`, and not under the workspace of the job, so that the Project tool
       # window shows a short path.
       #

@@ -224,7 +224,10 @@ internal class ScreenshotRun : ProjectActivity {
                 delay(2.seconds)
             }
         }
-        checkNotNull(idle) { "The IDE still runs background processes after $BACKGROUND_PROCESSES_TIMEOUT." }
+        if (idle == null) {
+            val titles = withContext(Dispatchers.EDT) { statusBar.backgroundProcessModels.map { it.first.title } }
+            error("The IDE still runs background processes after $BACKGROUND_PROCESSES_TIMEOUT: $titles.")
+        }
     }
 
     private fun required(property: String): String = System.getProperty(property) ?: error("The property $property is not set.")

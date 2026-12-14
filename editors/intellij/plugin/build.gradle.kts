@@ -242,6 +242,13 @@ val captureScreenshots by intellijPlatformTesting.runIde.registering {
             "-Djb.consents.confirmation.enabled=false",
             "-Didea.initially.ask.config=never",
             "-Dnosplash=true",
+            // At its first composition, the Visual tab loads the Compose classes on the event dispatch thread. The IDE
+            // then reports a freeze. It shows the banner "Plugin 'XDL' might be slowing things down" over the editor
+            // and the balloon "IDE error occurred", which would be in the pictures. In one run on a macOS runner that
+            // GitHub hosts, the IDE reported a freeze of 6.9 seconds.
+            //
+            // TODO: Remove this property when the Visual tab loads the Compose classes off the event dispatch thread.
+            "-Dfreeze.reporter.enabled=false",
         )
         outputs.dir(pictures)
         // The timeout includes the wait of `ScreenshotRun` for the background processes of the IDE, which is at most

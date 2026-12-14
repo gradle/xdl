@@ -27,7 +27,7 @@ The CPU samples of an XDL build of `Build-logic change`, by the code that a stac
 | of which dependency resolution | 11.9% | 11.9%, 11.6%, 12.2% |
 
 - Gradle 9.10.0-20261207130424+0000, built from gradle/gradle `cf10aeb0bc20` and XDL unknown.
-- Testbed: `1b0b699aafd9` of `sigushkin/java-extra-large-xdl-migration`.
+- Testbed: `1b0b699aafd9`.
 - JDK: openjdk version "17.0.21.0.3" 2026-10-24. Gradle Profiler version 0.26.0.
 - Machine: Darwin 25.6.0, Apple M2 Max, 12 CPUs, 64 GiB.
 - JVM arguments and workers: `-Xmx6g -XX:-MaxFDLimit -Dfile.encoding=UTF-8`, but for the heap that a scenario names; 8 workers. Started 2026-12-07T13:10:58Z.

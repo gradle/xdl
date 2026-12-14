@@ -113,6 +113,11 @@ build sets it. In `Publish`, `env.ORG_GRADLE_PROJECT_artifactoryToken` is a pass
 the property `artifactoryToken`. `extraGradleArguments` is a text parameter, empty by default, whose value the person
 who runs the build sets in the dialog of a custom run.
 
+The settings reference neither `env.DEVELOCITY_ACCESS_KEY` nor `env.DEVELOCITY_SERVER_URL`, which the project inherits
+from its parent project `Gradle`. With them, a build on an agent publishes a Build Scan, and a check build writes to
+the remote build cache (`CONTRIBUTING.md`). The server URL is that of an edge of `develocity.gradle.org`, which an
+agent parameter gives.
+
 4. The agents of the builds, each of the architecture `amd64`: a Linux agent for `LinuxJava17` and `Publish`, and a
    Windows agent for `WindowsJava17`, in an agent pool that the project can use. The composite `CheckTrigger` runs no
    step.

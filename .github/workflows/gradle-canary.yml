@@ -104,8 +104,9 @@ jobs:
             17
             25
 
-      # Without a Develocity access key, which this repository does not have, the gradle/gradle build publishes no Build
-      # Scan and pushes nothing to its remote build cache.
+      # Deliberate: the step passes no Develocity access key, and not the secret `DEVELOCITY_ACCESS_KEY` of this
+      # repository. With no access key, the gradle/gradle build, which includes the head of this repository, pushes no
+      # entry to the remote build cache of gradle/gradle. It also publishes no Build Scan.
       - name: Set up Gradle
         id: setup_gradle
         uses: gradle/actions/setup-gradle@v6

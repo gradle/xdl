@@ -18,7 +18,7 @@
     },
     "testbed": {
       "remote": "https://github.com/gradle/bt-performance-templates.git",
-      "branch": "sigushkin/java-extra-large-xdl-migration",
+      "branch": null,
       "commit": "1b0b699aafd9b706c4d73c1d8d68ea9b8055e05f",
       "uncommittedChanges": false
     },

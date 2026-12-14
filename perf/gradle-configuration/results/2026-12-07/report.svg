@@ -1,52 +1,136 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="584" viewBox="0 0 840 584" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1592" viewBox="0 0 880 1592" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12">
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="16" y="26" font-size="15" font-weight="600" fill="#1f2328">Time of classes --dry-run, 8,190 projects (median, lower is better)</text>
+<text x="16" y="26" font-size="15" font-weight="600" fill="#1f2328">Time of classes --dry-run, of an IDE sync or of a build-file sync, 8,190 projects (median, lower is better)</text>
 <rect x="16" y="40" width="12" height="12" rx="2" fill="#7f52ff"/>
 <text x="34" y="50" fill="#1f2328">Kotlin DSL</text>
 <rect x="120" y="40" width="12" height="12" rx="2" fill="#4298b8"/>
 <text x="138" y="50" fill="#1f2328">Groovy DSL</text>
 <rect x="224" y="40" width="12" height="12" rx="2" fill="#02303a"/>
 <text x="242" y="50" fill="#1f2328">XDL</text>
-<rect x="290" y="74" width="340.0" height="16" rx="2" fill="#7f52ff"/>
-<text x="636.0" y="86" fill="#1f2328">6m42s, n=3 (13.1× XDL)</text>
-<rect x="290" y="94" width="257.0" height="16" rx="2" fill="#4298b8"/>
-<text x="553.0" y="106" fill="#1f2328">5m04s, n=3 (9.9× XDL)</text>
-<rect x="290" y="114" width="25.9" height="16" rx="2" fill="#02303a"/>
-<text x="321.9" y="126" fill="#1f2328">30.6s, n=3</text>
-<text x="278" y="106" fill="#1f2328" text-anchor="end">First use</text>
-<rect x="290" y="156" width="340.0" height="16" rx="2" fill="#7f52ff"/>
-<text x="636.0" y="168" fill="#1f2328">3m32s, n=3 (8.3× XDL)</text>
-<rect x="290" y="176" width="333.8" height="16" rx="2" fill="#4298b8"/>
-<text x="629.8" y="188" fill="#1f2328">3m28s, n=5 (8.1× XDL)</text>
-<rect x="290" y="196" width="41.0" height="16" rx="2" fill="#02303a"/>
-<text x="337.0" y="208" fill="#1f2328">25.6s, n=5</text>
-<text x="278" y="188" fill="#1f2328" text-anchor="end">Build-logic change</text>
-<rect x="290" y="238" width="340.0" height="16" rx="2" fill="#7f52ff"/>
-<text x="636.0" y="250" fill="#1f2328">3m30s, n=3 (7.0× XDL)</text>
-<rect x="290" y="258" width="97.4" height="16" rx="2" fill="#4298b8"/>
-<text x="393.4" y="270" fill="#1f2328">1m00s, n=5 (2.0× XDL)</text>
-<rect x="290" y="278" width="48.6" height="16" rx="2" fill="#02303a"/>
-<text x="344.6" y="290" fill="#1f2328">30.0s, n=5</text>
-<text x="278" y="270" fill="#1f2328" text-anchor="end">Build-logic change, isolated projects</text>
-<rect x="290" y="320" width="314.3" height="16" rx="2" fill="#7f52ff"/>
-<text x="610.3" y="332" fill="#1f2328">42.0s, n=5 (1.7× XDL)</text>
-<rect x="290" y="340" width="340.0" height="16" rx="2" fill="#4298b8"/>
-<text x="636.0" y="352" fill="#1f2328">45.4s, n=5 (1.9× XDL)</text>
-<rect x="290" y="360" width="183.8" height="16" rx="2" fill="#02303a"/>
-<text x="479.8" y="372" fill="#1f2328">24.6s, n=10</text>
-<text x="278" y="352" fill="#1f2328" text-anchor="end">Cold daemon, cached scripts</text>
-<rect x="290" y="402" width="321.7" height="16" rx="2" fill="#7f52ff"/>
-<text x="617.7" y="414" fill="#1f2328">20.0s, n=10 (0.9× XDL)</text>
-<rect x="290" y="422" width="331.6" height="16" rx="2" fill="#4298b8"/>
-<text x="627.6" y="434" fill="#1f2328">20.6s, n=10 (1.0× XDL)</text>
-<rect x="290" y="442" width="340.0" height="16" rx="2" fill="#02303a"/>
-<text x="636.0" y="454" fill="#1f2328">21.1s, n=10</text>
-<text x="278" y="434" fill="#1f2328" text-anchor="end">Warm daemon, CC miss, isolated projects</text>
-<rect x="290" y="484" width="340.0" height="16" rx="2" fill="#7f52ff"/>
-<text x="636.0" y="496" fill="#1f2328">1m57s, n=5 (4.6× XDL)</text>
-<rect x="290" y="504" width="73.8" height="16" rx="2" fill="#02303a"/>
-<text x="369.8" y="516" fill="#1f2328">25.4s, n=5</text>
-<text x="278" y="506" fill="#1f2328" text-anchor="end">Cold daemon, cached scripts, 3 GiB heap</text>
-<text x="16" y="558" fill="#59636e" font-size="11">XDL code, without the plugin code that it calls, is on the stack of 2.6% of the CPU samples of an XDL build of "Build-logic change" (median of 3 captures).</text>
-<text x="16" y="574" fill="#59636e" font-size="11">Each scenario has its own scale. Gradle 9.10.0-20261207130424+0000, XDL unknown, 2026-12-07.</text>
+<rect x="330" y="74" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="86" fill="#1f2328">6m42s, n=3 (13.1× XDL)</text>
+<rect x="330" y="94" width="257.0" height="16" rx="2" fill="#4298b8"/>
+<text x="593.0" y="106" fill="#1f2328">5m04s, n=3 (9.9× XDL)</text>
+<rect x="330" y="114" width="25.9" height="16" rx="2" fill="#02303a"/>
+<text x="361.9" y="126" fill="#1f2328">30.6s, n=3</text>
+<text x="318" y="106" fill="#1f2328" text-anchor="end">First use</text>
+<rect x="330" y="156" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="168" fill="#1f2328">3m32s, n=3 (8.3× XDL)</text>
+<rect x="330" y="176" width="333.8" height="16" rx="2" fill="#4298b8"/>
+<text x="669.8" y="188" fill="#1f2328">3m28s, n=5 (8.1× XDL)</text>
+<rect x="330" y="196" width="41.0" height="16" rx="2" fill="#02303a"/>
+<text x="377.0" y="208" fill="#1f2328">25.6s, n=5</text>
+<text x="318" y="188" fill="#1f2328" text-anchor="end">Build-logic change</text>
+<rect x="330" y="238" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="250" fill="#1f2328">3m30s, n=3 (7.0× XDL)</text>
+<rect x="330" y="258" width="97.4" height="16" rx="2" fill="#4298b8"/>
+<text x="433.4" y="270" fill="#1f2328">1m00s, n=5 (2.0× XDL)</text>
+<rect x="330" y="278" width="48.6" height="16" rx="2" fill="#02303a"/>
+<text x="384.6" y="290" fill="#1f2328">30.0s, n=5</text>
+<text x="318" y="270" fill="#1f2328" text-anchor="end">Build-logic change, isolated projects</text>
+<rect x="330" y="320" width="314.3" height="16" rx="2" fill="#7f52ff"/>
+<text x="650.3" y="332" fill="#1f2328">42.0s, n=5 (1.7× XDL)</text>
+<rect x="330" y="340" width="340.0" height="16" rx="2" fill="#4298b8"/>
+<text x="676.0" y="352" fill="#1f2328">45.4s, n=5 (1.9× XDL)</text>
+<rect x="330" y="360" width="183.8" height="16" rx="2" fill="#02303a"/>
+<text x="519.8" y="372" fill="#1f2328">24.6s, n=10</text>
+<text x="318" y="352" fill="#1f2328" text-anchor="end">Cold daemon, cached scripts</text>
+<rect x="330" y="402" width="321.7" height="16" rx="2" fill="#7f52ff"/>
+<text x="657.7" y="414" fill="#1f2328">20.0s, n=10 (0.9× XDL)</text>
+<rect x="330" y="422" width="331.6" height="16" rx="2" fill="#4298b8"/>
+<text x="667.6" y="434" fill="#1f2328">20.6s, n=10 (1.0× XDL)</text>
+<rect x="330" y="442" width="340.0" height="16" rx="2" fill="#02303a"/>
+<text x="676.0" y="454" fill="#1f2328">21.1s, n=10</text>
+<text x="318" y="434" fill="#1f2328" text-anchor="end">Warm daemon, CC miss, isolated projects</text>
+<rect x="330" y="484" width="202.1" height="16" rx="2" fill="#7f52ff"/>
+<text x="538.1" y="496" fill="#1f2328">3m28s, n=3 (6.3× XDL)</text>
+<rect x="330" y="504" width="340.0" height="16" rx="2" fill="#4298b8"/>
+<text x="676.0" y="516" fill="#1f2328">5m49s, n=3 (10.7× XDL)</text>
+<rect x="330" y="524" width="31.9" height="16" rx="2" fill="#02303a"/>
+<text x="367.9" y="536" fill="#1f2328">32.8s, n=3</text>
+<text x="318" y="516" fill="#1f2328" text-anchor="end">IDE first sync, isolated projects</text>
+<rect x="330" y="566" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="578" fill="#1f2328">3m30s, n=3 (10.5× XDL)</text>
+<rect x="330" y="586" width="95.4" height="16" rx="2" fill="#4298b8"/>
+<text x="431.4" y="598" fill="#1f2328">59.0s, n=5 (3.0× XDL)</text>
+<rect x="330" y="606" width="32.3" height="16" rx="2" fill="#02303a"/>
+<text x="368.3" y="618" fill="#1f2328">20.0s, n=5</text>
+<text x="318" y="598" fill="#1f2328" text-anchor="end">IDE sync, isolated projects, build-logic change</text>
+<rect x="330" y="648" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="660" fill="#1f2328">19.5s, n=10 (1.1× XDL)</text>
+<rect x="330" y="668" width="320.3" height="16" rx="2" fill="#4298b8"/>
+<text x="656.3" y="680" fill="#1f2328">18.4s, n=10 (1.0× XDL)</text>
+<rect x="330" y="688" width="323.8" height="16" rx="2" fill="#02303a"/>
+<text x="659.8" y="700" fill="#1f2328">18.6s, n=10</text>
+<text x="318" y="680" fill="#1f2328" text-anchor="end">IDE sync, isolated projects, edit of the settings file</text>
+<rect x="330" y="730" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="742" fill="#1f2328">20.6s, n=5 (1.1× XDL)</text>
+<rect x="330" y="750" width="331.6" height="16" rx="2" fill="#4298b8"/>
+<text x="667.6" y="762" fill="#1f2328">20.1s, n=5 (1.0× XDL)</text>
+<rect x="330" y="770" width="325.2" height="16" rx="2" fill="#02303a"/>
+<text x="661.2" y="782" fill="#1f2328">19.7s, n=5</text>
+<text x="318" y="762" fill="#1f2328" text-anchor="end">IDE sync, isolated projects, cache miss</text>
+<rect x="330" y="812" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="824" fill="#1f2328">19.5s, n=10 (1.0× XDL)</text>
+<rect x="330" y="832" width="305.1" height="16" rx="2" fill="#4298b8"/>
+<text x="641.1" y="844" fill="#1f2328">17.5s, n=10 (0.9× XDL)</text>
+<rect x="330" y="852" width="328.8" height="16" rx="2" fill="#02303a"/>
+<text x="664.8" y="864" fill="#1f2328">18.8s, n=10</text>
+<text x="318" y="844" fill="#1f2328" text-anchor="end">IDE sync, isolated projects, edit of one project</text>
+<rect x="330" y="894" width="333.6" height="16" rx="2" fill="#7f52ff"/>
+<text x="669.6" y="906" fill="#1f2328">5.7s, n=5 (1.0× XDL)</text>
+<rect x="330" y="914" width="312.1" height="16" rx="2" fill="#4298b8"/>
+<text x="648.1" y="926" fill="#1f2328">5.4s, n=5 (0.9× XDL)</text>
+<rect x="330" y="934" width="340.0" height="16" rx="2" fill="#02303a"/>
+<text x="676.0" y="946" fill="#1f2328">5.8s, n=5</text>
+<text x="318" y="926" fill="#1f2328" text-anchor="end">IDE sync, isolated projects, no change</text>
+<rect x="330" y="976" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="988" fill="#1f2328">2m35s, n=5 (1.1× XDL)</text>
+<rect x="330" y="996" width="296.4" height="16" rx="2" fill="#4298b8"/>
+<text x="632.4" y="1008" fill="#1f2328">2m15s, n=5 (1.0× XDL)</text>
+<rect x="330" y="1016" width="301.0" height="16" rx="2" fill="#02303a"/>
+<text x="637.0" y="1028" fill="#1f2328">2m17s, n=10</text>
+<text x="318" y="1008" fill="#1f2328" text-anchor="end">IDE sync, no isolated projects, no change</text>
+<rect x="330" y="1058" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1070" fill="#1f2328">6m47s, n=3 (22.2× XDL)</text>
+<rect x="330" y="1078" width="15.3" height="16" rx="2" fill="#02303a"/>
+<text x="351.3" y="1090" fill="#1f2328">18.4s, n=3</text>
+<text x="318" y="1080" fill="#1f2328" text-anchor="end">Build-file sync, first use</text>
+<rect x="330" y="1120" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1132" fill="#1f2328">3m20s, n=3 (12.1× XDL)</text>
+<rect x="330" y="1140" width="28.1" height="16" rx="2" fill="#02303a"/>
+<text x="364.1" y="1152" fill="#1f2328">16.6s, n=3</text>
+<text x="318" y="1142" fill="#1f2328" text-anchor="end">Build-file sync, isolated projects, first use</text>
+<rect x="330" y="1182" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1194" fill="#1f2328">4.8s, n=10 (1.4× XDL)</text>
+<rect x="330" y="1202" width="251.6" height="16" rx="2" fill="#02303a"/>
+<text x="587.6" y="1214" fill="#1f2328">3.6s, n=10</text>
+<text x="318" y="1204" fill="#1f2328" text-anchor="end">Build-file sync, isolated projects, edit of the settings file</text>
+<rect x="330" y="1244" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1256" fill="#1f2328">4.9s, n=10 (1.2× XDL)</text>
+<rect x="330" y="1264" width="281.0" height="16" rx="2" fill="#02303a"/>
+<text x="617.0" y="1276" fill="#1f2328">4.0s, n=10</text>
+<text x="318" y="1266" fill="#1f2328" text-anchor="end">Build-file sync, isolated projects, cache miss</text>
+<rect x="330" y="1306" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1318" fill="#1f2328">4.9s, n=10 (1.4× XDL)</text>
+<rect x="330" y="1326" width="243.7" height="16" rx="2" fill="#02303a"/>
+<text x="579.7" y="1338" fill="#1f2328">3.5s, n=10</text>
+<text x="318" y="1328" fill="#1f2328" text-anchor="end">Build-file sync, isolated projects, edit of one project</text>
+<rect x="330" y="1368" width="28.2" height="16" rx="2" fill="#7f52ff"/>
+<text x="364.2" y="1380" fill="#1f2328">0.4s, n=10 (0.1× XDL)</text>
+<rect x="330" y="1388" width="340.0" height="16" rx="2" fill="#02303a"/>
+<text x="676.0" y="1400" fill="#1f2328">4.6s, n=10</text>
+<text x="318" y="1390" fill="#1f2328" text-anchor="end">Build-file sync, isolated projects, no change</text>
+<rect x="330" y="1430" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1442" fill="#1f2328">26.5s, n=5 (4.3× XDL)</text>
+<rect x="330" y="1450" width="78.7" height="16" rx="2" fill="#02303a"/>
+<text x="414.7" y="1462" fill="#1f2328">6.1s, n=10</text>
+<text x="318" y="1452" fill="#1f2328" text-anchor="end">Build-file sync, no isolated projects, no change</text>
+<rect x="330" y="1492" width="340.0" height="16" rx="2" fill="#7f52ff"/>
+<text x="676.0" y="1504" fill="#1f2328">1m57s, n=5 (4.6× XDL)</text>
+<rect x="330" y="1512" width="73.8" height="16" rx="2" fill="#02303a"/>
+<text x="409.8" y="1524" fill="#1f2328">25.4s, n=5</text>
+<text x="318" y="1514" fill="#1f2328" text-anchor="end">Cold daemon, cached scripts, 3 GiB heap</text>
+<text x="16" y="1566" fill="#59636e" font-size="11">XDL code, without the plugin code that it calls, is on the stack of 2.6% of the CPU samples of an XDL build of "Build-logic change" (median of 3 captures).</text>
+<text x="16" y="1582" fill="#59636e" font-size="11">Each scenario has its own scale. Gradle 9.10.0-20261207130424+0000, XDL unknown, 2026-12-07.</text>
 </svg>

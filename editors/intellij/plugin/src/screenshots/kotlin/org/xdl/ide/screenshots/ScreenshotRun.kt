@@ -102,7 +102,7 @@ internal class ScreenshotRun : ProjectActivity {
         // less width.
         withContext(Dispatchers.EDT) { ToolWindowManager.getInstance(project).getToolWindow(PROJECT_TOOL_WINDOW)?.hide() }
         show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
-        collapseUnsetBlocks(editor)
+        collapseEmptyRows(editor)
         WindowCapture.capture(frame, directory, "visual-editor")
     }
 
@@ -149,12 +149,15 @@ internal class ScreenshotRun : ProjectActivity {
     }
 
     /**
-     * Closes each outermost row of the Visual side of [editor] that has children and that the file does not set. The
-     * state of such a row is [NodeState.NOT_SET], or [NodeState.AVAILABLE] for an extension that the file does not use.
-     * Every row is open at first, and the children of such a row would fill the picture with rows that say "not set".
-     * It then scrolls the tree to its top.
+     * Closes each outermost row of the Visual side of [editor] that has children, when no row under it, at any depth,
+     * is set. A row is not set when its state is [NodeState.NOT_SET], or [NodeState.AVAILABLE] for an extension that
+     * the file does not use. Every row is open at first, and the rows under such a row would fill the picture with
+     * rows that say "not set". It then scrolls the tree to its top.
+     *
+     * Deliberate: it closes such a row also when the file sets the row, and does not leave it open. Under a map entry
+     * that the file sets to `{}`, every row says "not set".
      */
-    private suspend fun collapseUnsetBlocks(editor: TextEditorWithPreview) {
+    private suspend fun collapseEmptyRows(editor: TextEditorWithPreview) {
         val visual = editor.previewEditor as? XdlVisualEditor ?: error("The editor has no Visual side.")
         val root = withTimeoutOrNull(MODEL_TIMEOUT) {
             var root: Node? = null
@@ -165,9 +168,11 @@ internal class ScreenshotRun : ProjectActivity {
             root
         } ?: error("The Visual side has no model after $MODEL_TIMEOUT.")
         val blocks = buildList {
+            fun unset(node: Node): Boolean =
+                (node.state == NodeState.NOT_SET || node.state == NodeState.AVAILABLE) && node.children.all(::unset)
             fun walk(node: Node) {
-                val unset = node.state == NodeState.NOT_SET || node.state == NodeState.AVAILABLE
-                if (unset && node.children.isNotEmpty()) add(node.id) else node.children.forEach(::walk)
+                val empty = node.children.isNotEmpty() && node.children.all(::unset)
+                if (empty) add(node.id) else node.children.forEach(::walk)
             }
             walk(root)
         }

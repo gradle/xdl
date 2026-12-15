@@ -51,6 +51,8 @@ For an editor at the version `0.2.0`, where `<editor>` is `intellij-plugin` or `
    a draft release is created on the commit of the run, with the section of the changelog as its notes.
    For the IntelliJ plugin, the workflow `intellij-plugin-screenshots.yml` first takes two screenshots of the XDL
    editor on a macOS runner, and they are assets of the draft. They are the pictures for the page of the plugin.
+   To see the pictures of a branch with no release, run that workflow on the branch from the Actions tab. They are the
+   artifact `intellij-plugin-screenshots` of the run.
 4. Review the draft on the releases page, and publish it. The tag is created at publication, on the commit of the run.
 5. On the branch, commit the next version, `0.3.0-SNAPSHOT`, with a new `## Unreleased` section in the changelog. The
    commit message is `chore(<editor>): begin 0.3.0-SNAPSHOT`, with no body.

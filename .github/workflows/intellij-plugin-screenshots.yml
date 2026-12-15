@@ -1,6 +1,5 @@
-# Takes the screenshots of the IntelliJ plugin for a release, and uploads them as a workflow artifact. They show the XDL
-# editor on a sample build, in its layout "Text" and in its layout "Text and Visual Editor"
-# (`docs/specs/visual-editor-ux.md` §2).
+# Takes the screenshots of the IntelliJ plugin, and uploads them as a workflow artifact. They show the XDL editor on a
+# sample build, in its layout "Text" and in its layout "Text and Visual Editor" (`docs/specs/visual-editor-ux.md` §2).
 
 name: intellij-plugin-screenshots
 
@@ -10,11 +9,8 @@ on:
     secrets:
       XDL_SAMPLE_BUILD_READ_TOKEN:
         required: true
-  # TODO: Remove this trigger before the merge to `main`. Today each push to the branch that develops the workflow runs
-  # it.
-  push:
-    branches:
-      - sigushkin/intellij-release-screenshots
+  # A maintainer runs this workflow by hand on a branch, to see the screenshots with no release.
+  workflow_dispatch:
 
 permissions:
   contents: read

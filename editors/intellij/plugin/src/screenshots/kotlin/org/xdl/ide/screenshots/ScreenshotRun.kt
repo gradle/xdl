@@ -268,7 +268,7 @@ internal class ScreenshotRun : ProjectActivity {
          * main toolbar. The module `intellij.platform.trialPromotion.idesWithFreeTier` of IntelliJ registers it.
          */
         const val TRIAL_WIDGET_ACTION = "TrialStateWidget"
-        val BACKGROUND_PROCESSES_TIMEOUT = 10.minutes
+        val BACKGROUND_PROCESSES_TIMEOUT = 30.minutes
         val MODEL_TIMEOUT = 2.minutes
         val FOCUS_TIMEOUT = 30.seconds
         /**

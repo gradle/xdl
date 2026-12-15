@@ -253,7 +253,7 @@ val captureScreenshots by intellijPlatformTesting.runIde.registering {
         outputs.dir(pictures)
         // The timeout includes the wait of `ScreenshotRun` for the background processes of the IDE, which is at most
         // its `BACKGROUND_PROCESSES_TIMEOUT`.
-        timeout = Duration.ofMinutes(25)
+        timeout = Duration.ofMinutes(45)
         // A picture or a failure file of an earlier run would pass or fail the checks of `doLast`.
         doFirst {
             pictures.get().asFile.deleteRecursively()

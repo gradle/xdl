@@ -25,8 +25,6 @@ jobs:
       # grants.
       id-token: write
     uses: ./.github/workflows/intellij-plugin-screenshots.yml
-    secrets:
-      XDL_SAMPLE_BUILD_READ_TOKEN: ${{ secrets.XDL_SAMPLE_BUILD_READ_TOKEN }}
 
   # Gradle takes the two JDKs of the plugin build through `fromEnv` (`docs/specs/intellij-lsp4ij-plugin.md` §6).
   release:

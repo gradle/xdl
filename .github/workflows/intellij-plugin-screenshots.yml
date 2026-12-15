@@ -6,9 +6,6 @@ name: intellij-plugin-screenshots
 on:
   # `release-intellij-plugin.yml` calls this workflow.
   workflow_call:
-    secrets:
-      XDL_SAMPLE_BUILD_READ_TOKEN:
-        required: true
   # A maintainer runs this workflow by hand on a branch, to see the screenshots with no release.
   workflow_dispatch:
 
@@ -69,20 +66,10 @@ jobs:
 
       # Deliberate: the clone is in `$HOME/acme-store`, and not under the workspace of the job, so that the Project tool
       # window shows a short path.
-      #
-      # The repository secret `XDL_SAMPLE_BUILD_READ_TOKEN` is a read token for gradle/xdl-sample-build, which is an
-      # internal repository.
-      #
-      # TODO: Clone with no token when gradle/xdl-sample-build is public.
       - name: Check out the sample build
-        env:
-          GH_TOKEN: ${{ secrets.XDL_SAMPLE_BUILD_READ_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The repository has no secret XDL_SAMPLE_BUILD_READ_TOKEN."
-            exit 1
-          fi
-          gh repo clone gradle/xdl-sample-build "$HOME/acme-store" -- --depth 1 --branch "$SAMPLE_TAG"
+        run: >
+          git clone --depth 1 --branch "$SAMPLE_TAG"
+          https://github.com/gradle/xdl-sample-build.git "$HOME/acme-store"
 
       # `xdl-gradle-sync` writes the manifest that the language server reads (`docs/specs/multiverse-manifest.md`). The
       # IDE does not run it.

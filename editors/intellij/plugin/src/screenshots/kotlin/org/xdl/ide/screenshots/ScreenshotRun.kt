@@ -22,17 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.awt.Component
 import java.awt.Desktop
 import java.awt.Frame
-import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
-import java.awt.event.KeyEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.JFrame
-import javax.swing.SwingUtilities
-import org.xdl.ide.visual.VisualEditorState
 import org.xdl.ide.visual.XdlVisualEditor
 import xdl.editor.model.Node
 import xdl.editor.model.NodeState
@@ -99,13 +94,33 @@ internal class ScreenshotRun : ProjectActivity {
         awaitBackgroundProcesses(project)
 
         show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR)
+        activate(frame)
         WindowCapture.capture(frame, directory, "text-editor")
         // The second picture shows the text and the Visual side, side by side. The Project tool window would leave them
         // less width.
         withContext(Dispatchers.EDT) { ToolWindowManager.getInstance(project).getToolWindow(PROJECT_TOOL_WINDOW)?.hide() }
         show(project, editor, TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
         collapseEmptyRows(editor)
+        activate(frame)
         WindowCapture.capture(frame, directory, "visual-editor")
+    }
+
+    /**
+     * Makes [frame] the active window, and waits until it is. An inactive macOS window has grey buttons in its title
+     * bar, which a picture would show. On a macOS runner that GitHub hosts, the IDE window is not always the active
+     * window. This function fails when [frame] is not the active window after [ACTIVE_TIMEOUT].
+     */
+    private suspend fun activate(frame: JFrame) {
+        withTimeoutOrNull(ACTIVE_TIMEOUT) {
+            while (!withContext(Dispatchers.EDT) { frame.isActive }) {
+                withContext(Dispatchers.EDT) {
+                    val desktop = Desktop.getDesktop()
+                    if (desktop.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) desktop.requestForeground(true)
+                    frame.toFront()
+                }
+                delay(1.seconds)
+            }
+        } ?: error("The window of the IDE is not the active window after $ACTIVE_TIMEOUT.")
     }
 
     private suspend fun resize(frame: JFrame, width: Int, height: Int) = withContext(Dispatchers.EDT) {
@@ -151,13 +166,12 @@ internal class ScreenshotRun : ProjectActivity {
     }
 
     /**
-     * Closes each outermost row of the Visual side of [editor] that has children, when no row under it, at any depth,
-     * is set. A row is not set when its state is [NodeState.NOT_SET], or [NodeState.AVAILABLE] for an extension that
-     * the file does not use. Every row is open at first, and the rows under such a row would fill the picture with
-     * rows that say "not set". It then scrolls the tree to its top.
+     * Closes each outermost row of the Visual side of [editor] that has children, when the file sets no row under it,
+     * at any depth. The file does not set a row whose state is one of [UNSET_STATES]. Every row is open at first, and
+     * the rows under such a row would fill the picture with rows that the file does not set.
      *
      * Deliberate: it closes such a row also when the file sets the row, and does not leave it open. Under a map entry
-     * that the file sets to `{}`, every row says "not set".
+     * that the file sets to `{}`, the file sets no row.
      */
     private suspend fun collapseEmptyRows(editor: TextEditorWithPreview) {
         val visual = editor.previewEditor as? XdlVisualEditor ?: error("The editor has no Visual side.")
@@ -171,62 +185,17 @@ internal class ScreenshotRun : ProjectActivity {
         } ?: error("The Visual side has no model after $MODEL_TIMEOUT.")
         val blocks = buildList {
             fun unset(node: Node): Boolean =
-                (node.state == NodeState.NOT_SET || node.state == NodeState.AVAILABLE) && node.children.all(::unset)
+                node.state in UNSET_STATES && node.children.all(::unset)
             fun walk(node: Node) {
                 val empty = node.children.isNotEmpty() && node.children.all(::unset)
                 if (empty) add(node.id) else node.children.forEach(::walk)
             }
             walk(root)
         }
-        // Deliberate: this loop closes a row with the Left key, as a user does (`docs/specs/visual-editor-ux.md` §3a),
-        // and not with a call to the Visual side. The Visual side keeps which rows are open in its Compose tree, and
-        // no declaration of it changes them.
-        for (id in blocks) pressOnRow(visual, id, KeyEvent.VK_LEFT)
-        // Home moves to the first row, which scrolls the tree to its top for the picture.
-        pressOnRow(visual, root.id, KeyEvent.VK_HOME)
-    }
-
-    /** Presses and releases the key [keyCode] on the row [id] of [visual]. It selects that row first. */
-    private suspend fun pressOnRow(visual: XdlVisualEditor, id: String, keyCode: Int) {
-        // The selected row is the row that gets the keyboard focus; see `XdlVisualEditor.focusTree`.
-        withContext(Dispatchers.EDT) {
-            visual.setState(VisualEditorState(id))
-            visual.focusTree()
-        }
-        val owner = withTimeoutOrNull(FOCUS_TIMEOUT) {
-            var owner: Component? = null
-            while (owner == null) {
-                // TODO: Wait until Compose has given the row the focus, and not for a fixed time. Today the loop checks
-                // only the focus owner of `KeyboardFocusManager`, so the key can go to the tree before the row has the
-                // focus.
-                delay(400.milliseconds)
-                owner = withContext(Dispatchers.EDT) {
-                    val current = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
-                    if (current != null && SwingUtilities.isDescendingFrom(current, visual.component)) {
-                        current
-                    } else {
-                        // On a macOS runner that GitHub hosts, the IDE is not always the foreground application.
-                        // `KeyboardFocusManager` then reports no focus owner.
-                        val desktop = Desktop.getDesktop()
-                        if (desktop.isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) desktop.requestForeground(true)
-                        visual.focusTree()
-                        null
-                    }
-                }
-            }
-            owner
-        } ?: error("The Visual side did not get the keyboard focus within $FOCUS_TIMEOUT.")
-        withContext(Dispatchers.EDT) {
-            // Deliberate: this loop dispatches the key events to the focus owner inside the IDE process, and not with
-            // `java.awt.Robot`. On macOS, `Robot` sends a key only with the Accessibility permission. A workflow cannot
-            // grant that permission on a runner that GitHub hosts.
-            for (type in listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED)) {
-                owner.dispatchEvent(KeyEvent(owner, type, System.currentTimeMillis(), 0, keyCode, KeyEvent.CHAR_UNDEFINED))
-            }
-        }
-        // TODO: Wait until Compose has drawn the result of the key, and not for a fixed time. Today the next key or the
-        // picture can come before the tree has changed.
-        delay(300.milliseconds)
+        withContext(Dispatchers.EDT) { visual.closeRows(blocks.toSet()) }
+        // TODO: Wait until Compose has drawn the closed rows, and not for a fixed time. Today the wait is
+        // `LAYOUT_SECONDS`, so the picture can show rows that the tree has not closed yet.
+        delay(required(LAYOUT_SECONDS).toInt().seconds)
     }
 
     /**
@@ -270,7 +239,15 @@ internal class ScreenshotRun : ProjectActivity {
         const val TRIAL_WIDGET_ACTION = "TrialStateWidget"
         val BACKGROUND_PROCESSES_TIMEOUT = 30.minutes
         val MODEL_TIMEOUT = 2.minutes
-        val FOCUS_TIMEOUT = 30.seconds
+        /**
+         * The states of a row that the file does not set (`docs/specs/visual-editor-model.md` §4).
+         *
+         * Deliberate: [NodeState.INHERITED] is among them, and does not count as set. A block that the file does not
+         * set can have children that show a default of the schema. Counted as set, such a child would keep the block
+         * open.
+         */
+        val UNSET_STATES =setOf(NodeState.NOT_SET, NodeState.AVAILABLE, NodeState.INHERITED)
+        val ACTIVE_TIMEOUT = 30.seconds
         /**
          * The id of the advanced setting of the server path, a copy of `SERVER_PATH_SETTING` in
          * `XdlServerConnectionProvider`.

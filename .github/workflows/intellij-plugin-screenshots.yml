@@ -8,6 +8,8 @@ on:
   workflow_call:
   # A maintainer runs this workflow by hand on a branch, to see the screenshots with no release.
   workflow_dispatch:
+  push:
+    branches: [sigushkin/intellij-screenshots-check]
 
 permissions:
   contents: read
@@ -50,6 +52,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           develocity-access-key: ${{ env.DEVELOCITY_ACCESS_KEY }}
+          cache-read-only: false
+          gradle-home-cache-excludes: |
+            caches/modules-2/files-2.1/idea
+            caches/*/transforms
+
+      - name: Restore the indexes of the IDE
+        uses: actions/cache@v6
+        with:
+          path: |
+            editors/intellij/plugin/.intellijPlatform/sandbox/xdl-intellij/*/system_captureScreenshots/caches
+            editors/intellij/plugin/.intellijPlatform/sandbox/xdl-intellij/*/system_captureScreenshots/index
+          key: intellij-indexes-${{ runner.os }}-${{ runner.arch }}-${{ env.SAMPLE_TAG }}-${{ hashFiles('editors/intellij/plugin/gradle.properties', 'editors/intellij/plugin/build.gradle.kts') }}
 
       # The display of the runner starts at 1024x768, smaller than the window that `captureScreenshots` captures.
       # 1920x1080 is the largest mode of the display.
@@ -86,6 +100,12 @@ jobs:
           -PxdlScreenshotsProject="$SAMPLE_DIR" -PxdlScreenshotsFile="$SAMPLE_FILE"
           -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_AARCH64,JAVA_HOME_25_AARCH64
           --no-daemon --stacktrace
+
+      - name: Show the sizes
+        if: always()
+        run: |
+          du -sh editors/intellij/plugin/.intellijPlatform/sandbox/xdl-intellij/*/system_captureScreenshots/* | sort -h | tail -8
+          du -sh ~/.gradle/caches/modules-2/files-2.1/idea ~/.gradle/caches/*/transforms ~/.gradle/caches/modules-2 ~/.gradle/wrapper || true
 
       - name: Upload the screenshots
         uses: actions/upload-artifact@v7

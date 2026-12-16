@@ -120,6 +120,8 @@ class XdlLanguageServer(
         )
         val eagerDiagnostics = readBooleanOption(params.initializationOptions, "eagerDiagnostics", default = false)
         coordinator.setEagerDiagnostics(eagerDiagnostics)
+        val syncMayBeStale = readBooleanOption(params.initializationOptions, SyncStaleness.OPTION, default = false)
+        coordinator.setSyncMayBeStaleNotification(syncMayBeStale)
         val provenanceOptions = readNestedOption(params.initializationOptions, "provenance")
         val compositionCodeLensEnabled = readBooleanOption(provenanceOptions, "codeLens")
         coordinator.setCompositionCodeLensEnabled(compositionCodeLensEnabled)
@@ -131,6 +133,7 @@ class XdlLanguageServer(
         logger.info(
             "init: semanticTokens=$semanticTokensEnabled, " +
                 "eagerDiagnostics=$eagerDiagnostics, " +
+                "syncMayBeStale=$syncMayBeStale, " +
                 "inlayHints=${formatInlayHintClasses(inlayHintClasses)}" +
                 formatInlayHintDetails(inlayHintPreserveLocations, inlayHintTooltipFormat) + ", " +
                 "provenance.codeLens=$compositionCodeLensEnabled, " +

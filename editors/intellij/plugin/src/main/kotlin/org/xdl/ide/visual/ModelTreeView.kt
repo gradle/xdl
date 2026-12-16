@@ -98,7 +98,6 @@ import org.jetbrains.jewel.ui.Outline
 import org.jetbrains.jewel.ui.component.Divider
 import org.jetbrains.jewel.ui.component.Icon
 import org.jetbrains.jewel.ui.component.IconButton
-import org.jetbrains.jewel.ui.component.PopupMenu
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
 import org.jetbrains.jewel.ui.component.ToggleableIconButton
@@ -766,7 +765,7 @@ private fun findStepKey(event: KeyEvent): Boolean? = when {
 internal enum class FindRequest { OPEN, NEXT, PREVIOUS, FOCUS }
 
 /** The search highlight's two looks, from the editor's colors: every match, and the current one. */
-private class FindStyle(val other: SpanStyle, val current: SpanStyle)
+internal class FindStyle(val other: SpanStyle, val current: SpanStyle)
 
 /**
  * The search colors of the editor, so that a match here looks like a match in the text. Every match
@@ -774,7 +773,7 @@ private class FindStyle(val other: SpanStyle, val current: SpanStyle)
  * selects it.
  */
 @Composable
-private fun rememberFindStyle(): FindStyle {
+internal fun rememberFindStyle(): FindStyle {
     val dark = JewelTheme.isDark
     return remember(dark) {
         val scheme = EditorColorsManager.getInstance().globalScheme
@@ -792,7 +791,7 @@ private fun rememberFindStyle(): FindStyle {
 }
 
 /** [text] with [style] over [ranges]. */
-private fun highlighted(text: String, ranges: List<IntRange>, style: SpanStyle): AnnotatedString = buildAnnotatedString {
+internal fun highlighted(text: String, ranges: List<IntRange>, style: SpanStyle): AnnotatedString = buildAnnotatedString {
     append(text)
     ranges.forEach { addStyle(style, it.first, it.last + 1) }
 }
@@ -889,11 +888,9 @@ private fun Toolbar(
             Tooltip(tooltip = { Text("Filter: ${filter.label}") }) {
                 IconButton(onClick = { menu = !menu }) { Icon(AllIconsKeys.General.Filter, contentDescription = "Filter") }
             }
-            if (menu) PopupMenu(onDismissRequest = { menu = false; true }, horizontalAlignment = Alignment.Start) {
-                ModelRows.Filter.entries.forEach { f ->
-                    selectableItem(selected = f == filter, onClick = { onFilter(f); menu = false }) { Text(f.label) }
-                }
-            }
+            if (menu) PickerMenu(ModelRows.Filter.entries.map { f ->
+                PickerSearch.Item(PickerChoice({ onFilter(f) }) { ranges -> PickerText(f.label, ranges) }, f.label, current = f == filter)
+            }, onDismiss = { menu = false })
         }
         if (filter != ModelRows.Filter.ALL) Text(filter.label, color = colors.info, maxLines = 1)
     }

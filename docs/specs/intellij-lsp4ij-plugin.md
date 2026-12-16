@@ -206,7 +206,7 @@ The plugin starts one of four servers, by the rule that the editors of the repos
 
 Two rules of `docs/specs/intellij-agent-integration.md` add to this order. A Gradle home whose
 start script of the server is not executable sends the plugin to the wrapper of step 3, whose
-answer sets the permission (§1.2 there). After a Gradle sync that ends with success, the plugin
+answer sets the permission (§1.2 there). After a Gradle sync that ends with success or with a failure, the plugin
 runs the rule again, and restarts the server when its program changed (§3 there).
 
 - **Trust.** Steps 2 and 3 run a program that the repository chooses: the wrapper, and the

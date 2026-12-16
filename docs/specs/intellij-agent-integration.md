@@ -25,8 +25,10 @@ formats agree (`docs/specs/server-discovery.md` §2).
 
 The tools directory of a project is the `tools` directory of the Gradle home that
 `XdlServerDiscovery` found for the running server (`Choice.gradleHome`,
-`docs/specs/intellij-lsp4ij-plugin.md` §4.2). A project has no tools directory when the source of
-its server is the setting or the bundled server.
+`docs/specs/intellij-lsp4ij-plugin.md` §4.2). When the source of the server is the setting or the
+bundled server, the tools directory is the `tools` of the first linked build's Gradle home that
+holds a server. The setting chooses the server only, and the other tools stay those of the build's
+Gradle. A project that is not trusted has no tools directory.
 
 ### 1.2 A distribution that the wrapper installed
 
@@ -56,9 +58,8 @@ feature of this document reads the service, and runs no discovery of its own. Th
 its value from a discovery: at a start of the server, and after a Gradle sync (§3).
 
 Before the first discovery, the service runs none, since a discovery can run a wrapper and block.
-For a trusted project with no server setting, the tools directory is then the `tools` of the first
-linked build's Gradle home that holds a server. A terminal that opens before an XDL file then has
-its environment (§4).
+The tools directory is then also the `tools` of the first linked build's Gradle home that holds a
+server (§1.1). A terminal that opens before an XDL file then has its environment (§4).
 
 The linked builds of a project can have different Gradle versions. A run for one build (§5) takes
 the tools directory of that build's own Gradle home (`XdlTools.toolsDirOf`), and a build whose
@@ -70,9 +71,10 @@ Gradle home has no `xdl-gradle-sync` gets no run.
 |---|---|---|---|
 | Not trusted | bundled | none | not written by the plugin |
 | Trusted, no Gradle build | bundled | none | not applicable |
-| Trusted, Gradle without XDL tools | bundled, with the balloon of `intellij-lsp4ij-plugin.md` §4.2 | none | not written by the plugin |
-| Trusted, before the first Gradle sync | of the wrapper's answer, or bundled | of the wrapper's answer, or none | absent or old |
+| Trusted, no Gradle with XDL tools | bundled, with the balloon of `intellij-lsp4ij-plugin.md` §4.2 | none | not written by the plugin |
+| Trusted, before the first Gradle sync | of the wrapper's answer, or bundled | of the wrapper's answer, or of a linked build's Gradle home (§1.1), or none | absent or old |
 | Trusted, after a Gradle sync | of the linked build's Gradle home | of that Gradle home | current (§5) |
+| Trusted, with the server setting | of the setting | of a linked build's Gradle home (§1.1), or none | as without the setting |
 
 In a state with no tools directory, the plugin sets no terminal environment (§4), runs no sync (§5)
 and gives only the base skill (§6).
@@ -82,7 +84,10 @@ and gives only the base skill (§6).
 Today the choice of the server holds until the next start of the server. A Gradle sync that
 downloads the distribution, or that follows a change of the Gradle version, does not change it.
 
-When a Gradle sync of a linked build ends with success, the plugin does these steps in this order:
+When a Gradle sync of a linked build ends, with success or with a failure, the plugin does these
+steps in this order. A failed Gradle sync gets them too, since it can fail for the very reason
+that the schemas are old: an XDL file of the build is then wrong by the schemas that the server
+still reads. A cancelled Gradle sync gets none.
 
 1. It runs the discovery again, also when the server did not start yet, so that the sync, the
    terminal and the skills have the tools directory. The Gradle home is known now, so the discovery
@@ -101,8 +106,8 @@ the discovery also gives when a wrapper fails.
 
 The plugin listens for the end of a sync in `xdl-gradle.xml`, which the platform loads only where
 the Gradle plugin is installed. The listener is an `ExternalSystemTaskNotificationListener`
-(`XdlGradleSyncListener`), which takes the success of a task of the type `RESOLVE_PROJECT` of the
-Gradle system.
+(`XdlGradleSyncListener`), which takes the success and the failure of a task of the type `RESOLVE_PROJECT`
+of the Gradle system.
 
 ## 4. The terminal environment
 
@@ -148,7 +153,7 @@ last line of its output, with an action that opens the full output.
 
 ### 5.2 When the plugin runs it
 
-- After each Gradle sync that ends with success (§3), for the build of that sync.
+- After each Gradle sync that ends with success or with a failure (§3), for the build of that sync.
 - When the user starts the action **Sync Schemas** of the Tools | XDL menu, for each linked build.
   This run shows a
   balloon at a success too.
@@ -173,6 +178,10 @@ the notification, the IDE shows its icon that loads the changes of a build, as i
 edit of a `settings.gradle.kts`, and the plugin shows no message (`XdlStaleSync`). When the user
 takes the offer, the plugin starts the Gradle sync of the build, which ends with the run of §5.1. A
 Gradle sync that the user starts another way withdraws the offer too.
+
+A server that does not know the option still sends its warning, and the IDE then shows the warning
+and makes no offer. The server of a Gradle distribution that is older than the option is such a
+server.
 
 The offer is an entry of the plugin in the reload tracker of the IDE (`XdlSchemasReload`, with
 `ExternalSystemProjectTracker` and `ExternalSystemProjectAware`), one for each linked build that
@@ -312,11 +321,12 @@ Not verified, and open:
   2026-12-03: the run of §5.1 after a Gradle sync and from the action, and the wrapper step of §1.2.
   The code was not run in an IDE since. The tests cover the rules apart from the IDE
   (`GradleSyncIntegrationTest`, `XdlServerDiscoveryTest`), and no test runs the steps in an IDE.
-- Not seen in any run of an IDE with a window: the environment of §4 in a shell, the balloon of a
-  failed run (§5.1), the restart of the server (§3), and the icon of §5.3. `XdlSchemasReloadTest`
-  checks the offer of §5.3 in the headless IDE of the tests: a mark shows the offer and starts no
-  reload, and a reload withdraws it. The text and the place of the icon for the system `XDL` were
-  not seen.
+- Seen in the sandbox IDE (IntelliJ IDEA 2026.2.3, macOS) with the Acme Store sample: the run after
+  a Gradle sync, the restart of the server (§3), and the offer of §5.3 with a server that knows the
+  option. Not seen in an IDE with a window: the environment of §4 in a shell, the balloon of a
+  failed run (§5.1), and the run after a Gradle sync that fails. `XdlSchemasReloadTest` checks the
+  offer of §5.3 in the headless IDE of the tests: a mark shows the offer and starts no reload, and
+  a reload withdraws it.
 - A project with builds of two Gradle versions (§1.3) was not run.
 - The extension points `bundledSkillsProvider` and `mcpToolset` were read as signatures in the jars
   of IntelliJ IDEA 2026.3. No code ran against them. They can be internal, and can change.

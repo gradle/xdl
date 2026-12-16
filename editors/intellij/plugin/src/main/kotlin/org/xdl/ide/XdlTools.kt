@@ -2,7 +2,6 @@ package org.xdl.ide
 
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.Service
-import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
 import java.nio.file.Files
@@ -41,10 +40,7 @@ class XdlTools(private val project: Project) {
     @Volatile
     private var started: Started? = null
 
-    /**
-     * The Gradle home of a discovery, or null when its server is not of a Gradle. The holder separates such a
-     * discovery from no discovery.
-     */
+    /** The Gradle home of a discovery, or null when its server is not of a Gradle. */
     private class Discovered(val gradleHome: Path?)
 
     @Volatile
@@ -69,19 +65,18 @@ class XdlTools(private val project: Project) {
 
     /**
      * The tools directory of the project, or null when it has none: the `tools` of the Gradle home of the last
-     * discovery, at a start of the server or after a Gradle sync.
+     * discovery, at a start of the server or after a Gradle sync. A project that is not trusted has none.
      *
-     * Deliberate: before the first discovery, it does not run the discovery, which can run a wrapper and block. For a
-     * trusted project with no server setting, it is then the tools directory of the first linked build's Gradle home
-     * that holds a server. A terminal that opens before an XDL file then gets its environment.
+     * Without that Gradle home, it is the `tools` of the first linked build's Gradle home that holds a server; see
+     * `docs/specs/intellij-agent-integration.md` §1.1. The project has no such Gradle home before the first
+     * discovery, and when the server of the last discovery is not of a Gradle.
+     *
+     * Deliberate: before the first discovery, it does not run the discovery, which can run a wrapper and block. With
+     * the Gradle home of a linked build, a terminal that opens before an XDL file gets its environment.
      */
     fun toolsDir(): XdlToolsDir? {
-        val known = discovered
-        if (known != null) {
-            return known.gradleHome?.let(::XdlToolsDir)
-        }
         if (!TrustedProjects.isProjectTrusted(project)) return null
-        if (!AdvancedSettings.getString(XdlServerConnectionProvider.SERVER_PATH_SETTING).isNullOrBlank()) return null
+        discovered?.gradleHome?.let { return XdlToolsDir(it) }
         return LinkedGradleBuilds.all(project).firstNotNullOfOrNull { build ->
             build.home()?.takeIf {
                 GradleToolsQuery.serverIn(it.resolve(XdlServerDiscovery.TOOLS_DIR), SystemInfo.isWindows) != null

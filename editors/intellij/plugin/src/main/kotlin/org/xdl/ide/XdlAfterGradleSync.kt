@@ -7,7 +7,7 @@ import com.redhat.devtools.lsp4ij.LanguageServerManager
 import com.redhat.devtools.lsp4ij.ServerStatus
 import java.nio.file.Path
 
-/** The steps of the plugin after a Gradle sync ends with success (`docs/specs/intellij-agent-integration.md` §3). */
+/** The steps of the plugin after a Gradle sync ends (`docs/specs/intellij-agent-integration.md` §3). */
 object XdlAfterGradleSync {
 
     private val LOG = Logger.getInstance(XdlAfterGradleSync::class.java)

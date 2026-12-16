@@ -123,8 +123,8 @@ one.
   *Initialization options*). After a Gradle sync, the plugin looks
   again, and restarts the server itself when the build's Gradle gives
   another one.
-- **The schemas of a Gradle build.** After each Gradle sync that ends
-  with success, the plugin runs `xdl-gradle-sync` of the project's
+- **The schemas of a Gradle build.** After each Gradle sync, also one
+  that fails, the plugin runs `xdl-gradle-sync` of the project's
   Gradle distribution for the build, as a background task, so that the
   server reads the schemas of the build as Gradle sees them. Tools |
   XDL | **Sync Schemas** runs it for every linked build. When the run
@@ -135,7 +135,8 @@ one.
   the schemas stale, the IDE shows its icon that loads the changes of
   the build, as for a `settings.gradle.kts`. The plugin then runs the
   Gradle sync and `xdl-gradle-sync`. The IDE does not start this by
-  itself. This needs a
+  itself. A server that is older than this report, such as the one of
+  an older Gradle distribution, still shows its warning. This needs a
   Gradle with XDL support, in a trusted project.
 - **The XDL tools in the terminal.** A new tab of the IDE terminal has
   `tools/bin` of the project's Gradle distribution at the end of its

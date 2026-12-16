@@ -38,7 +38,7 @@ public final class XdlSchemasReload implements Disposable {
      * <p>Deliberate: not the system of Gradle, {@code GradleConstants.SYSTEM_ID}. See
      * {@code docs/specs/intellij-agent-integration.md} §5.3.
      */
-    public static final ProjectSystemId SYSTEM_ID = new ProjectSystemId("XDL");
+    public static final ProjectSystemId SYSTEM_ID = new ProjectSystemId("XDL", "XDL");
 
     private final Project project;
 

@@ -572,6 +572,22 @@ checked. An **open** item is asked for and not built yet.
   preset writes out its values here. It is a button right of the picker while a preset is applied,
   not a menu item. Its icon is the bookmark of the preset struck through (the usual "off"), and it
   says that the value no longer follows the preset. **done**
+- **Presets inside a preset.** In the body of a preset, a record value and an extension take the
+  same picker. It offers every preset except the one being edited. A value or an activation that
+  applies a preset expands as it does anywhere else: the values of the referenced preset show as
+  inherited, with that preset as their source, beside what the body writes. Editing one of them
+  writes it into the body of the reference (`thermals hot { upToTemperature 35 }`), and Reset takes
+  it back to the bare reference. The body of a `[default]` rule offers no presets. **done**, not yet
+  checked in the test IDE
+- **A preset that a value only inherits** is named by its pickers, locked (the preset icon with the
+  lock), and has no Detach. A build file that applies `hotAndOften`, whose definition writes
+  `thermals hot { … }`, shows `thermals` as `hot` in its branch picker and its preset picker. The
+  value is not this file's, so detaching would have nothing to write; picking a preset applies one
+  here. A list element or map entry written as a preset's name is named the same way, since it takes
+  no preset op. The model gives the preset in `invokedPreset`, apart from `presetApplied`
+  (`visual-editor-model.md` §9). Both clients name it in the preset picker; the IntelliJ plugin also
+  names it in the branch picker, since the web pane's branch picker names no preset. **done**, not
+  yet checked in the test IDE
 
 ## 6. Adding, moving and removing
 
@@ -639,6 +655,16 @@ checked. An **open** item is asked for and not built yet.
 - **Moving:** Up and Down buttons move an element, and the selection follows it. **done** Drag to
   reorder. **open**
 - **Removing an item keeps its `//` comments**, since they can document a whole section. **done**
+- **No button for an edit that the planner refuses.** A row offers an action only where the planner
+  can make that edit in the row's state. **done**
+- **Override on a record** writes only the record, with its branch where needed: a `thermals`
+  inherited as `Heating` from a default becomes `thermals Heating {}`. A value whose definition
+  invokes a preset becomes that preset's reference, `thermals hot {}`, so the picker still names
+  `hot`, and what the definition wrote over the preset's values stays (`visual-editor-edits.md`
+  §2). The row is then written here, and its leaves stay inherited, still following the defaults or
+  the preset that give them; each has its own Override to pin its value. An inherited map entry
+  whose value is a record has Override too. Enter on such a row goes to Override. **done**, not yet
+  checked in the test IDE
 
 ## 7. Previewing lossy edits
 

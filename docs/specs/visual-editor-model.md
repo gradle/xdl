@@ -136,6 +136,7 @@ Node(
   activatedByPreset?, // the preset of that activation (§6)
   presets,       // the presets that apply at this node (§9)
   presetApplied?,// the preset that this node's written value invokes (§9)
+  invokedPreset?,// the preset that a value invokes where presetApplied cannot say so, read-only (§9)
 )
 ```
 
@@ -676,6 +677,7 @@ Node(…,
   presets,       // the presets that apply at this node: PresetChoice(name, displayName?, summary?,
                  //   head, headKind)
   presetApplied?,// the preset that this node's written value invokes (`res fast {}`, `fast {}`)
+  invokedPreset?,// the preset that a value invokes where presetApplied cannot say so, as a choice
 )
 PresetChoice(name, displayName?, summary?, head, headKind)
                  // head: the target's name as it is written in a config (a root's or an
@@ -729,18 +731,43 @@ to:
   whose head is that extension. Such an extension node's `written` is the invocation, so
   `deactivate` deletes it as it deletes a plain activation.
 
+`invokedPreset` names the preset that a value invokes where `presetApplied` cannot, as the choice
+that a picker shows. It is read-only: the value is not this document's invocation, so no preset op
+acts on it, and `clearPreset` refuses it (`visual-editor-edits.md` §9). The two fields are never set
+together. It is set:
+
+- on an `INHERITED` `PROPERTY` whose value is written, where it is defined, as a record-headed
+  preset's name. A build file that applies `hotAndOften`, whose definition writes
+  `thermals hot { allowExceedingBy 2 }`, shows `thermals` invoking `hot`. The value's provenance gives
+  the document and the span of the assignment that defines it, and the model reads the head written
+  there: `hot`, or `veryHot` for `thermals veryHot {}` where `veryHot` refines `hot`. It reads the
+  value's leaves for none of this, so the name holds when the definition overrides every leaf that
+  the preset gives. The assignment is read in the rules of the contributions that the preset table
+  was composed from, which the caller passes (`presetSources`), when the definition is in one of
+  their documents, and otherwise in this document's own text. Without the contributions of another
+  document, as for a plugin's own descriptor, whose declared plugins' descriptors the server does
+  not keep, a value defined there names no preset. A value inherited in a preset's body (§8.3) is
+  read the same way;
+- on a list element or map entry, and on an op payload item in a rule body, written as a preset's
+  name. These are not invocation positions of `presetApplied` (see the decisions above). A payload
+  item that the language refuses there names none.
+
+An extension that a preset activates names it in `activatedBy` (§6), so `invokedPreset` is never set
+on an extension.
+
 The `displayName` and `summary` come from the preset's own `///` docs, the doc of the
 definition-site anchor (`presets-spec.md` §13). They are split by the heading rule of §3.
 
 The dump (§7) prints these fields:
 
 - `  applies '<name>'` on the line of a node with `presetApplied`, after its source;
+- `  invokes '<name>'` on the line of a node with `invokedPreset`, at the same place;
 - a node's presets as an indented line `  presets: <name> "<display name>", …` after its summary;
 - the model's root presets as a last line `root presets: <name> "<display name>", …`.
 
 On the wire (`EditorModelJson`, §3), a choice is `{"name", "displayName"?, "summary"?, "head",
 "headKind"}`, under a node's `presets` and under the model's `rootPresets`. `presetApplied` is a
-string. `activatedByPreset` is an array of one choice (§6).
+string. `activatedByPreset` is an array of one choice (§6), and so is `invokedPreset`.
 
 ## 10. Available extensions show their schema
 

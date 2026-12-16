@@ -79,13 +79,16 @@ internal class EditSession(
      */
     fun model(): EditorModel {
         val p = parse("config", text)
-        return EditorModelBuilder.build(registry, p.file, p.sourceMap, evaluate(p.file, p.sourceMap), index, presets = presets())
+        return EditorModelBuilder.build(registry, p.file, p.sourceMap, evaluate(p.file, p.sourceMap), index, presets = presets(), presetSources = contributions)
     }
 
     fun node(id: String): Node? = model().root?.let { EditPlanner.find(it, id) }
 
+    /** The evaluation of the current text, with the hosts' defaults and the text's own. */
+    fun evaluation(): EvaluationResult = parse("config", text).let { evaluate(it.file, it.sourceMap) }
+
     /** The plan of [op] against [text], not applied. */
-    fun plan(op: EditOp): EditPlan = EditPlanner.plan(registry, text, op, ::evaluate, index, presets())
+    fun plan(op: EditOp): EditPlan = EditPlanner.plan(registry, text, op, ::evaluate, index, presets(), contributions)
 
     /**
      * The plan of [op]. Applies its edits to [text] and adds it to [applied]. Fails the test when the planner

@@ -952,15 +952,16 @@ internal class VisualPane(
     /**
      * The presets of a record value, of an extension or of the root. A button names the applied one,
      * or "Choose preset…", and opens them as a menu. While a preset is applied, the button that
-     * detaches it is beside it. An activation made by a bundle shows its preset as locked. The picker
-     * then names it, and offers only the presets that still apply here.
+     * detaches it is beside it. An activation made by a bundle shows its preset as locked, and so does
+     * a node with a [Node.invokedPreset]. The picker then names it, and offers only the presets that
+     * still apply here.
      */
     private fun presetPicker(node: Node, presets: List<PresetChoice>, rootPreset: String?): HTMLElement {
         val box = span("pg-vpresets")
         val (applied, locked) = NodeEdits.shownPreset(node, presets) ?: (null to false)
         val picker = dropdown(applied ?: "Choose preset…", focusKey(node.id, "preset"), "${ModelRows.title(node)} preset")
         if (applied != null) picker.insertBefore(icon(if (locked) "preset_locked" else "preset", if (locked) "Preset applied elsewhere" else "Preset"), picker.firstChild)
-        choiceTip(picker, note = if (locked) NodeEdits.activationNote(node, rootPreset) else null) { NodeEdits.shownPresetDocs(node, presets) }
+        choiceTip(picker, note = if (!locked) null else NodeEdits.invokedNote(node).takeIf { node.activatedByPreset == null } ?: NodeEdits.activationNote(node, rootPreset)) { NodeEdits.shownPresetDocs(node, presets) }
         val offered = presets.filter { it.name != node.activatedByPreset?.name }
         picker.disabled = locked && offered.isEmpty()
         picker.addEventListener("click", { showMenu(picker, presetItems(node, offered, divider = false)) })

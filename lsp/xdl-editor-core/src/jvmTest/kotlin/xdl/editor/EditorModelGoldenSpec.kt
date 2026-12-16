@@ -75,6 +75,8 @@ class EditorModelGoldenSpec : FunSpec({
                         defaultsErrors = resolution.environment.errors.filter { it.documentName == CONFIG_DOCUMENT },
                         presets = resolution.presets,
                         defaultsWarnings = resolution.environment.warnings.filter { it.documentName == CONFIG_DOCUMENT },
+                        // The contributions of the hosts. The builder reads the rules of the config from its text.
+                        presetSources = contributions,
                     )
                     val dump = EditorModelDump.render(model)
                     if (REGEN) regenerate(File("src/jvmTest/resources/editor-scenarios", scenarioFile.name), case.getValue("name"), dump)

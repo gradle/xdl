@@ -45,11 +45,24 @@ internal class PresetEdits(private val p: EditPlanner.Planning) {
     private val node get() = p.node
     private val id get() = p.id
 
-    fun apply(name: String): Step = when (node.kind) {
-        NodeKind.ROOT -> applyRoot(name)
-        NodeKind.PROPERTY -> applyValue(name)
-        NodeKind.EXTENSION -> applyActivation(name)
-        else -> refuse("applyPreset applies to the root, a property or an extension; '$id' is ${article(node.kind)}")
+    fun apply(name: String): Step {
+        if (node.kind != NodeKind.ROOT && inDefaultsRule()) refuse("'$id' is in a defaults rule; only a preset's body may name another preset")
+        return when (node.kind) {
+            NodeKind.ROOT -> applyRoot(name)
+            NodeKind.PROPERTY -> applyValue(name)
+            NodeKind.EXTENSION -> applyActivation(name)
+            else -> refuse("applyPreset applies to the root, a property or an extension; '$id' is ${article(node.kind)}")
+        }
+    }
+
+    /**
+     * Whether the node lies in a rule of a `[default]` slot, whose body references no preset
+     * (`docs/specs/presets-spec.md` §14).
+     */
+    private fun inDefaultsRule(): Boolean {
+        val root = p.before.indexed.model.root ?: return false
+        val slot = EditPlanner.ruleSlotOf(root, id)?.takeIf { it != id }?.let { find(root, it) } ?: return false
+        return slot.type.label.removeSuffix("?") == "[default]"
     }
 
     /**
@@ -61,6 +74,9 @@ internal class PresetEdits(private val p: EditPlanner.Planning) {
         if (node.kind != NodeKind.ROOT && node.kind != NodeKind.PROPERTY && node.kind != NodeKind.EXTENSION) {
             refuse("clearPreset applies to the root, a property or an extension; '$id' is ${article(node.kind)}")
         }
+        // The preset of `Node.invokedPreset` is not an invocation of this document
+        // (`docs/specs/visual-editor-model.md` §9). The document writes no head for `clearPreset` to turn back.
+        node.invokedPreset?.let { refuse("'$id' inherits preset '${it.name}' and writes nothing to detach; clear it where the value is written") }
         val applied = node.presetApplied ?: refuse("${where()} applies no preset")
         val head = plainHead()
         val plain = p.intermediateAnalysis(head.edit)

@@ -19,6 +19,7 @@ import xdl.editor.model.NodeState
 import xdl.editor.model.RootChoice
 import xdl.editor.model.Source
 import xdl.editor.model.SourceKind
+import xdl.defaults.Contribution
 import xdl.defaults.PresetTable
 import xdl.editor.model.TextEdit
 import xdl.eval.EffectiveComposedList
@@ -67,7 +68,10 @@ object EditPlanner {
      * [evaluate] evaluates a parsed document under the caller's universe and defaults. The planner calls it for
      * [text], for each text that it plans, and for the intermediate texts that some operations read
      * ([Planning.intermediateAnalysis]). The docs of [index] give the labels their display names. [presets] is the
-     * preset table that the document is evaluated against (`docs/specs/visual-editor-edits.md` §9).
+     * preset table that the document is evaluated against (`docs/specs/visual-editor-edits.md` §9). [presetSources]
+     * are the contributions of the other documents that [presets] was composed from; see [EditorModelBuilder.build].
+     * The builder reads the rules of the edited document from each text that the planner analyses, so the caller
+     * leaves them out.
      */
     fun plan(
         registry: SchemaRegistry,
@@ -76,10 +80,11 @@ object EditPlanner {
         evaluate: (ConfigFile, SourceMap) -> EvaluationResult,
         index: SchemaIndex? = null,
         presets: PresetTable = PresetTable.EMPTY,
+        presetSources: List<Contribution> = emptyList(),
     ): EditPlan {
-        val before = Analysis.of(registry, text, evaluate, index, presets) ?: return EditPlan.Refused("the document does not parse")
+        val before = Analysis.of(registry, text, evaluate, index, presets, presetSources) ?: return EditPlan.Refused("the document does not parse")
         val root = before.indexed.model.root
-            ?: return if (before.file.bodies.isEmpty()) start(registry, text, op, before, evaluate, index, presets)
+            ?: return if (before.file.bodies.isEmpty()) start(registry, text, op, before, evaluate, index, presets, presetSources)
             else EditPlan.Refused("the document has no definition to edit")
         // `switchRoot` acts on the root whatever node it names. Of the other ops, only the preset ops take the root,
         // whose id is `Node.ROOT_ID` (`docs/specs/visual-editor-edits.md` §9.1).
@@ -91,7 +96,7 @@ object EditPlanner {
         // (`docs/specs/visual-editor-model.md` §10 and §13).
         before.indexed.inactive[node.id]?.let { return EditPlan.Refused("activate '$it' to edit '${node.id}'") }
         before.indexed.unset[node.id]?.let { return EditPlan.Refused("add '$it' to edit '${node.id}'") }
-        val planning = Planning(registry, text, before, node, evaluate, index, presets, op.lineWidth ?: DEFAULT_LINE_WIDTH)
+        val planning = Planning(registry, text, before, node, evaluate, index, presets, op.lineWidth ?: DEFAULT_LINE_WIDTH, presetSources)
         val step = try {
             planning.plan(op)
         } catch (r: Refusal) {
@@ -100,13 +105,13 @@ object EditPlanner {
         val select = if (op.kind in REMOVES) afterRemove(root, node) else step.select ?: node.id
         val planned = EditPlan.Planned(step.label ?: "${op.kind.verb} ${node.displayName ?: node.name}", step.edits, select, step.dropped, step.added, step.retyped)
         val slot = ruleSlotOf(root, node.id)
-        val refusal = if (step.rootSwitch != null) checkRoot(registry, text, planned, before, step.rootSwitch, evaluate, index, presets)
+        val refusal = if (step.rootSwitch != null) checkRoot(registry, text, planned, before, step.rootSwitch, evaluate, index, presets, presetSources)
         else slot?.let { checkConfined(planning, it, planned) }
-            ?: check(registry, text, planned, before, node, step.promise, step.chain, step.containerCheck, evaluate, index, presets, slot)
+            ?: check(registry, text, planned, before, node, step.promise, step.chain, step.containerCheck, evaluate, index, presets, presetSources, slot)
         if (refusal == null && step.rootSwitch != null) {
             // A root switch writes no value for the new root's required properties
             // (`docs/specs/visual-editor-edits.md` §6.2). Its `added` names those still `MISSING` in the result.
-            val missing = Analysis.of(registry, apply(text, planned), evaluate, index, presets)?.indexed?.model?.root
+            val missing = Analysis.of(registry, apply(text, planned), evaluate, index, presets, presetSources)?.indexed?.model?.root
                 ?.children.orEmpty().filter { it.kind == NodeKind.PROPERTY && it.state == NodeState.MISSING }
             return planned.copy(added = missing.map { it.name }, addedLabels = missing.map { it.displayName ?: it.name }.ifEmpty { null })
         }
@@ -114,7 +119,7 @@ object EditPlanner {
         // what an edit adds.
         fun labelled(p: EditPlan.Planned): EditPlan.Planned {
             val added = p.added?.takeIf { it.isNotEmpty() } ?: return p
-            val scope = Analysis.of(registry, apply(text, p), evaluate, index, presets)?.indexed?.model?.root?.let { find(it, node.id) }
+            val scope = Analysis.of(registry, apply(text, p), evaluate, index, presets, presetSources)?.indexed?.model?.root?.let { find(it, node.id) }
             return p.copy(addedLabels = added.map { name -> scope?.children?.firstOrNull { it.name == name }?.displayName ?: name })
         }
         if (refusal == null) {
@@ -123,7 +128,7 @@ object EditPlanner {
             // plan when it passes the check.
             if (step.rootSwitch == null && slot == null) {
                 val unpinned = unpinBranches(text, root, node.id, planned)
-                if (unpinned != null && check(registry, text, unpinned, before, node, step.promise, step.chain, step.containerCheck, evaluate, index, presets, null) == null) {
+                if (unpinned != null && check(registry, text, unpinned, before, node, step.promise, step.chain, step.containerCheck, evaluate, index, presets, presetSources, null) == null) {
                     return labelled(unpinned)
                 }
             }
@@ -135,7 +140,7 @@ object EditPlanner {
         // when it passes the check.
         if (step.rootSwitch == null && slot == null) {
             val pinned = pinBranches(text, root, node.id, planned)
-            if (pinned != null && check(registry, text, pinned, before, node, step.promise, step.chain, step.containerCheck, evaluate, index, presets, null) == null) {
+            if (pinned != null && check(registry, text, pinned, before, node, step.promise, step.chain, step.containerCheck, evaluate, index, presets, presetSources, null) == null) {
                 return labelled(pinned)
             }
         }
@@ -158,6 +163,7 @@ object EditPlanner {
         evaluate: (ConfigFile, SourceMap) -> EvaluationResult,
         index: SchemaIndex?,
         presets: PresetTable,
+        presetSources: List<Contribution>,
     ): EditPlan {
         val model = before.indexed.model
         val head: String
@@ -188,7 +194,7 @@ object EditPlanner {
         val planned = EditPlan.Planned(label, listOf(edit), select = Node.ROOT_ID, dropped = emptyList())
         // The check of a start (`docs/specs/visual-editor-edits.md` §6.2). A document with no definition has no
         // nodes for the check of §4 to compare.
-        val analysis = Analysis.of(registry, apply(text, planned), evaluate, index, presets)
+        val analysis = Analysis.of(registry, apply(text, planned), evaluate, index, presets, presetSources)
         val after = analysis?.indexed?.model?.root
         if (target == null || analysis?.definition?.root !== target || after == null || after.presetApplied != preset) {
             return EditPlan.Refused("the planned start does not evaluate to '$head'")
@@ -270,13 +276,14 @@ object EditPlanner {
                 evaluate: (ConfigFile, SourceMap) -> EvaluationResult,
                 index: SchemaIndex?,
                 presets: PresetTable = PresetTable.EMPTY,
+                presetSources: List<Contribution> = emptyList(),
             ): Analysis? {
                 analysesRun++
                 val parsed = Parser.parse("edit", text) as? ParseResult.Valid ?: return null
                 val result = evaluate(parsed.file, parsed.sourceMap)
                 // The models of the planner take a rule's problem only from its head, with no errors of the defaults
                 // composition (`docs/specs/visual-editor-edits.md` §8.3).
-                return Analysis(parsed.file, result.definition, EditorModelBuilder.buildIndexed(registry, parsed.file, parsed.sourceMap, result, index, presets = presets))
+                return Analysis(parsed.file, result.definition, EditorModelBuilder.buildIndexed(registry, parsed.file, parsed.sourceMap, result, index, presets = presets, presetSources = presetSources))
             }
         }
     }
@@ -371,6 +378,8 @@ object EditPlanner {
          * client's, else [DEFAULT_LINE_WIDTH].
          */
         val lineWidth: Int = DEFAULT_LINE_WIDTH,
+        /** The contributions of the other documents that [presets] was composed from ([EditPlanner.plan]). */
+        val presetSources: List<Contribution> = emptyList(),
     ) {
         val anchors = before.indexed.anchors
         val id = node.id
@@ -463,7 +472,7 @@ object EditPlanner {
         /**
          * The analysis of an intermediate text, [text] with [edit] applied, which an operation reads before it plans.
          */
-        fun intermediateAnalysis(edit: TextEdit): Analysis? = Analysis.of(registry, apply(text, listOf(edit)), evaluate, index, presets)
+        fun intermediateAnalysis(edit: TextEdit): Analysis? = Analysis.of(registry, apply(text, listOf(edit)), evaluate, index, presets, presetSources)
 
         internal fun slot(op: String, kind: NodeKind): Anchor.Slot {
             if (node.kind != kind) refuse("$op applies to ${article(kind)}; '$id' is ${article(node.kind)}")
@@ -516,29 +525,65 @@ object EditPlanner {
                 if (member.written != null) refuse("'$id' is already written in this document")
                 if (node.state != NodeState.INHERITED) refuse("'$id' has no inherited value to override")
                 val value = member.value ?: refuse("'$id' has no value")
-                if (value is EffectiveRecord) refuse(recordInstead(id))
-                val literal = valueLiteral(value, member.type, registry) ?: refuse("the value of '$id' cannot be written as a literal")
-                return containers.writeEntry(member, literal, node.value)
+                val text = if (value is EffectiveRecord) recordText(value, member.type)
+                else valueLiteral(value, member.type, registry) ?: refuse("the value of '$id' cannot be written as a literal")
+                return containers.writeEntry(member, text, node.value)
             }
             val slot = slot("override", NodeKind.PROPERTY)
             if (slot.written != null) refuse("'$id' is already written in this document")
             if (node.state != NodeState.INHERITED) refuse("'$id' has no inherited value to override")
             val effective = slot.effective?.value
-            if (effective is EffectiveRecord) refuse(recordInstead(id))
-            val literal = (if (effective != null) literalOf(effective) else node.value)
+            if (effective is EffectiveRecord) presetForm(slot)?.let { return it }
+            val literal = if (effective is EffectiveRecord) recordText(effective, slot.property!!.type)
+            else (if (effective != null) literalOf(effective) else node.value)
                 ?: refuse("the value of '$id' cannot be written as a literal")
             return step(listOf(insertThrough(slot, id) { "${slot.name} $literal" }), Promise(setOf(NodeState.SET_HERE), node.value))
         }
 
         /**
-         * The reason of the refusal of an op that would copy a whole inherited record, which no op does. It names the
-         * op that does the work instead.
+         * The override of an inherited record whose definition invokes a preset ([Node.invokedPreset]), written as that
+         * preset's reference, as in `thermals hot {}` (`docs/specs/visual-editor-edits.md` §2). The value then still
+         * names the preset in this document. Null when the record invokes no preset, or when the model of the text
+         * with the reference differs in its [values]. [override] then writes the record as [recordText] gives it.
          *
-         * Deliberate: the reason names no property of the record. In the eval of the edit planner, an agent given one
-         * as an example wrote it too (`docs/specs/edit-planner-eval.md` §10.1). The user had not asked to change it.
+         * The reference invokes a preset that the definition already applies at this position, so the two compose
+         * (`docs/specs/presets-spec.md` §6.4).
+         *
+         * Deliberate: it compares the two models, and does not write the reference with no comparison. The preset is
+         * read from the text of the definition, and not from the presets that the evaluation applies at the position,
+         * so the planner does not assume that the two agree.
          */
-        private fun recordInstead(id: String): String =
-            "'$id' is a record; set only the properties the change needs, each as '$id.<property>'"
+        private fun presetForm(slot: Anchor.Slot): Step? {
+            val preset = node.invokedPreset?.name ?: return null
+            val edits = listOf(insertThrough(slot, id) { "${slot.name} $preset {}" })
+            val after = Analysis.of(registry, apply(text, edits), evaluate, index, presets, presetSources)
+                ?.indexed?.model?.root ?: return null
+            val root = before.indexed.model.root ?: return null
+            return if (values(after) == values(root)) step(edits, Promise(setOf(NodeState.SET_HERE), node.value)) else null
+        }
+
+        /**
+         * The text that `override` writes for an inherited [record] of the declared type [declared]
+         * (`docs/specs/visual-editor-edits.md` §2). It is an empty block, with the typed head of the record's branch
+         * where an empty block does not pick that branch (§6.2). By §2, the block changes no value of the effective
+         * definition, and the leaves of the record stay inherited.
+         */
+        private fun recordText(record: EffectiveRecord, declared: ResolvedType?): String =
+            typedHead(declared, record.type as? ResolvedRecord, emptySet(), registry) + "{}"
+
+        /**
+         * For each node under [root], by its id, what [presetForm] compares: the node's value, its branch, whether it
+         * is present and whether its contributions conflict. The source of a value is not among them, nor is a state
+         * that differs only by where the value comes from.
+         */
+        private fun values(root: Node): Map<String, List<Any?>> = buildMap {
+            fun walk(n: Node) {
+                val present = n.state != NodeState.NOT_SET && n.state != NodeState.MISSING && n.state != NodeState.AVAILABLE && n.state != NodeState.REMOVED
+                put(n.id, listOf(n.value, n.branch, present, n.state == NodeState.CONFLICT))
+                n.children.forEach(::walk)
+            }
+            walk(root)
+        }
 
         private fun reset(): Step {
             if (node.kind == NodeKind.ENTRY) return containers.resetEntry()
@@ -555,8 +600,10 @@ object EditPlanner {
             // record around it, and adding to a list or a map keeps what it inherits.
             //
             // Deliberate: the reason names `override` only for a type that is not a record, a list or a map. `override`
-            // copies the inherited value. In the eval of the edit planner, agents told to override a record, a list or
-            // a map copied inherited values into the document (`docs/specs/edit-planner-eval.md` §10.1).
+            // copies an inherited list or map. In the eval of the edit planner, agents told to override a list or a
+            // map copied inherited values into the document (`docs/specs/edit-planner-eval.md` §10.1). `override`
+            // writes an inherited record as an empty block (`recordText`), and a change to the record still sets its
+            // properties.
             if (node.state == NodeState.INHERITED) {
                 refuse(when (type) {
                     is ResolvedRecord -> "'$id' is an inherited record; set only the properties the change needs, each as '$id.<property>'"
@@ -1286,9 +1333,10 @@ object EditPlanner {
         evaluate: (ConfigFile, SourceMap) -> EvaluationResult,
         index: SchemaIndex?,
         presets: PresetTable,
+        presetSources: List<Contribution>,
         ruleSlot: String?,
     ): EditPlan.Refused? {
-        val after = Analysis.of(registry, apply(text, plan), evaluate, index, presets)
+        val after = Analysis.of(registry, apply(text, plan), evaluate, index, presets, presetSources)
             ?: return EditPlan.Refused("the planned edit to '${target.id}' does not parse")
         val afterRoot = after.indexed.model.root
             ?: return EditPlan.Refused("the planned edit to '${target.id}' leaves no definition")
@@ -1350,8 +1398,9 @@ object EditPlanner {
         evaluate: (ConfigFile, SourceMap) -> EvaluationResult,
         index: SchemaIndex?,
         presets: PresetTable,
+        presetSources: List<Contribution>,
     ): EditPlan.Refused? {
-        val after = Analysis.of(registry, apply(text, plan), evaluate, index, presets)
+        val after = Analysis.of(registry, apply(text, plan), evaluate, index, presets, presetSources)
             ?: return EditPlan.Refused("the planned root switch does not parse")
         val afterRoot = after.indexed.model.root
         if (after.definition?.root !== switch.target || afterRoot == null) {

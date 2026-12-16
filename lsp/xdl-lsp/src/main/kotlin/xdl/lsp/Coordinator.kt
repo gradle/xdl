@@ -2955,6 +2955,17 @@ internal class Coordinator(
     }
 
     /**
+     * The contributions of the other documents that the table of [presetTableForHover] was composed from, for
+     * [xdl.lsp.extension.PreparedConfig.presetSources]. In a hosted context, they are the build contributions of
+     * [home] ([CachedContextDefaults.buildContribs]) without those of [doc]. In a hostless context, there are none.
+     * The authoring resolution of a plugin's descriptor ([pluginAuthoringResolutionFor]) keeps no contribution of the
+     * descriptors that it folds.
+     */
+    private fun presetSourcesFor(doc: Document, home: SchemaContext, universe: Universe): List<Contribution> =
+        if (home.declaredDefaultsHosts().isEmpty()) emptyList()
+        else contextCachedDefaultsFor(home, universe)?.buildContribs.orEmpty().filter { it.documentName != doc.uri }
+
+    /**
      * The locations of the map-entry keys that define the preset [name] among the build contributions of [home]
      * (`docs/specs/presets-spec.md` §10). They are read from [CachedContextDefaults.buildContribs], the contributions
      * that [contextResolutionFor] folded into the table, with no further parse. [LocationResolver] resolves each key,
@@ -3414,10 +3425,12 @@ internal class Coordinator(
             checkOnWriter()
             val prep = prepareXdlEval(doc)
             val presets = presetTableForHover(doc, prep.home, prep.universe)
+            val presetSources = presetSourcesFor(doc, prep.home, prep.universe)
             return object : xdl.lsp.extension.PreparedConfig {
                 override val registry get() = prep.universe.registry
                 override val index get() = prep.universe.index
                 override val presets get() = presets
+                override val presetSources get() = presetSources
                 override val defaultsErrors get() = prep.ownDefaultsErrors(doc.uri)
                 override val defaultsWarnings get() = prep.ownDefaultsWarnings(doc.uri)
                 override fun evaluate() = prep.evaluate(doc).evaluation

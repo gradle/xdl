@@ -1,0 +1,101 @@
+# The `invokedPreset` of a value whose definition, in another document, overrides each leaf that the invoked preset
+# gives (`docs/specs/visual-editor-model.md` §9).
+schemas:
+  - name: car.xdls
+    text: |
+      record Heating {
+        upToTemperature: Int = 20
+        allowExceedingBeforeAlarm: Int = 0
+      }
+
+      record Cooling {
+        downTo: Int = 5
+      }
+
+      type Thermals = Heating | Cooling
+
+      extension ClimateControl for Car {
+        climateControl {
+          thermals: Thermals?
+          heating: Heating?
+          interval: Int = 5
+          targetHumidity: Float?
+        }
+      }
+
+      root Car {
+        car {
+          speed: Int = 1
+        }
+      }
+
+      root Plugin {
+        plugin {
+          presets: [String: default]?
+        }
+      }
+
+hosts:
+  - name: sample.jvm.xdl
+    layer: plugin
+    text: |
+      plugin {
+        presets [
+          hot: Heating { upToTemperature 30 },
+          veryHot: hot { upToTemperature 40 },
+          hotAndOften: climateControl {
+            thermals hot { allowExceedingBeforeAlarm 5  upToTemperature 50 }
+            heating hot { allowExceedingBeforeAlarm 6  upToTemperature 60 }
+            interval 60
+          },
+          veryHotAndOften: climateControl {
+            thermals veryHot {}
+            heating veryHot { upToTemperature 70 }
+          },
+        ]
+      }
+
+cases:
+  - name: a value whose definition overrides every leaf of the preset it invokes names that preset
+    config: |
+      car {
+        hotAndOften { targetHumidity 0.8 }
+      }
+    model: |
+      car  root Car  ACTIVE
+        speed: Int  INHERITED  = 1  (schema default)
+        +climateControl  extension ClimateControl  ACTIVE  applies 'hotAndOften'
+          presets: hotAndOften, veryHotAndOften
+          thermals: Thermals?  INHERITED  = Heating  (plugin preset 'hotAndOften')  [union Heating | Cooling]  invokes 'hot'
+            presets: hot, veryHot
+            upToTemperature: Int  INHERITED  = 50  (plugin preset 'hotAndOften')
+            allowExceedingBeforeAlarm: Int  INHERITED  = 5  (plugin preset 'hotAndOften')
+          heating: Heating?  INHERITED  (plugin preset 'hotAndOften')  invokes 'hot'
+            presets: hot, veryHot
+            upToTemperature: Int  INHERITED  = 60  (plugin preset 'hotAndOften')
+            allowExceedingBeforeAlarm: Int  INHERITED  = 6  (plugin preset 'hotAndOften')
+          interval: Int  INHERITED  = 60  (plugin preset 'hotAndOften')
+          targetHumidity: Float?  SET_HERE  = 0.8  (config)
+      roots: car, plugin
+
+  - name: a refined preset is named by its own name
+    config: |
+      car {
+        veryHotAndOften {}
+      }
+    model: |
+      car  root Car  ACTIVE
+        speed: Int  INHERITED  = 1  (schema default)
+        +climateControl  extension ClimateControl  ACTIVE  applies 'veryHotAndOften'
+          presets: hotAndOften, veryHotAndOften
+          thermals: Thermals?  INHERITED  = Heating  (plugin preset 'veryHotAndOften')  [union Heating | Cooling]  invokes 'veryHot'
+            presets: hot, veryHot
+            upToTemperature: Int  INHERITED  = 40  (plugin preset 'veryHot')
+            allowExceedingBeforeAlarm: Int  INHERITED  = 0  (schema default)
+          heating: Heating?  INHERITED  (plugin preset 'veryHotAndOften')  invokes 'veryHot'
+            presets: hot, veryHot
+            upToTemperature: Int  INHERITED  = 70  (plugin preset 'veryHotAndOften')
+            allowExceedingBeforeAlarm: Int  INHERITED  = 0  (schema default)
+          interval: Int  INHERITED  = 5  (schema default)
+          targetHumidity: Float?  NOT_SET
+      roots: car, plugin

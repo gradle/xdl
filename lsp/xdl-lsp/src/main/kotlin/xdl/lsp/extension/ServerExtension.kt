@@ -171,6 +171,13 @@ interface PreparedConfig {
     /** The presets the document may use, from the defaults hosts that reach it. */
     val presets: PresetTable
 
+    /**
+     * The contributions of the other documents that [presets] was composed from, where the server keeps them. An
+     * extension reads in their rules which preset an inherited value invokes where it is defined. The rules of the
+     * document are not among them, since its text holds them.
+     */
+    val presetSources: List<xdl.defaults.Contribution> get() = emptyList()
+
     /** The errors of the defaults composition that are located in the rules written in this document. */
     val defaultsErrors: List<EvalError>
 

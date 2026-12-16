@@ -222,7 +222,9 @@ internal object NodeEdits {
     private fun elementActions(node: Node, parent: Node?): List<Action> = buildList {
         if (parent?.restriction != null) return@buildList
         if (node.restorable) add(Action("restoreElement", "Restore"))
-        if (node.kind == NodeKind.ENTRY && node.state == NodeState.INHERITED && isScalar(node.type.control)) add(Action("override", "Override"))
+        // The planner writes an inherited entry with its value, and a record entry as an empty block
+        // (`docs/specs/visual-editor-edits.md` §7.2).
+        if (node.kind == NodeKind.ENTRY && node.state == NodeState.INHERITED && !isContainer(node)) add(Action("override", "Override"))
         if (node.kind == NodeKind.ELEMENT && parent != null) {
             val live = parent.children.filter { it.state != NodeState.REMOVED }
             // An own element moves only past a neighbor that is own and of its plane
@@ -286,17 +288,17 @@ internal object NodeEdits {
     // region Pickers
     /**
      * Whether [node] gets a preset picker. It does for a value or an extension with presets to apply, with one
-     * applied, or that a bundle activates with a preset.
+     * applied, or that a bundle activates with a preset. It also does for a node with a [Node.invokedPreset].
      */
-    fun presetPickable(node: Node): Boolean = node.presets.isNotEmpty() || node.presetApplied != null || node.activatedByPreset != null
+    fun presetPickable(node: Node): Boolean = node.presets.isNotEmpty() || node.presetApplied != null || node.activatedByPreset != null || node.invokedPreset != null
 
     /**
      * The preset that [node]'s picker names, by its display name, and whether the picker is locked. It names the preset
-     * that this document applies from [choices], else, locked, the preset that activates the extension
-     * ([Node.activatedByPreset]), which nothing here can change.
+     * that this document applies from [choices]. Else it names, locked, the preset that activates the extension
+     * ([Node.activatedByPreset]), which nothing here can change, or the preset of [Node.invokedPreset].
      */
     fun shownPreset(node: Node, choices: List<PresetChoice> = node.presets): Pair<String, Boolean>? =
-        appliedPresetName(node, choices)?.let { it to false } ?: node.activatedByPreset?.let { (it.displayName ?: it.name) to true }
+        appliedPresetName(node, choices)?.let { it to false } ?: (node.activatedByPreset ?: node.invokedPreset)?.let { (it.displayName ?: it.name) to true }
 
     /** The tooltip of a picker's current choice: its display name, its code name and its docs' first paragraph. */
     data class ChoiceDocs(val displayName: String?, val codeName: String, val summary: String)
@@ -309,24 +311,25 @@ internal object NodeEdits {
 
     /**
      * The docs that the branch picker of a union value shows on hover, by `docs/specs/visual-editor-ux.md` §5. They are
-     * the docs of the applied preset, which the picker names in place of a branch, else of the resolved branch. Null
-     * when that choice has no docs.
+     * the docs of the preset that the picker names in place of a branch ([branchPreset]), else of the resolved branch.
+     * Null when that choice has no docs.
      *
      * Deliberate: it is null when there is no choice yet, since the tooltip would only repeat the button.
      */
     fun selectedChoiceDocs(node: Node): ChoiceDocs? {
         node.presetApplied?.let { name -> return node.presets.firstOrNull { it.name == name }?.let(::docsOf) }
+        node.invokedPreset?.let { return docsOf(it) }
         val union = node.type.control as? Control.Union ?: return null
         return union.branches.firstOrNull { it.label == node.branch }?.let(::docsOf)
     }
 
     /**
      * The docs that a preset picker shows on hover, those of the preset that it names ([shownPreset]), applied here or
-     * locked in by a bundle. Null when it names none, or when that preset has no docs.
+     * locked. Null when it names none, or when that preset has no docs.
      */
     fun shownPresetDocs(node: Node, choices: List<PresetChoice> = node.presets): ChoiceDocs? {
         val applied = node.presetApplied
-        val preset = if (applied != null) choices.firstOrNull { it.name == applied } else node.activatedByPreset
+        val preset = if (applied != null) choices.firstOrNull { it.name == applied } else node.activatedByPreset ?: node.invokedPreset
         return preset?.let(::docsOf)
     }
 
@@ -336,6 +339,14 @@ internal object NodeEdits {
      * §5).
      */
     fun presetsOfRoot(node: Node, presets: List<PresetChoice>): List<PresetChoice> = presets.filter { it.head == node.name }
+
+    /**
+     * The preset that the branch picker of a union value names in place of the branch, by its display name, and
+     * whether the picker shows it locked. It is the preset that this document applies, else, locked, the preset of
+     * [Node.invokedPreset]. Null when the value names no preset.
+     */
+    fun branchPreset(node: Node): Pair<String, Boolean>? =
+        appliedPresetName(node)?.let { it to false } ?: node.invokedPreset?.let { (it.displayName ?: it.name) to true }
 
     /**
      * The display name of the preset that [node] applies, from the [choices] offered at the node, else its name. The

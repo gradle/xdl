@@ -51,6 +51,7 @@ object EditorModelDump {
         node.activatedBy?.let { append("  activated by (").append(label(it)).append(')') }
         if (node.ops.isNotEmpty()) append("  ops: ").append(node.ops.joinToString(", "))
         node.presetApplied?.let { append("  applies '").append(it).append('\'') }
+        node.invokedPreset?.let { append("  invokes '").append(it.name).append('\'') }
         append('\n')
         node.docs?.let { docs ->
             val summary = node.summary

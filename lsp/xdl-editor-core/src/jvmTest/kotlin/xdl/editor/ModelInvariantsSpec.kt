@@ -201,6 +201,16 @@ class ModelInvariantsSpec : FunSpec({
                 (node.kind == NodeKind.ROOT || node.kind == NodeKind.PROPERTY || node.kind == NodeKind.EXTENSION) shouldBe true
                 (node.state == NodeState.SET_HERE || node.state == NodeState.ACTIVE || node.state == NodeState.INVALID) shouldBe true
             }
+            // The nodes that have an `invokedPreset`, none of them with a `presetApplied`
+            // (`docs/specs/visual-editor-model.md` §9).
+            node.invokedPreset?.let {
+                node.presetApplied shouldBe null
+                when (node.kind) {
+                    NodeKind.PROPERTY -> node.state shouldBe NodeState.INHERITED
+                    NodeKind.ELEMENT, NodeKind.ENTRY -> {}
+                    else -> error("invokedPreset on ${node.kind}")
+                }
+            }
             for (p in node.presets) {
                 p.name.isNotBlank() shouldBe true
                 when (node.kind) {

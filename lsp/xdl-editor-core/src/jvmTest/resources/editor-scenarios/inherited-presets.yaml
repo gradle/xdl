@@ -1,0 +1,202 @@
+# The presets that a document inherits and does not invoke, as the model names them
+# (`docs/specs/visual-editor-model.md` §9).
+schemas:
+  - name: car.xdls
+    text: |
+      record Heating {
+        upToTemperature: Int = 20
+        allowExceedingBy: Int = 0
+      }
+
+      record Cooling {
+        downTo: Int = 5
+      }
+
+      type Thermals = Heating | Cooling
+
+      extension ClimateControl for Car {
+        climateControl {
+          thermals: Thermals?
+          heating: Heating?
+          interval: Int = 5
+          targetHumidity: Float?
+        }
+      }
+
+      extension Fast for Car {
+        fast {
+          level: Int = 1
+        }
+      }
+
+      root Car {
+        car {
+          speed: Int = 1
+          heaters: [Heating]?
+          byRoom: [String: Heating]?
+          presets: [String: default]?
+        }
+      }
+
+      root Plugin {
+        plugin {
+          presets: [String: default]?
+        }
+      }
+
+hosts:
+  - name: descriptor.xdl
+    layer: plugin
+    text: |
+      plugin {
+        presets [
+          hot: Heating { upToTemperature 30 },
+          warm: Heating { upToTemperature 25, allowExceedingBy 1 },
+          warmer: warm { upToTemperature 27 },
+          plainHeat: climateControl { heating { upToTemperature 33 } },
+          quick: fast { level 3 },
+          hotAndOften: climateControl {
+            thermals hot { allowExceedingBy 2 }
+            heating warmer {}
+            interval 60
+          },
+          fastCar: car { quick {} },
+        ]
+      }
+
+cases:
+  - name: a value inherited through a preset names the preset its definition invokes
+    config: |
+      car {
+        hotAndOften { targetHumidity 0.8 }
+      }
+    model: |
+      car  root Car  ACTIVE
+        speed: Int  INHERITED  = 1  (schema default)
+        heaters: [Heating]?  NOT_SET
+        byRoom: [String: Heating]?  NOT_SET
+        presets: [String: default]?  NOT_SET  {slot}
+        +climateControl  extension ClimateControl  ACTIVE  applies 'hotAndOften'
+          presets: plainHeat, hotAndOften
+          thermals: Thermals?  INHERITED  = Heating  (plugin preset 'hotAndOften')  [union Heating | Cooling]  invokes 'hot'
+            presets: hot, warm, warmer
+            upToTemperature: Int  INHERITED  = 30  (plugin preset 'hot')
+            allowExceedingBy: Int  INHERITED  = 2  (plugin preset 'hotAndOften')
+          heating: Heating?  INHERITED  (plugin preset 'hotAndOften')  invokes 'warmer'
+            presets: hot, warm, warmer
+            upToTemperature: Int  INHERITED  = 27  (plugin preset 'warmer')
+            allowExceedingBy: Int  INHERITED  = 1  (plugin preset 'warm')
+          interval: Int  INHERITED  = 60  (plugin preset 'hotAndOften')
+          targetHumidity: Float?  SET_HERE  = 0.8  (config)
+        +fast  extension Fast  AVAILABLE
+          presets: quick
+          level: Int  INHERITED  = 1  (schema default)
+      heads presets: car root, plugin root, climateControl extension, fast extension, Cooling record, Heating record, hot preset, warm preset, warmer preset, plainHeat preset, quick preset, hotAndOften preset, fastCar preset
+      roots: car, plugin
+      root presets: fastCar
+
+  - name: a value a preset's own body writes names no preset
+    config: |
+      car {
+        plainHeat {}
+      }
+    model: |
+      car  root Car  ACTIVE
+        speed: Int  INHERITED  = 1  (schema default)
+        heaters: [Heating]?  NOT_SET
+        byRoom: [String: Heating]?  NOT_SET
+        presets: [String: default]?  NOT_SET  {slot}
+        +climateControl  extension ClimateControl  ACTIVE  applies 'plainHeat'
+          presets: plainHeat, hotAndOften
+          thermals: Thermals?  NOT_SET  [union Heating | Cooling]
+            presets: hot, warm, warmer
+          heating: Heating?  INHERITED  (plugin preset 'plainHeat')
+            presets: hot, warm, warmer
+            upToTemperature: Int  INHERITED  = 33  (plugin preset 'plainHeat')
+            allowExceedingBy: Int  INHERITED  = 0  (schema default)
+          interval: Int  INHERITED  = 5  (schema default)
+          targetHumidity: Float?  NOT_SET
+        +fast  extension Fast  AVAILABLE
+          presets: quick
+          level: Int  INHERITED  = 1  (schema default)
+      heads presets: car root, plugin root, climateControl extension, fast extension, Cooling record, Heating record, hot preset, warm preset, warmer preset, plainHeat preset, quick preset, hotAndOften preset, fastCar preset
+      roots: car, plugin
+      root presets: fastCar
+
+  - name: an activation inherited through a root preset names the preset it invokes
+    config: |
+      fastCar {}
+    model: |
+      car  root Car  ACTIVE  applies 'fastCar'
+        speed: Int  INHERITED  = 1  (schema default)
+        heaters: [Heating]?  NOT_SET
+        byRoom: [String: Heating]?  NOT_SET
+        presets: [String: default]?  NOT_SET  {slot}
+        +climateControl  extension ClimateControl  AVAILABLE
+          presets: plainHeat, hotAndOften
+          thermals: Thermals?  NOT_SET  [union Heating | Cooling]
+          heating: Heating?  NOT_SET
+          interval: Int  INHERITED  = 5  (schema default)
+          targetHumidity: Float?  NOT_SET
+        +fast  extension Fast  ACTIVE  activated by (plugin preset 'quick')
+          level: Int  INHERITED  = 3  (plugin preset 'quick')
+      heads presets: car root, plugin root, climateControl extension, fast extension, Cooling record, Heating record, hot preset, warm preset, warmer preset, plainHeat preset, quick preset, hotAndOften preset, fastCar preset
+      roots: car, plugin
+      root presets: fastCar
+
+  - name: an element or an entry written as a preset's name names it, a payload item the language refuses none
+    config: |
+      car {
+        heaters [hot {}, { upToTemperature 10 }]
+        byRoom ["hall": warm { allowExceedingBy 4 }]
+        presets [
+          mine: Heating { upToTemperature 12 }
+          lists: car { heaters [mine {}] }
+        ]
+      }
+    model: |
+      car  root Car  ACTIVE
+        speed: Int  INHERITED  = 1  (schema default)
+        heaters: [Heating]?  SET_HERE  (config)
+          [0]: Heating  SET_HERE  (config)  {seed removable}  invokes 'hot'
+            upToTemperature: Int  INHERITED  = 30  (plugin preset 'hot')
+            allowExceedingBy: Int  INHERITED  = 0  (schema default)
+          [1]: Heating  SET_HERE  (config)  {seed removable}
+            upToTemperature: Int  SET_HERE  = 10  (config)
+            allowExceedingBy: Int  INHERITED  = 0  (schema default)
+        byRoom: [String: Heating]?  SET_HERE  (config)
+          ["hall"]: Heating  SET_HERE  (config)  {removable}  invokes 'warm'
+            upToTemperature: Int  INHERITED  = 25  (plugin preset 'warm')
+            allowExceedingBy: Int  SET_HERE  = 4  (config)
+        presets: [String: default]?  SET_HERE  (config)  {slot}
+          ! expected Heating; got 'mine {...}'
+          ["mine"]  preset Heating → record Heating  SET_HERE  (config)
+            upToTemperature: Int  SET_HERE  = 12  (config)
+            allowExceedingBy: Int  NOT_SET
+          ["lists"]  preset car → root Car  SET_HERE  (config)
+            ! expected Heating; got 'mine {...}'
+            speed: Int  NOT_SET
+            heaters: [Heating]?  SET_HERE  (config)  ops: prepend, append, remove
+              ! expected Heating; got 'mine {...}'
+              seed  op  SET_HERE  (config)  {removable}
+                ! expected Heating; got 'mine {...}'
+                [0]: Heating  SET_HERE  (config)  {removable}
+                  ! expected Heating; got 'mine {...}'
+                  upToTemperature: Int  NOT_SET
+                  allowExceedingBy: Int  NOT_SET
+            byRoom: [String: Heating]?  NOT_SET  ops: seed, put, remove, reset, restrict
+            +climateControl  extension ClimateControl  AVAILABLE
+              presets: plainHeat, hotAndOften
+            +fast  extension Fast  AVAILABLE
+              presets: quick
+        +climateControl  extension ClimateControl  AVAILABLE
+          presets: plainHeat, hotAndOften
+          thermals: Thermals?  NOT_SET  [union Heating | Cooling]
+          heating: Heating?  NOT_SET
+          interval: Int  INHERITED  = 5  (schema default)
+          targetHumidity: Float?  NOT_SET
+        +fast  extension Fast  AVAILABLE
+          presets: quick
+          level: Int  INHERITED  = 1  (schema default)
+      heads presets: car root, plugin root, climateControl extension, fast extension, Cooling record, Heating record, hot preset, warm preset, warmer preset, plainHeat preset, quick preset, hotAndOften preset, fastCar preset, mine preset, lists preset
+      roots: car, plugin

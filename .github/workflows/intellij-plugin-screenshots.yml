@@ -63,7 +63,7 @@ jobs:
           path: |
             editors/intellij/plugin/.intellijPlatform/sandbox/xdl-intellij/*/system_captureScreenshots/caches
             editors/intellij/plugin/.intellijPlatform/sandbox/xdl-intellij/*/system_captureScreenshots/index
-          key: intellij-indexes-${{ runner.os }}-${{ runner.arch }}-${{ env.SAMPLE_TAG }}-${{ hashFiles('editors/intellij/plugin/gradle.properties', 'editors/intellij/plugin/build.gradle.kts') }}
+          key: intellij-indexes-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.SAMPLE_TAG }}-${{ hashFiles('editors/intellij/plugin/gradle.properties', 'editors/intellij/plugin/build.gradle.kts') }}
 
       # The display of the runner starts at 1024x768, smaller than the window that `captureScreenshots` captures.
       # 1920x1080 is the largest mode of the display.
@@ -84,6 +84,9 @@ jobs:
         run: >
           git clone --depth 1 --branch "$SAMPLE_TAG"
           https://github.com/gradle/xdl-sample-build.git "$HOME/acme-store"
+
+      - name: Give the files of the sample build a fixed time
+        run: find "$HOME/acme-store" -not -path '*/.git/*' -exec touch -h -t 202601010000 {} +
 
       # `xdl-gradle-sync` writes the manifest that the language server reads (`docs/specs/multiverse-manifest.md`). The
       # IDE does not run it.

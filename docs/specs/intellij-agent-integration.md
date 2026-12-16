@@ -1,0 +1,337 @@
+# Agent integration of the IntelliJ plugin (spec)
+
+Status: phase 1 of §9 is implemented in `editors/intellij/plugin`, which is §1 to §5 without the
+design of §5.4. The skills of §6 and the MCP tools of §7 are a proposal, with no code in this
+repository. §10 lists what the code of phase 1 leaves out, and what is not verified.
+
+This document specifies what the IntelliJ plugin (`editors/intellij/plugin`) gives to a coding agent
+that works in a project the IDE has open. The agent can run in the IDE terminal (Claude Code, Codex
+CLI, Junie CLI) or in the IDE's agent chat (Air, Junie, Claude Agent). The aim is that the agent
+finds the XDL tools, the skills and a current sync manifest with no setup by the user.
+
+## 1. The rule
+
+The plugin bundles no tool and no Gradle skill for agents. It takes them from the Gradle
+distribution of the project, which ships them in the `tools` directory of its Gradle home:
+
+- `tools/bin` holds `xdl-lsp`, `xdl-lsp-client`, `xdl-fmt` and `xdl-gradle-sync`;
+- `tools/skills` holds a Claude Code marketplace, `xdl-gradle`, with the plugins `xdl-gradle-lang`
+  and `xdl-lang`. A skill is at `tools/skills/<plugin>/skills/<skill>/SKILL.md`.
+
+The server, the tools of the agent and the skills then come from one distribution, and their
+formats agree (`docs/specs/server-discovery.md` §2).
+
+### 1.1 The tools directory of a project
+
+The tools directory of a project is the `tools` directory of the Gradle home that
+`XdlServerDiscovery` found for the running server (`Choice.gradleHome`,
+`docs/specs/intellij-lsp4ij-plugin.md` §4.2). A project has no tools directory when the source of
+its server is the setting or the bundled server.
+
+### 1.2 A distribution that the wrapper installed
+
+The wrapper sets the executable permission of `bin/gradle` only (`Install.setExecutablePermissions`
+in gradle/gradle). On macOS and Linux, the start scripts in `tools/bin` of a distribution that the
+wrapper installed are then not executable. `GradleToolsQuery.isProgram` reads such a script as no
+program, so the plugin starts the bundled server and shows the balloon for a Gradle with no XDL
+tools. A shell cannot start the script by its name either.
+
+This was seen on 2026-12-02 with a distribution of the branch `bamboo/xdl-integration/i`. Each
+feature of this document needs a fix of it. The fix is in gradle/gradle (gradle/gradle#40076): the
+wrapper sets the permission of each start script in `tools/bin`, and `--print-tools-path` sets it
+too, for a distribution that an older wrapper installed. The wrapper code of a build is that of its
+`gradle-wrapper.jar`, or of the IDE's Tooling API, and not that of the distribution, so the second
+part is the one that reaches most builds.
+
+For the same reason, the discovery does one more step. When the Gradle home of a linked build holds
+a start script of the server that is not executable, the discovery asks the wrapper of that build,
+whose `--print-tools-path` sets the permission (`XdlServerDiscovery.choose`). It takes the answer
+only when the wrapper names that same Gradle home. A wrapper of another Gradle than the one the IDE
+uses for the build leaves the scripts as they are, and the build then counts as one with no tools.
+
+### 1.3 The service
+
+The plugin keeps the tools directory of each project in a project service (`XdlTools`). Each
+feature of this document reads the service, and runs no discovery of its own. The service takes
+its value from a discovery: at a start of the server, and after a Gradle sync (§3).
+
+Before the first discovery, the service runs none, since a discovery can run a wrapper and block.
+For a trusted project with no server setting, the tools directory is then the `tools` of the first
+linked build's Gradle home that holds a server. A terminal that opens before an XDL file then has
+its environment (§4).
+
+The linked builds of a project can have different Gradle versions. A run for one build (§5) takes
+the tools directory of that build's own Gradle home (`XdlTools.toolsDirOf`), and a build whose
+Gradle home has no `xdl-gradle-sync` gets no run.
+
+## 2. The states of a project
+
+| State | Server | Tools directory | Sync manifest |
+|---|---|---|---|
+| Not trusted | bundled | none | not written by the plugin |
+| Trusted, no Gradle build | bundled | none | not applicable |
+| Trusted, Gradle without XDL tools | bundled, with the balloon of `intellij-lsp4ij-plugin.md` §4.2 | none | not written by the plugin |
+| Trusted, before the first Gradle sync | of the wrapper's answer, or bundled | of the wrapper's answer, or none | absent or old |
+| Trusted, after a Gradle sync | of the linked build's Gradle home | of that Gradle home | current (§5) |
+
+In a state with no tools directory, the plugin sets no terminal environment (§4), runs no sync (§5)
+and gives only the base skill (§6).
+
+## 3. After a Gradle sync
+
+Today the choice of the server holds until the next start of the server. A Gradle sync that
+downloads the distribution, or that follows a change of the Gradle version, does not change it.
+
+When a Gradle sync of a linked build ends with success, the plugin does these steps in this order:
+
+1. It runs the discovery again, also when the server did not start yet, so that the sync, the
+   terminal and the skills have the tools directory. The Gradle home is known now, so the discovery
+   runs a wrapper only for the distribution of §1.2.
+2. When the new choice has a Gradle home, it sets the tools directory of the project to the
+   `tools` of that home. Any other choice, which a wrapper that fails also gives, leaves the tools
+   directory as it is. When the new choice is a program other than the
+   program of the server, and the server is started or starting, it restarts the server
+   (`LanguageServerManager.start` with `forceRestart`).
+3. It runs the sync of §5.
+
+The plugin does not restart the server when the program is the same. A restart drops the warm
+state of the server, and the Visual editor then loads its model again. It does not start a server
+that the user stopped or disabled. It does not replace a running server by the bundled one, which
+the discovery also gives when a wrapper fails.
+
+The plugin listens for the end of a sync in `xdl-gradle.xml`, which the platform loads only where
+the Gradle plugin is installed. The listener is an `ExternalSystemTaskNotificationListener`
+(`XdlGradleSyncListener`), which takes the success of a task of the type `RESOLVE_PROJECT` of the
+Gradle system.
+
+## 4. The terminal environment
+
+The plugin registers a `shellExecOptionsCustomizer` of the Terminal plugin, in a configuration file
+with an optional dependency on that plugin. For each new shell session of a project that has a
+tools directory, the customizer does two things:
+
+- It appends `<tools>/bin` to `PATH` (`appendEntryToPATH`).
+- It sets `XDL_TOOLS_DIR` to the tools directory.
+
+The entry goes at the end of `PATH`, so that a tool the user installed comes first. This agrees
+with the override of `docs/specs/server-discovery.md` §1.
+
+The base skill finds `xdl-lsp-client` with `command -v`, so it needs no change for this. The client
+starts the `xdl-lsp` beside it, so the server of a validation is the server of the distribution.
+
+A shell session that started before the tools directory changed keeps its environment. The plugin
+does not change a running session.
+
+The customizer sets no `JAVA_HOME`. The start scripts of the tools then take the Java of the user's
+shell. §10 records the question.
+
+## 5. The sync manifest
+
+The server resolves a `.gradle.xdl` file from the manifest that `xdl-gradle-sync` writes
+(`docs/specs/multiverse-manifest.md`). The plugin runs that program so that the user and the agent
+do not need to.
+
+### 5.1 The run
+
+The plugin starts `<tools>/bin/xdl-gradle-sync sync <root> --gradle-installation <gradleHome>` for
+the root of a linked build, as a process apart from the IDE. §5.2 says for which builds. `JAVA_HOME` is the Gradle JVM of
+the build, so that the run joins the daemon of the IDE's sync, and the IDE's runtime when the IDE
+gives none. The run is a background task with a progress indicator, and its cancel stops the
+process.
+
+The plugin does not load the program in the IDE's process. The program holds a Tooling API client,
+which must not share a classpath with the client of the IDE's Gradle plugin.
+
+When the run ends with success, the plugin does nothing more. The `ManifestWatcher` of the server
+loads the new manifest. When the run fails, a balloon of the `XDL` notification group shows the
+last line of its output, with an action that opens the full output.
+
+### 5.2 When the plugin runs it
+
+- After each Gradle sync that ends with success (§3), for the build of that sync.
+- When the user starts the action **Sync Schemas** of the Tools | XDL menu, for each linked build.
+  This run shows a
+  balloon at a success too.
+- When a `<plugin-id>.xdl` plugin descriptor of the project is saved. Its defaults are a snapshot
+  in the manifest, and a Gradle sync does not follow from the change. The plugin does not do this
+  yet (§10).
+
+One run is active for each root at a time. A request during a run starts one more run after it
+ends, and further requests in that time join that one. The run that follows reads the tools
+directory again, and shows the balloon of a success when a request of the user joined it. A run
+that the user cancels shows no balloon.
+
+### 5.3 A sync that the server reports as stale
+
+A change of `pluginManagement`, `plugins` or `include` in `settings.gradle.xdl` needs a Gradle sync
+first, and then the run of §5.1. The server knows which edits make the manifest stale, and the
+plugin follows its report. It does not make the IDE watch files of its own choice.
+
+The plugin sets the initialization option `syncMayBeStale`, and the server then sends the
+notification `xdl/syncMayBeStale` in place of its warning (`docs/specs/language-server.md` §8). For
+the notification, the IDE shows its icon that loads the changes of a build, as it does after an
+edit of a `settings.gradle.kts`, and the plugin shows no message (`XdlStaleSync`). When the user
+takes the offer, the plugin starts the Gradle sync of the build, which ends with the run of §5.1. A
+Gradle sync that the user starts another way withdraws the offer too.
+
+The offer is an entry of the plugin in the reload tracker of the IDE (`XdlSchemasReload`, with
+`ExternalSystemProjectTracker` and `ExternalSystemProjectAware`), one for each linked build that
+the server reported:
+
+- The entry has no settings files. The plugin marks it as changed at a report (`markDirty`, then
+  `scheduleChangeProcessing`).
+- The entry turns the automatic reload off for itself (`isDisabledAutoReload`), so the IDE always
+  shows the icon and never starts the sync by itself. Each load of a manifest lets the server
+  report again, and an automatic sync could then follow each keystroke.
+- The entry is of a system of its own, `XDL`, since the Gradle plugin owns the entry of the build
+  in the system of Gradle. The IDE names the system in the offer.
+
+These are public classes of the platform. The Gradle plugin has an extension point that makes the
+IDE watch more files as build scripts (`autoReloadSettingsCollector`), which the plugin does not
+use: its interface is internal to the platform, and it would watch files that the plugin picks,
+where the server knows the edits that matter.
+
+The plugin shows the warning of the notification, and makes no offer, in each of these cases:
+
+- the notification names no path, as for the plugins whose `plugins` list changed, or a path that
+  no linked build holds;
+- the plugin has no `xdl-gradle-sync` for that build, so the Gradle sync would not end with a run.
+
+The plugin does not read the warning of a server older than the notification, which the IDE then
+shows as a balloon. The server reports once for a manifest load, so the icon shows again only
+after the next sync.
+
+### 5.4 The second design
+
+A later version can fetch the universes inside the IDE's own Gradle sync, and save the second
+Gradle invocation. A `GradleProjectResolverExtension` gives a `ProjectImportModelProvider` that
+does the work of the build action of `xdl-gradle-sync`, and the plugin writes the manifest when the
+models arrive. The distribution registers the model builders itself, so the plugin adds nothing to
+the classpath of the daemon. This design needs the model interfaces and the manifest writer in the
+plugin, at the version of each distribution, which the design of §5.1 does not.
+
+## 6. The skills
+
+### 6.1 The source
+
+| Skill | Source |
+|---|---|
+| `xdl-authoring` (the base skill) | `tools/skills/xdl-lang` of the tools directory. With no tools directory, the copy that the plugin bundles. |
+| The Gradle skills | `tools/skills/xdl-gradle-lang` of the tools directory only. |
+
+The plugin bundles the base skill only, from `agents/skills/xdl-lang` of this repository. The
+Gradle skills are in gradle/gradle, and the plugin cannot build them.
+
+### 6.2 Air and the IDE's agents
+
+From IntelliJ IDEA 2026.3, the plugin gives the skills through the extension point
+`com.intellij.mcpServer.bundledSkillsProvider`, in a configuration file with an optional dependency
+on the MCP Server plugin. The JPA plugin of the IDE gives its skills the same way.
+
+- `isProviderAvailable` is true when the project holds a `.xdl` or `.xdls` file.
+- `isSkillAvailable` is true for a Gradle skill only when the project has a tools directory.
+- `prepareSkillDirectory` copies the skill from its source of §6.1.
+
+The IDE then lists the skills under its bundled skills, and the user installs nothing.
+
+### 6.3 Agents in the terminal
+
+An agent in the terminal reads skills from directories of its own (`.claude/skills`,
+`.agents/skills`, `.junie/skills`), and the IDE gives it none. When a project with a `.xdl` file has
+a tools directory and none of these directories holds an XDL skill, the plugin shows one balloon
+for the project. Its action copies each skill directory of `tools/skills` into `.agents/skills`. The
+copies are files of the project, which the user can commit.
+
+For Claude Code, the balloon shows the two commands that add the marketplace of `tools/skills`
+(`/plugin marketplace add <tools>/skills`, then `/plugin install xdl-gradle-lang@xdl-gradle`), and
+copies nothing into `.claude/skills`. The plugin of the marketplace keeps the hooks of §6.4, which
+a copied skill loses. The path of the marketplace changes with the Gradle version of the build.
+
+### 6.4 The hooks
+
+The hooks of the Claude Code plugin `xdl-lang` start a warm server at the start of a session. The
+other agents have no such hooks. They need none, since `xdl-lsp-client` starts the server at its
+first use.
+
+## 7. The MCP tools
+
+Phase 3 (§9). The plugin registers a `com.intellij.mcpServer.mcpToolset`, in the configuration file
+of §6.2. The tools have the names and the results of the verbs of `xdl-lsp-client`:
+
+| Tool | Verb of the client |
+|---|---|
+| `xdl_validate` | `validate` |
+| `xdl_effective` | `effective` |
+| `xdl_explain` | `explain` |
+| `xdl_catalog` | `catalog` |
+| `xdl_model`, `xdl_edit`, `xdl_undo` | `model`, `edit`, `undo` (`docs/specs/edit-planner-for-agents.md`) |
+| `xdl_sync` | none: it requests the Gradle sync of §3 and waits for the run of §5.1 |
+
+The running server of the project answers each tool, through LSP4IJ. The answers then include the
+unsaved text of the open editors, which a warm server of the client does not see, and no second
+server starts.
+
+The base skill gets one rule: when the `xdl_*` tools are present, use them, and use the client
+otherwise. A tool returns the JSON that the verb prints, with its format marker, so the reference
+files of the skill describe both.
+
+## 8. Trust
+
+Each feature of this document reads the tools directory of §1.1, which a project that is not
+trusted does not have. Only the discovery of §3 can run a wrapper, in a trusted project, by the
+rule of `docs/specs/intellij-lsp4ij-plugin.md` §4.2. The run of §5.1 starts a Gradle build, which
+the IDE's own Gradle sync of the same project did before it.
+
+The balloon action of §6.3 writes files into the project only when the user selects it.
+
+## 9. Phases
+
+1. The fix of §1.2, the service of §1.3, the steps of §3, the terminal environment of §4 and the run of §5.1 with
+   the triggers of §5.2. These need IntelliJ IDEA 2026.2, the present `sinceBuild`.
+2. The skills of §6.
+3. The MCP tools of §7.
+4. The design of §5.4, when the second Gradle invocation costs too much.
+
+Each phase adds tests in the style of `XdlServerDiscoveryTest`: the rule apart from the IDE, over
+fake tools directories in temporary directories.
+
+## 10. Not verified, and open
+
+What the code of phase 1 leaves out:
+
+- A saved plugin descriptor starts no run (§5.2).
+- The offer of §5.3 goes away at the success of the Gradle sync, before the run of §5.1. When that
+  run then fails, the manifest stays stale with no offer, and only the balloon of the failed run
+  says so (the `TODO` at `XdlGradleSyncListener`).
+- A build whose path the server and the IDE spell differently beyond symbolic links, such as by
+  the case of a letter, gets the warning and no offer.
+
+Not verified, and open:
+
+- Two things were seen in a sandbox IDE, with a prototype of this code and one demo build, on
+  2026-12-03: the run of §5.1 after a Gradle sync and from the action, and the wrapper step of §1.2.
+  The code was not run in an IDE since. The tests cover the rules apart from the IDE
+  (`GradleSyncIntegrationTest`, `XdlServerDiscoveryTest`), and no test runs the steps in an IDE.
+- Not seen in any run of an IDE with a window: the environment of §4 in a shell, the balloon of a
+  failed run (§5.1), the restart of the server (§3), and the icon of §5.3. `XdlSchemasReloadTest`
+  checks the offer of §5.3 in the headless IDE of the tests: a mark shows the offer and starts no
+  reload, and a reload withdraws it. The text and the place of the icon for the system `XDL` were
+  not seen.
+- A project with builds of two Gradle versions (§1.3) was not run.
+- The extension points `bundledSkillsProvider` and `mcpToolset` were read as signatures in the jars
+  of IntelliJ IDEA 2026.3. No code ran against them. They can be internal, and can change.
+  `bundledSkillsProvider` is in the content module `intellij.mcpserver.skills` of the MCP Server
+  plugin, which a plugin that uses `<depends>` cannot load. The plugin needs a content module of its
+  own that depends on that module.
+- Whether Air and Junie give the tools of `mcpToolset` to their agents without a step by the user.
+  The Air plugin of IntelliJ IDEA 2026.3 registers `AcpIdeMcpServerProviderImpl`, which gives the
+  IDE's MCP server to its ACP agents, Junie among them. No agent called a tool yet.
+- Whether a `shellExecOptionsCustomizer` applies to a process that an agent chat starts outside the
+  terminal. When it does not, §7 is the only way to the tools for such an agent.
+- Which `JAVA_HOME` the tools of a terminal session take (§4). The plugin can set
+  `XDL_LSP_CLIENT_JAVA_HOME`-style variables that only the start scripts read, when gradle/gradle
+  adds them. It must not set `JAVA_HOME` for the whole shell.
+- The extension point that makes the IDE watch `*.gradle.xdl` as a build script of Gradle (§5.3).
+  The notification of the server covers the edits of a declared defaults host only.
+- A project with no Gradle build has no client and no `xdl-fmt` for an agent. The plugin can bundle
+  their start scripts later, when such projects matter.

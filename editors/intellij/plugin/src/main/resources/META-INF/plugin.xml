@@ -21,9 +21,14 @@
          other features work. -->
     <depends optional="true" config-file="xdl-java.xml">com.intellij.java</depends>
     <!-- The Gradle homes of the linked Gradle builds, where the plugin looks for the server of a Gradle distribution
-         (`docs/specs/intellij-lsp4ij-plugin.md` §4.2). The dependency is optional. In an IDE without the Gradle
+         (`docs/specs/intellij-lsp4ij-plugin.md` §4.2), and the end of a Gradle sync
+         (`docs/specs/intellij-agent-integration.md` §3). The dependency is optional. In an IDE without the Gradle
          plugin, the plugin asks the wrapper of the project's base path. -->
     <depends optional="true" config-file="xdl-gradle.xml">com.intellij.gradle</depends>
+
+    <!-- The environment of the IDE terminal (`docs/specs/intellij-agent-integration.md` §4). The
+         dependency is optional. In an IDE without the Terminal plugin, the other features work. -->
+    <depends optional="true" config-file="xdl-terminal.xml">org.jetbrains.plugins.terminal</depends>
 
     <extensionPoints>
         <!-- The source of the classes of a `ClassRef` slot. `xdl-java.xml` registers the index of the Java plugin. -->
@@ -103,7 +108,8 @@
     <actions>
         <!-- The submenu is compact, and hides its disabled entries. Today `ToggleVerticalSplitAction` is enabled
              in every context (its `TODO`), so the submenu shows that entry, and itself, when no `.xdl` editor is
-             active. -->
+             active. `SyncSchemasAction` is enabled in a project with a tools directory, with or without such an
+             editor. -->
         <group id="org.xdl.ide.Tools" text="XDL" popup="true" compact="true">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
             <action id="org.xdl.ide.ShowEffectiveDefinition"
@@ -125,6 +131,11 @@
                     class="org.xdl.ide.visual.ToggleVerticalSplitAction"
                     text="Split Visual Editor Vertically"
                     description="Stack the text above the Visual editor instead of side by side"/>
+            <separator/>
+            <action id="org.xdl.ide.SyncSchemas"
+                    class="org.xdl.ide.actions.SyncSchemasAction"
+                    text="Sync Schemas"
+                    description="Run xdl-gradle-sync of the project's Gradle distribution for each linked Gradle build"/>
         </group>
         <!-- Go to Declaration for the selected row of the Visual editor, on the shortcut of the platform's action.
              It is shown in the Navigate menu only while a Visual tab has the focus, since the platform's action

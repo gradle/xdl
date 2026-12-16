@@ -119,8 +119,32 @@ one.
   and what to do: in the Visual editor for the Visual editor, in a
   notification for the class names, and in `idea.log` for the refresh
   of the Visual editor after a change to another file. The choice takes effect when the server starts, so
-  restart the server after a change of the setting or of the build's
-  Gradle version (see *Initialization options*).
+  restart the server after a change of the setting (see
+  *Initialization options*). After a Gradle sync, the plugin looks
+  again, and restarts the server itself when the build's Gradle gives
+  another one.
+- **The schemas of a Gradle build.** After each Gradle sync that ends
+  with success, the plugin runs `xdl-gradle-sync` of the project's
+  Gradle distribution for the build, as a background task, so that the
+  server reads the schemas of the build as Gradle sees them. Tools |
+  XDL | **Sync Schemas** runs it for every linked build. When the run
+  fails, a notification shows the last line of its output, with an
+  action that opens all of it. In a project with several linked
+  builds, each run uses the Gradle of its own build. When the server
+  reports that an edit, such as one of `settings.gradle.xdl`, can make
+  the schemas stale, the IDE shows its icon that loads the changes of
+  the build, as for a `settings.gradle.kts`. The plugin then runs the
+  Gradle sync and `xdl-gradle-sync`. The IDE does not start this by
+  itself. This needs a
+  Gradle with XDL support, in a trusted project.
+- **The XDL tools in the terminal.** A new tab of the IDE terminal has
+  `tools/bin` of the project's Gradle distribution at the end of its
+  `PATH`, and its `tools` directory in `XDL_TOOLS_DIR`. You, or a
+  coding agent that you start in the tab, can then run `xdl-lsp-client`,
+  `xdl-fmt` and `xdl-gradle-sync` by name, at the version of the
+  build's Gradle. A tab that was open before the plugin knew the
+  distribution keeps its old environment. This needs a Gradle with XDL
+  support, in a trusted project.
 - **The mappings** `*.xdls` to `xdls` and `*.xdl` to `xdl`, which you
   cannot change.
 - **The file types** XDL and XDLS, with icons of their own. A
@@ -224,6 +248,7 @@ server's defaults:
   "eagerDiagnostics": false,
   "classRefCompletion": true,
   "editorModelChanged": true,
+  "syncMayBeStale": true,
   "inlayHints": {
     "defaults": true,
     "branches": true,
@@ -241,7 +266,9 @@ server's defaults:
 ```
 
 `classRefCompletion` and `editorModelChanged` serve the class names of
-a `ClassRef` slot and the Visual editor. Keep
+a `ClassRef` slot and the Visual editor. `syncMayBeStale` makes the
+server report a stale sync to the plugin, which then shows the IDE's
+icon that loads the changes of the build, and not a warning. Keep
 `inlayHints.preserveLocations` false: with `true`, no part of an inlay
 hint can be clicked in IntelliJ. If the JSON is not valid, the plugin
 starts the server with these values and writes a warning in

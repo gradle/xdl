@@ -204,6 +204,11 @@ The plugin starts one of four servers, by the rule that the editors of the repos
    thread, and the limit frees that thread.
 4. The server bundled in the plugin.
 
+Two rules of `docs/specs/intellij-agent-integration.md` add to this order. A Gradle home whose
+start script of the server is not executable sends the plugin to the wrapper of step 3, whose
+answer sets the permission (§1.2 there). After a Gradle sync that ends with success, the plugin
+runs the rule again, and restarts the server when its program changed (§3 there).
+
 - **Trust.** Steps 2 and 3 run a program that the repository chooses: the wrapper, and the
   distribution that its `distributionUrl` names. The plugin takes them only in a trusted project
   (`TrustedProjects.isProjectTrusted`), and starts the bundled server in any other.
@@ -284,6 +289,9 @@ The plugin starts one of four servers, by the rule that the editors of the repos
   same round trip as the click on a lens. The server is unchanged, and `provenance.documentLens` is
   optional in IntelliJ. When no running server accepts the command (`LSPCommandResponse.exists` is
   false), or the command fails, a balloon of the plugin's `XDL` notification group says so.
+- Sync Schemas, in the Tools | XDL submenu, runs `xdl-gradle-sync` for each linked Gradle build
+  (`docs/specs/intellij-agent-integration.md` §5.2). It is enabled when the project has a tools
+  directory, with or without an `.xdl` editor, so the submenu then shows with no `.xdl` editor too.
 - The Tools | XDL submenu also holds the two actions of the Visual tab, Open in Visual Editor and
   Split Visual Editor Vertically (`docs/specs/visual-editor-ux.md` §2). The submenu is `compact`, so
   it hides itself when no `.xdl` editor is active. The code does not meet this rule today. Split

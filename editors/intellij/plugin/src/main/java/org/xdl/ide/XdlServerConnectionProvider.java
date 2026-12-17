@@ -90,8 +90,7 @@ final class XdlServerConnectionProvider extends ProcessStreamConnectionProvider 
     @Override
     public void start() throws CannotStartProcessException {
         if (getCommands() == null || getCommands().isEmpty()) {
-            XdlServerDiscovery.Choice choice =
-                new XdlServerDiscovery(GRADLE_TOOLS, SystemInfo.isWindows).choose(discoveryInputs());
+            XdlServerDiscovery.Choice choice = discover(project);
             String timingTrace = timingTraceOption();
             List<String> commands;
             if (choice.program() != null) {
@@ -110,6 +109,7 @@ final class XdlServerConnectionProvider extends ProcessStreamConnectionProvider 
                 }
             }
             XdlServerState.of(project).started(XdlServerFeatures.Origin.of(choice));
+            XdlTools.of(project).serverStarted(choice.source().name(), choice.program(), choice.gradleHome());
             setCommands(commands);
             String environment = getUserEnvironmentVariables() == null ? "" : getUserEnvironmentVariables().entrySet()
                 .stream().map(entry -> entry.getKey() + "=" + entry.getValue() + " ").collect(Collectors.joining());
@@ -119,7 +119,17 @@ final class XdlServerConnectionProvider extends ProcessStreamConnectionProvider 
         super.start();
     }
 
-    private @NotNull XdlServerDiscovery.Inputs discoveryInputs() {
+    /**
+     * The server that a start in {@code project} takes now. It can run a wrapper, and then blocks until the run ends.
+     *
+     * @throws CannotStartProcessException when the setting {@link #SERVER_PATH_SETTING} is not blank and names no
+     *     regular file.
+     */
+    static @NotNull XdlServerDiscovery.Choice discover(@NotNull Project project) throws CannotStartProcessException {
+        return new XdlServerDiscovery(GRADLE_TOOLS, SystemInfo.isWindows).choose(discoveryInputs(project));
+    }
+
+    private static @NotNull XdlServerDiscovery.Inputs discoveryInputs(@NotNull Project project) {
         String basePath = project.getBasePath();
         boolean trusted = TrustedProjects.isProjectTrusted(project);
         return new XdlServerDiscovery.Inputs(
@@ -130,7 +140,9 @@ final class XdlServerConnectionProvider extends ProcessStreamConnectionProvider 
     }
 
     /**
-     * The Java runtime of the IDE, the {@code JAVA_HOME} of a program of the server and of a run of a wrapper.
+     * The Java runtime of the IDE, the {@code JAVA_HOME} of a program of the server and of a run of a wrapper. It is
+     * also the {@code JAVA_HOME} of a run of {@code xdl-gradle-sync} for a build whose Gradle JVM the IDE does not
+     * give.
      *
      * <p>Deliberate: the IDE's runtime, and not the Java that a start script finds from the {@code JAVA_HOME} or the
      * {@code PATH} that the IDE inherited; see {@code docs/specs/intellij-lsp4ij-plugin.md} §4.2.
@@ -139,7 +151,7 @@ final class XdlServerConnectionProvider extends ProcessStreamConnectionProvider 
      * settings. The wrapper runs where the IDE gives no Gradle home, as for a project with no linked build, which has
      * no such settings either.
      */
-    private static @NotNull String ideJavaHome() {
+    static @NotNull String ideJavaHome() {
         return System.getProperty("java.home");
     }
 

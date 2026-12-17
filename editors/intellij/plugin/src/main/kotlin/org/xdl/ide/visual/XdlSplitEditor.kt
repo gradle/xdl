@@ -23,6 +23,7 @@ internal class XdlSplitEditor(text: TextEditor, private val visual: XdlVisualEdi
     // Deliberate: the layout buttons are in the editor's toolbar, as the Markdown editor's are, and not in tabs at
     // the bottom.
     override val isShowActionsInTabs: Boolean get() = false
+    override val isShowFloatingToolbar: Boolean get() = false
 
     // The layout buttons of the platform are labeled Editor, Editor and Preview, and Preview. These buttons name
     // the two sides of this editor, with the icons and the behavior of the platform.

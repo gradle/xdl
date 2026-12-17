@@ -22,12 +22,19 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * The warning that a build may be out of sync, which the server shows once per manifest load when the declared
  * defaults host of a manifest-backed context changes (`warnIfSyncMayBeStale` in `Coordinator.kt`). The spec also
- * checks that a manifest commit reads a closed member from disk again ([Coordinator.commitManifests]).
+ * checks that a manifest commit reads a closed member from disk again ([Coordinator.commitManifests]). With the option
+ * of [SyncStaleness], the server sends its notification in place of the warning.
  */
 class CoordinatorSyncStalenessSpec : FunSpec({
 
-    class RecordingClient : LanguageClient {
+    class RecordingClient : LanguageClient, org.eclipse.lsp4j.jsonrpc.Endpoint {
         val warnings = CopyOnWriteArrayList<String>()
+        val notifications = CopyOnWriteArrayList<Pair<String, Any?>>()
+        override fun request(method: String, parameter: Any?): CompletableFuture<*> =
+            CompletableFuture.completedFuture(null)
+        override fun notify(method: String, parameter: Any?) {
+            notifications += method to parameter
+        }
         override fun publishDiagnostics(params: PublishDiagnosticsParams) {}
         override fun telemetryEvent(o: Any?) {}
         override fun logMessage(m: MessageParams?) {}
@@ -90,6 +97,29 @@ class CoordinatorSyncStalenessSpec : FunSpec({
         fx.coordinator.commitManifests("gradle", listOf(buildManifest(ws, schemaFile)))
         fx.awaitIdle()
         return Triple(fx, ws, settings)
+    }
+
+    test("with the option, an edit of a declared defaults host sends the notification once, and no warning") {
+        val (fx, ws, settings) = manifestFixture()
+        fx.coordinator.setSyncMayBeStaleNotification(true)
+        fx.open(uriOf(settings), "")
+        fx.awaitIdle()
+        fx.client.notifications shouldHaveSize 0
+
+        fx.change(uriOf(settings), "settings {\n  defaults [\n  ]\n}\n", 2)
+        fx.awaitIdle()
+        fx.change(uriOf(settings), "settings {\n  defaults [\n  ]\n}\n\n", 3)
+        fx.awaitIdle()
+
+        fx.client.warnings shouldHaveSize 0
+        fx.client.notifications shouldHaveSize 1
+        val (method, params) = fx.client.notifications.first()
+        method shouldBe SyncStaleness.SYNC_MAY_BE_STALE
+        (params as SyncMayBeStaleParams).reason shouldBe SyncStaleness.HOST_EDITED
+        params.root shouldBe ws.toPath().toString()
+        params.uri shouldBe uriOf(settings)
+        params.plugins shouldBe null
+        params.message shouldContain "changed after the last sync"
     }
 
     test("didChange of an open declared-defaults-host warns exactly once, even after several edits") {

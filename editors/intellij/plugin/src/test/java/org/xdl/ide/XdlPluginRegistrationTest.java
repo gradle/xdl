@@ -138,6 +138,7 @@ public class XdlPluginRegistrationTest extends BasePlatformTestCase {
         assertNotNull(actions.getAction("org.xdl.ide.ShowEffectiveDefinition"));
         assertNotNull(actions.getAction("org.xdl.ide.ExplainValue"));
         assertNotNull(actions.getAction("org.xdl.ide.OpenVisualEditor"));
+        assertNotNull(actions.getAction("org.xdl.ide.SyncSchemas"));
         // The group of the corner button of a plain text editor of an `.xdl` file.
         assertNotNull(actions.getAction("org.xdl.ide.VisualEditorFloatingToolbar"));
     }

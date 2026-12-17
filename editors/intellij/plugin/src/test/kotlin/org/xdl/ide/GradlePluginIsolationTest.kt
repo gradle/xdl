@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The check that only the package whose class `xdl-gradle.xml` registers imports a class of the Gradle plugin. The
+ * The check that only the package whose classes `xdl-gradle.xml` registers imports a class of the Gradle plugin. The
  * plugin depends on the Gradle plugin optionally (`plugin.xml`), and an IDE without it then loads every other class.
  * The test reads the sources, since the test IDE has the Gradle plugin and would load a stray use with no error.
  */
@@ -24,6 +24,7 @@ class GradlePluginIsolationTest {
         assertEquals(emptyList<String>(), offenders)
         val registered = File(main, "resources/META-INF/xdl-gradle.xml").readText()
         assertEquals(true, "org.xdl.ide.gradle.IdeLinkedGradleBuilds" in registered)
+        assertEquals(true, "org.xdl.ide.gradle.XdlGradleSyncListener" in registered)
         val pluginXml = File(main, "resources/META-INF/plugin.xml").readText()
         assertEquals(true, """<depends optional="true" config-file="xdl-gradle.xml">com.intellij.gradle</depends>""" in pluginXml)
     }

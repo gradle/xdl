@@ -198,12 +198,6 @@ The settings are in the Settings editor (`Cmd/Ctrl+,`), under
 `refinements` and `branches` show in the rule bodies of a `[default]`
 list too.
 
-For `.xdls` and `.xdl` files, the extension sets the default of
-`editor.semanticHighlighting.enabled` to `true`, so that the files are
-highlighted under every color theme. This default counts above a
-value of the setting that names no language. To turn the highlighting
-off, set `xdl.semanticTokens` to `false`.
-
 The extension reads the `xdl.*` settings when it activates, and again
 when you trust the workspace. After a change, run **Developer: Reload
 Window** from the Command Palette.

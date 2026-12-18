@@ -1,0 +1,220 @@
+# See `docs/specs/visual-editor-edits.md` §2. `RecordOverrideEquivalenceSpec` asserts, over the editor and edit
+# goldens, that the override changes no value of the effective definition.
+schemas:
+  - name: app.xdls
+    text: |
+      record Limits {
+        max: Int = 4
+      }
+
+      record Res {
+        cpu: Int = 1
+        mem: Int = 512
+        swap: Int?
+        limits: Limits?
+        tags: [String]?
+      }
+
+      record Disk {
+        path: String
+      }
+
+      record Tmp {
+        path: String
+        size: Int = 1
+      }
+
+      record Mem {
+        gigs: Int
+      }
+
+      type Place = Disk | Tmp | Mem
+
+      record Kit {
+        level: Int = 1
+        env: [String: String]?
+      }
+
+      extension Turbo for Kit {
+        turbo {
+          boost: Int = 1
+        }
+      }
+
+      record OptA {
+        x: Int?
+      }
+
+      record OptB {
+        y: Int?
+      }
+
+      type Opt = OptA | OptB
+
+      type Size = Mem | Int
+
+      record Job {
+        name: String
+        retries: Int = 1
+      }
+
+      root Host {
+        host {
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+      root App {
+        app {
+          res: Res?
+          place: Place?
+          spot: Place?
+          pools: [String: Res]?
+          owner: String?
+          kit: Kit?
+          opt: Opt?
+          job: Job?
+          size: Size?
+        }
+      }
+
+hosts:
+  - name: plugin.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app {
+            res { cpu 2, limits { max 8 }, tags ["a", "b"] }
+            place Mem { gigs 2 }
+            spot Disk { path "/t" }
+            pools { put ["main": { cpu 3, limits { max 6 } }, "dup": { cpu 3 }] }
+            kit { env ["k": "v"], turbo { boost 3 } }
+            opt OptB { y 2 }
+            job { name "x" }
+            size Mem { gigs 4 }
+          }
+        ]
+        presets [
+          big: Res { cpu 16 }
+          bigApp: app { res big { swap 2 } }
+          bigOver: app { res big { cpu 20 } }
+        ]
+      }
+  - name: other.xdl
+    layer: plugin
+    text: |
+      host {
+        defaults [
+          app { pools { put ["dup": { cpu 4 }] } }
+        ]
+      }
+
+cases:
+  - name: override a record writes it as an empty block, and its leaves stay inherited
+    config: |
+      app {
+        owner "me"
+      }
+    op: {op: override, node: res}
+    label: Override res
+    result: |
+      app {
+        res {}
+        owner "me"
+      }
+
+  - name: override a union's record branch an empty block picks writes no head
+    config: |
+      app {}
+    op: {op: override, node: size}
+    result: |
+      app {
+        size {}
+      }
+
+  - name: override a union's record branch writes its head where other branches take an empty block too
+    config: |
+      app {}
+    op: {op: override, node: place}
+    result: |
+      app {
+        place Mem {}
+      }
+
+  - name: override a union's record branch an empty block does not pick writes its head
+    config: |
+      app {}
+    op: {op: override, node: opt}
+    result: |
+      app {
+        opt OptB {}
+      }
+
+  - name: override a nested record writes it into its written parent, on that parent's line
+    config: |
+      app {
+        res { cpu 5 }
+      }
+    op: {op: override, node: res.limits}
+    result: |
+      app {
+        res { cpu 5, limits {} }
+      }
+
+  - name: override a record whose definition invokes a preset writes the preset's reference
+    config: |
+      bigApp {}
+    op: {op: override, node: res}
+    result: |
+      bigApp {
+        res big {}
+      }
+
+  - name: override a record whose definition overrides a leaf of the preset it invokes writes the reference
+    # `bigOver` applies `big` at `res`, and writes `cpu 20` over the `cpu 16` of `big`. See
+    # `docs/specs/presets-spec.md` §6.4.
+    config: |
+      bigOver {}
+    op: {op: override, node: res}
+    result: |
+      bigOver {
+        res big {}
+      }
+
+  - name: override a record with an active extension and a map keeps both inherited
+    config: |
+      app {}
+    op: {op: override, node: kit}
+    result: |
+      app {
+        kit {}
+      }
+
+  - name: override a record whose required leaf a default gives keeps it given
+    config: |
+      app {}
+    op: {op: override, node: job}
+    result: |
+      app {
+        job {}
+      }
+
+  - name: override an inherited map entry whose value is a record writes the entry
+    config: |
+      app {}
+    op: {op: override, node: 'pools["main"]'}
+    result: |
+      app {
+        pools { put ["main": {}] }
+      }
+
+  - name: override a record with a conflicting leaf leaves the leaf as it is
+    config: |
+      app {}
+    op: {op: override, node: 'pools["dup"]'}
+    result: |
+      app {
+        pools { put ["dup": {}] }
+      }

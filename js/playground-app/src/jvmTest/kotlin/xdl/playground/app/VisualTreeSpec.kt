@@ -184,6 +184,74 @@ class VisualTreeSpec : FunSpec({
         after shouldBe config.replace("version 21", "version 11")
     }
 
+    test("every action a row offers plans: none is shown only to be refused") {
+        val inheriting = """
+            record Res {
+              cpu: Int = 1
+              mem: Int?
+            }
+            record Local {
+              path: String
+            }
+            type Source = Local | Int
+            type Place = Res | String
+            trait Defaults {
+              defaults: [default]?
+            }
+            root App with Defaults {
+              app {
+                port: Int = 8080
+                res: Res?
+                source: Source?
+                place: Place?
+                tags: [String]?
+                env: [String: String]?
+                deps: [String: Res]?
+              }
+            }
+        """.trimIndent() + "\n"
+        val text = """
+            app {
+              defaults [app {
+                port 9090
+                res { cpu 2 }
+                source { path "p" }
+                place "here"
+                tags ["p"]
+                env ["k": "v"]
+                deps ["a": { cpu 3 }]
+              }]
+              tags ["own"]
+            }
+        """.trimIndent() + "\n"
+        val r = editorModel(inheriting, text).shouldBeInstanceOf<EditorModelResult.Model>().model.root!!
+        val parents = ModelRows.parents(r)
+        val refused = buildList {
+            fun walk(n: Node) {
+                if (ModelRows.isRuleSlot(n)) return
+                val parent = parents[n.id]
+                val offered = NodeEdits.actions(n, parent).map { it to NodeEdits.actionTarget(n, parent, it) } +
+                    listOfNotNull(NodeEdits.extensionToggle(n)?.op?.let { NodeEdits.Action(it, it) to n })
+                for ((action, target) in offered) {
+                    // The user types the key of an entry before the client sends the op.
+                    if (action.op == "addEntry") continue
+                    val kind = EditOpKind.ofWire(action.op) ?: continue
+                    val plan = planEdit(inheriting, text, EditOp(kind, target.id, index = action.index))
+                    if (plan is EditPlan.Refused) add("${action.op} on '${n.id}': ${plan.reason}")
+                }
+                n.children.forEach(::walk)
+            }
+            walk(r)
+        }
+        refused shouldBe emptyList()
+        // The sweep above plans each of these. `res`, `source` and `deps["a"]` are inherited record values.
+        NodeEdits.actions(ModelRows.find(r, "res")!!).map { it.op } shouldBe listOf("override")
+        NodeEdits.actions(ModelRows.find(r, "source")!!).map { it.op } shouldBe listOf("override")
+        NodeEdits.actions(ModelRows.find(r, "deps[\"a\"]")!!, ModelRows.find(r, "deps")).map { it.op } shouldBe listOf("override", "removeElement")
+        NodeEdits.actions(ModelRows.find(r, "res.cpu")!!).map { it.op } shouldBe listOf("override")
+        NodeEdits.actions(ModelRows.find(r, "place")!!).map { it.op } shouldBe listOf("override")
+    }
+
     test("a plan that drops or adds asks first, naming both") {
         confirmText("Switch place to Coords", listOf("street"), listOf("lat", "lon")) shouldBe
             "Switch place to Coords removes: street; needs values for: lat, lon. Continue?"

@@ -102,6 +102,7 @@ class PlannerServerExtension @StableContract constructor(
             presets = prep.presets,
             defaultsWarnings = prep.defaultsWarnings,
             classRefs = classRefSlots(prep),
+            presetSources = prep.presetSources,
         )
         if (node == null) return doc to model
         val subtree = model.root?.let { EditBatch.find(it, node) } ?: ExtensionFailure.invalidArgument("no node '$node' in this document")
@@ -125,7 +126,7 @@ class PlannerServerExtension @StableContract constructor(
             ExtensionFailure.contentModified("the document changed since its editor model was built")
         }
         val prep = doc.prepare()
-        return when (val plan = EditPlanner.plan(prep.registry, doc.text, op, prep::evaluateText, prep.index, prep.presets)) {
+        return when (val plan = EditPlanner.plan(prep.registry, doc.text, op, prep::evaluateText, prep.index, prep.presets, prep.presetSources)) {
             is EditPlan.Refused -> ExtensionFailure.refused(plan.reason)
             is EditPlan.Planned ->
                 ExtensionPayloads.export("textSha" to Json.Str(doc.textSha), *EditOpJson.encode(plan).entries.toTypedArray())
@@ -180,11 +181,12 @@ class PlannerServerExtension @StableContract constructor(
                 presets = prep.presets,
                 defaultsWarnings = if (own) prep.defaultsWarnings else emptyList(),
                 classRefs = classRefs,
+                presetSources = prep.presetSources,
             )
         }
 
         override fun plan(text: String, op: EditOp): EditPlan =
-            EditPlanner.plan(prep.registry, text, op, prep::evaluateText, prep.index, prep.presets)
+            EditPlanner.plan(prep.registry, text, op, prep::evaluateText, prep.index, prep.presets, prep.presetSources)
 
         override fun errors(text: String): Set<String> = when (val parsed = parse(text)) {
             is ParseResult.Invalid -> parsed.errors.map { it.message }.toSet()

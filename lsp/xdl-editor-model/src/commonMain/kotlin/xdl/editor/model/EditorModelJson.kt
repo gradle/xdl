@@ -13,7 +13,7 @@ import xdl.json.Json
  *
  * [encode] writes [Node.activatedByPreset] as an array with the choice as its only item, as it writes the `presets` of
  * a node. [decode] reads back the first item of that array. `docs/specs/visual-editor-model.md` §6 records the open
- * question of that form.
+ * question of that form. [Node.invokedPreset] has the same form (§9).
  */
 @StableContract
 object EditorModelJson {
@@ -120,6 +120,7 @@ object EditorModelJson {
         "restriction" to n.restriction?.let(::source),
         "activatedBy" to n.activatedBy?.let(::source),
         "activatedByPreset" to n.activatedByPreset?.let { presets(listOf(it)) },
+        "invokedPreset" to n.invokedPreset?.let { presets(listOf(it)) },
         "ruleSlot" to Json.Bool(true).takeIf { n.ruleSlot },
         "heads" to n.heads.takeIf { it.isNotEmpty() }?.let { h -> Json.Arr(h.map(::headChoice)) },
         "ops" to n.ops.takeIf { it.isNotEmpty() }?.let { o -> Json.Arr(o.map(Json::Str)) },
@@ -192,6 +193,7 @@ object EditorModelJson {
             restriction = o["restriction"]?.let(::source),
             activatedBy = o["activatedBy"]?.let(::source),
             activatedByPreset = presets(o["activatedByPreset"]).firstOrNull(),
+            invokedPreset = presets(o["invokedPreset"]).firstOrNull(),
             ruleSlot = o["ruleSlot"]?.boolOrNull() ?: false,
             heads = o["heads"]?.arrayItems()?.map(::headChoice).orEmpty(),
             ops = o["ops"]?.arrayItems()?.map { it.stringOrNull()!! }.orEmpty(),

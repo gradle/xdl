@@ -176,6 +176,11 @@ data class Node(
      * (`docs/specs/visual-editor-model.md` §6).
      */
     val activatedByPreset: PresetChoice? = null,
+    /**
+     * The preset that the node's value invokes where [presetApplied] does not name it, as a picker shows it, by the
+     * rule of `docs/specs/visual-editor-model.md` §9, which names the nodes that have one.
+     */
+    val invokedPreset: PresetChoice? = null,
 ) {
     companion object {
         const val ROOT_ID = ""

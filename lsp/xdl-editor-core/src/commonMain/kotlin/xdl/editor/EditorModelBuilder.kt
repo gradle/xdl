@@ -101,6 +101,7 @@ import xdl.eval.declaredProperties
 import xdl.eval.renderPrimitiveLiteral
 import xdl.eval.renderResolvedLiteral
 import xdl.eval.renderTypeName
+import xdl.defaults.Contribution
 import xdl.defaults.PresetLayer
 import xdl.lsp.PresetItems
 import xdl.lsp.SchemaDecls
@@ -137,7 +138,9 @@ object EditorModelBuilder {
      * table that the document is evaluated against (`docs/specs/visual-editor-model.md` §9). Without it, the model
      * offers no presets. [defaultsErrors] and [defaultsWarnings] are the errors and the W-class warnings of the
      * defaults composition that are located in this document. The warnings of the evaluation come with [result]
-     * (§11). [classRefs] gives the symbol slots that name a JVM class ([ClassRefSlots]).
+     * (§11). [classRefs] gives the symbol slots that name a JVM class ([ClassRefSlots]). [presetSources] are the
+     * contributions that [presets] was composed from. The builder reads in their rules which preset an inherited value
+     * invokes where it is defined (§9). Without them, it reads only the rules of this document.
      *
      * TODO: Give the source `PRESET` to a composed container whose contributions are all of one preset (§6). Today
      * its source is `USER_DEFAULT`, with the preset's name in `preset`, so the dump labels it `(<layer> default)`
@@ -161,7 +164,8 @@ object EditorModelBuilder {
         presets: PresetTable = PresetTable.EMPTY,
         defaultsWarnings: List<RegistryWarning> = emptyList(),
         classRefs: ClassRefSlots = ClassRefSlots.NONE,
-    ): EditorModel = buildIndexed(registry, file, sourceMap, result, index, defaultsErrors, presets, defaultsWarnings, classRefs).model
+        presetSources: List<Contribution> = emptyList(),
+    ): EditorModel = buildIndexed(registry, file, sourceMap, result, index, defaultsErrors, presets, defaultsWarnings, classRefs, presetSources).model
 
     /**
      * The model, with the [anchors] from which the edit planner edits each node, by node id.
@@ -184,6 +188,7 @@ object EditorModelBuilder {
         presets: PresetTable = PresetTable.EMPTY,
         defaultsWarnings: List<RegistryWarning> = emptyList(),
         classRefs: ClassRefSlots = ClassRefSlots.NONE,
+        presetSources: List<Contribution> = emptyList(),
     ): Indexed {
         val definition = result.definition ?: return Indexed(noDefinition(registry, file, sourceMap, index, presets, classRefs), anchors = emptyMap())
         val body = file.bodies.single()
@@ -192,7 +197,7 @@ object EditorModelBuilder {
         val rootPreset = body.simpleName?.name?.takeIf { name ->
             registry.rootsWithBlockName(name).isEmpty() && PresetItems.liveTarget(presets, name) === definition.root
         }
-        val walk = Walk(registry, sourceMap.text, result.errors + defaultsErrors, warnings, index, presets, classRefs, rootPreset)
+        val walk = Walk(registry, sourceMap.text, result.errors + defaultsErrors, warnings, index, presets, classRefs, rootPreset, file, presetSources)
         val docs = walk.declDocs(definition.root)
         val built = Node(
             id = Node.ROOT_ID,
@@ -301,6 +306,10 @@ object EditorModelBuilder {
          * in this document, so [activatedBy] reads its layer.
          */
         val rootPreset: String?,
+        /** The document, in which [inheritedValuePreset] reads an assignment that no contribution holds. */
+        val file: ConfigFile? = null,
+        /** The contributions that [presets] was composed from; see [build]. */
+        val presetSources: List<Contribution> = emptyList(),
     ) {
 
         val anchors = mutableMapOf<String, Anchor>()
@@ -464,6 +473,7 @@ object EditorModelBuilder {
                 children = children,
                 presets = if (showingSchema) emptyList() else PresetItems.valueLayers(presets, recordBranches).map(::presetChoice),
                 presetApplied = appliedValuePreset(recordBranches, written?.value),
+                invokedPreset = if (written == null) inheritedValuePreset(rp.name, effective, recordBranches)?.let(::presetChoiceOf) else null,
                 ruleSlot = slot != null,
                 heads = slot?.let { RuleHeadResolution.choices(registry, preset = it == SlotKind.PRESETS, presets, index) }.orEmpty(),
             ).withClassRef(classRefOf(scope, rp))
@@ -756,7 +766,67 @@ object EditorModelBuilder {
                 container = ContainerShape.OPS.takeIf { recordScope == null && (rp.type is ResolvedList || rp.type is ResolvedMap) },
                 presets = PresetItems.valueLayers(presets, recordBranches).filter { it.name != ruleOwnKey }.map(::presetChoice),
                 presetApplied = appliedValuePreset(recordBranches, written?.value),
+                invokedPreset = if (fromPreset) inheritedValuePreset(rp.name, effective, recordBranches)?.let(::presetChoiceOf) else null,
             ).withClassRef(classRefOf(scope, rp))
+        }
+
+        /**
+         * The preset that the inherited value of the property [name] invokes
+         * (`docs/specs/visual-editor-model.md` §9). A preset or a default gives such a value, and its definition
+         * writes it as a preset's name, as `hotAndOften` writes `thermals hot { … }`.
+         *
+         * The provenance of [effective] gives the document and the span of the assignment that defines the value, and
+         * the head written there names the preset. This function reads the assignment in the rules of
+         * [presetSources] when the document is one of theirs, else in this document. Null when the value invokes no
+         * preset, or when neither holds an assignment of [name] at that span.
+         *
+         * Deliberate: it reads the head that the definition writes, and not the sources of the value's leaves. No
+         * leaf names the preset when the definition overrides each leaf that the preset gives.
+         */
+        private fun inheritedValuePreset(name: String, effective: EffectiveProperty?, recordBranches: List<ResolvedRecord>): String? {
+            val (document, loc, endLoc) = when (val p = effective?.provenance) {
+                is Provenance.Preset -> Triple(p.documentName, p.loc, p.endLoc)
+                is Provenance.UserDefault -> Triple(p.documentName, p.loc, p.endLoc)
+                else -> return null
+            }
+            if (loc < 0) return null
+            val assignments = sourceAssignments[document] ?: ownAssignments
+            val assignment = assignments[Range(loc, endLoc)]?.takeIf { it.name.name == name } ?: return null
+            return appliedValuePreset(recordBranches, assignment.value)
+        }
+
+        /** The picker's choice for the live preset [name]. */
+        private fun presetChoiceOf(name: String): PresetChoice? = (presets[name] as? PresetLayer)?.let(::presetChoice)
+
+        /** The property assignments in the rules of [presetSources], by document and by span ([assignmentsBySpan]). */
+        private val sourceAssignments: Map<String, Map<Range, PropertyAssignment>> by lazy {
+            presetSources.groupBy { it.documentName }.mapValues { (_, contributions) ->
+                assignmentsBySpan(contributions.flatMap { c -> c.rules + c.presetRules.map { it.rule } })
+            }
+        }
+
+        /** The property assignments that this document writes, by span ([assignmentsBySpan]). */
+        private val ownAssignments: Map<Range, PropertyAssignment> by lazy { assignmentsBySpan(file?.bodies.orEmpty()) }
+
+        /**
+         * The property assignments of the blocks in [values], nested blocks included. The key of an assignment is
+         * its span, from the start of its name to the end of its value.
+         */
+        private fun assignmentsBySpan(values: List<Value>): Map<Range, PropertyAssignment> {
+            val out = HashMap<Range, PropertyAssignment>()
+            fun walk(value: Value) {
+                when (value) {
+                    is Block -> value.properties.forEach { a ->
+                        out[Range(a.name.loc, a.value.endLoc)] = a
+                        walk(a.value)
+                    }
+                    is ListValue -> value.elements.forEach(::walk)
+                    is MapValue -> value.entries.forEach { walk(it.value) }
+                    else -> {}
+                }
+            }
+            values.forEach(::walk)
+            return out
         }
 
         private fun recordBranches(type: ResolvedType): List<ResolvedRecord> = when (type) {
@@ -877,9 +947,13 @@ object EditorModelBuilder {
                 val evaluator = Evaluator.bodyEvaluator(registry)
                 evaluator.evaluateStandalone(value, u).also { evaluator.takeErrors() }
             }
+            // A payload item written as a preset's name names that preset (`docs/specs/visual-editor-model.md` §9). An
+            // item with an error names none. The language refuses a preset at some payload items, such as a
+            // `[K: Union]` entry (`docs/specs/presets-spec.md` §11).
+            val invoked = appliedValuePreset(recordBranches(type), value)?.takeIf { messagesWithin(range).isEmpty() }
             val record = (type as? ResolvedRecord) ?: (evaluated?.type as? ResolvedRecord) ?: (type as? ResolvedUnion)?.let { u ->
                 (value as? NamedBlock)?.head?.singleOrNull()?.let { u.recordBranchNamed(it) }
-            }
+            } ?: invoked?.let { PresetItems.liveTarget(presets, it) as? ResolvedRecord }
             return Node(
                 id = id,
                 kind = kind,
@@ -896,6 +970,7 @@ object EditorModelBuilder {
                 // `docs/specs/visual-editor-edits.md` §7.3.
                 removable = true,
                 children = if (record != null && value is Block) ruleBody(record, record.declaredProperties, traits = emptyList(), effective = emptyList(), value, "$id.") else emptyList(),
+                invokedPreset = invoked?.let(::presetChoiceOf),
             )
         }
 
@@ -1084,6 +1159,9 @@ object EditorModelBuilder {
                 removable = removable,
                 restriction = restrictionOf(value),
                 container = ContainerShape.VALUE.takeIf { filledType(type, value).let { it is ResolvedList || it is ResolvedMap } },
+                // No preset op takes an element or an entry (`docs/specs/visual-editor-model.md` §9). The model still
+                // names the preset of an element or an entry that is written as a preset's name.
+                invokedPreset = appliedValuePreset(recordBranches(type), writtenValue)?.let(::presetChoiceOf),
             )
         }
 

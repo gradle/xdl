@@ -1,0 +1,199 @@
+# See `docs/specs/visual-editor-edits.md` §8.3c.
+schemas:
+  - name: car.xdls
+    text: |
+      record Thermals {
+        upToTemperature: Int = 20
+        fan: Int = 1
+      }
+
+      extension ClimateControl for Car {
+        climate {
+          thermals: Thermals?
+          interval: Int = 5
+        }
+      }
+
+      root Car {
+        car {
+          speed: Int = 1
+          defaults: [default]?
+          presets: [String: default]?
+        }
+      }
+
+cases:
+  - name: applyPreset writes a reference at a record value in a preset
+    config: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { interval 1 }
+        ]
+      }
+    op: {op: applyPreset, node: "presets[\"hotAndOften\"].thermals", preset: hot}
+    label: Apply preset hot to thermals
+    dropped: []
+    added: []
+    result: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot {}, interval 1 }
+        ]
+      }
+
+  - name: a value under a reference goes into the reference's body
+    config: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot {} }
+        ]
+      }
+    op: {op: set, node: "presets[\"hotAndOften\"].thermals.upToTemperature", literal: "35"}
+    result: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot {
+            upToTemperature 35
+          } }
+        ]
+      }
+
+  - name: an inherited value under a reference is overridden with the referenced preset's value
+    config: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot {} }
+        ]
+      }
+    op: {op: override, node: "presets[\"hotAndOften\"].thermals.upToTemperature"}
+    result: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot {
+            upToTemperature 30
+          } }
+        ]
+      }
+
+  - name: a reset under a reference returns to the bare reference
+    config: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot { upToTemperature 35 } }
+        ]
+      }
+    op: {op: reset, node: "presets[\"hotAndOften\"].thermals.upToTemperature"}
+    result: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot { } }
+        ]
+      }
+
+  - name: clearPreset writes the referenced preset's values into the plain record
+    config: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals hot { fan 2 } }
+        ]
+      }
+    op: {op: clearPreset, node: "presets[\"hotAndOften\"].thermals"}
+    result: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          hotAndOften: climate { thermals { upToTemperature 30, fan 2 } }
+        ]
+      }
+
+  - name: applyPreset writes an activation reference in a preset
+    config: |
+      car {
+        presets [
+          often: climate { interval 1 }
+          fullCar: car { speed 2 }
+        ]
+      }
+    op: {op: applyPreset, node: "presets[\"fullCar\"].climate", preset: often}
+    label: Apply preset often to climate
+    dropped: []
+    added: []
+    result: |
+      car {
+        presets [
+          often: climate { interval 1 }
+          fullCar: car { speed 2, often {} }
+        ]
+      }
+
+  - name: a value under an activation reference goes into its body
+    config: |
+      car {
+        presets [
+          often: climate { interval 1 }
+          fullCar: car { often {} }
+        ]
+      }
+    op: {op: set, node: "presets[\"fullCar\"].climate.interval", literal: "2"}
+    result: |
+      car {
+        presets [
+          often: climate { interval 1 }
+          fullCar: car { often {
+            interval 2
+          } }
+        ]
+      }
+
+  - name: clearPreset on an activation reference writes the plain activation
+    config: |
+      car {
+        presets [
+          often: climate { interval 1 }
+          fullCar: car { often {} }
+        ]
+      }
+    op: {op: clearPreset, node: "presets[\"fullCar\"].climate"}
+    result: |
+      car {
+        presets [
+          often: climate { interval 1 }
+          fullCar: car { climate {
+            interval 1
+          } }
+        ]
+      }
+
+  - name: a rule in a defaults slot takes no preset
+    config: |
+      car {
+        defaults [
+          climate { interval 1 }
+        ]
+        presets [
+          hot: Thermals { upToTemperature 30 }
+        ]
+      }
+    op: {op: applyPreset, node: "defaults[0].thermals", preset: hot}
+    refused: "'defaults[0].thermals' is in a defaults rule; only a preset's body may name another preset"
+
+  - name: clearPreset on a value a referenced preset gives is refused
+    config: |
+      car {
+        presets [
+          hot: Thermals { upToTemperature 30 }
+          bundle: climate { thermals hot {} }
+          bundleCar: car { bundle {} }
+        ]
+      }
+    op: {op: clearPreset, node: "presets[\"bundleCar\"].climate.thermals"}
+    refused: "'presets[\"bundleCar\"].climate.thermals' inherits preset 'hot' and writes nothing to detach; clear it where the value is written"

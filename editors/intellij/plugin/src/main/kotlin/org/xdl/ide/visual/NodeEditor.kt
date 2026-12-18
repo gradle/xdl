@@ -1339,10 +1339,11 @@ internal fun NameBranchPicker(node: Node, enabled: Boolean, onEdit: OnEdit, widt
 @Composable
 private fun BranchPicker(node: Node, union: Control.Union, enabled: Boolean, onEdit: OnEdit, width: Dp, pick: (Control.Union.Branch) -> Unit) {
     var open by remember(node.id) { mutableStateOf(false) }
-    // An applied preset names the picker, with its icon, as in the menu.
-    val preset = NodeEdits.appliedPresetName(node)
+    // An applied preset names the picker, with its icon, as in the menu. The preset of `Node.invokedPreset` shows
+    // locked.
+    val (preset, locked) = NodeEdits.branchPreset(node) ?: (null to false)
     Box {
-        ChooserButton(preset ?: NodeEdits.currentBranchName(node), "Choose…", icon = "preset".takeIf { preset != null }, width = width, enabled = enabled, open = open,
+        ChooserButton(preset ?: NodeEdits.currentBranchName(node), "Choose…", icon = if (preset == null) null else if (locked) "preset_locked" else "preset", width = width, enabled = enabled, open = open,
             docs = NodeEdits.selectedChoiceDocs(node)) { open = !open }
         if (open) PopupMenu(onDismissRequest = { open = false; true }, horizontalAlignment = Alignment.Start) {
             branchItems(union, selected = { it.label == node.branch && node.presetApplied == null }, close = { open = false }) { if (it.label != node.branch) pick(it) }

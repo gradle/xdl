@@ -99,4 +99,19 @@ class EditorModelCommandSpec : FunSpec({
         res.presetApplied shouldBe "big"
         root.children.single { it.id == "hot" }.presets.map { it.name } shouldBe listOf("quick")
     }
+
+    test("a value inherited through a preset names the preset its definition invokes, from another document") {
+        val (fx, ws) = fixture(PRESET_SCHEMA, bootstrap = DESCRIPTOR_BOOTSTRAP)
+        // `bigApp` overrides every leaf `big` gives, so only the text of its definition names `big`.
+        fx.open(uriOf(File(ws, "settings.gradle.xdl")), "settings {\n  presets [\n    big: Res { cpu 8 }\n    bigApp: app { res big { cpu 9 } }\n  ]\n}\n")
+        val uri = uriOf(File(ws, "app.gradle.xdl"))
+        fx.open(uri, "bigApp {}\n")
+        fx.awaitIdle()
+
+        val res = fx.editorModel(uri).root!!.children.single { it.id == "res" }
+        res.state shouldBe NodeState.INHERITED
+        res.presetApplied shouldBe null
+        res.invokedPreset?.name shouldBe "big"
+        res.children.single { it.id == "res.cpu" }.value shouldBe "9"
+    }
 })

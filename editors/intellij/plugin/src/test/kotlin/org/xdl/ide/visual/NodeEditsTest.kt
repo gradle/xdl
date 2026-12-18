@@ -62,6 +62,22 @@ class NodeEditsTest {
     }
 
     @Test
+    fun `an inherited record value offers override`() {
+        // The planner writes such a record as an empty block (`docs/specs/visual-editor-edits.md` §2).
+        assertEquals(listOf("override"), NodeEdits.actions(node(NodeKind.PROPERTY, NodeState.INHERITED, Control.Record)).map { it.op })
+        val union = Control.Union(listOf(
+            Control.Union.Branch("Heating", shape = BranchShape.RECORD),
+            Control.Union.Branch("Int", shape = BranchShape.SCALAR),
+        ))
+        val inherited = node(NodeKind.PROPERTY, NodeState.INHERITED, union)
+        assertEquals(listOf("override"), NodeEdits.actions(inherited.copy(branch = "Heating")).map { it.op })
+        assertEquals(listOf("override"), NodeEdits.actions(inherited.copy(branch = "Int", value = "3")).map { it.op })
+        // An inherited map entry whose value is a record, then one whose value is a list.
+        assertEquals(listOf("override"), NodeEdits.actions(node(NodeKind.ENTRY, NodeState.INHERITED, Control.Record)).map { it.op })
+        assertEquals(emptyList<String>(), NodeEdits.actions(node(NodeKind.ENTRY, NodeState.INHERITED, Control.ListOf(string))).map { it.op })
+    }
+
+    @Test
     fun `scalar properties are editable, contributed elements are not`() {
         assertTrue(NodeEdits.editable(node(NodeKind.PROPERTY, NodeState.NOT_SET, string)))
         assertFalse(NodeEdits.editable(node(NodeKind.PROPERTY, NodeState.SET_HERE, Control.Record)))
@@ -314,5 +330,26 @@ class NodeEditsTest {
         assertEquals(NodeEdits.ChoiceDocs("Big", "big", "A **big** one."), NodeEdits.shownPresetDocs(node.copy(activatedByPreset = big)))
         // The picker of the root, given choices other than the presets of the node.
         assertEquals(null, NodeEdits.shownPresetDocs(node.copy(presetApplied = "big"), choices = listOf(bare)))
+    }
+
+    @Test
+    fun `a preset a value only inherits is named, locked`() {
+        // The node stands for a value whose definition invokes `hot` (`docs/specs/visual-editor-model.md` §9).
+        val hot = PresetChoice("hot", displayName = "Hot", summary = "Runs hot.", head = "Heating", headKind = PresetHeadKind.RECORD)
+        val union = Control.Union(listOf(
+            Control.Union.Branch("Heating", shape = BranchShape.RECORD),
+            Control.Union.Branch("Cooling", shape = BranchShape.RECORD),
+        ))
+        val inherited = node(NodeKind.PROPERTY, NodeState.INHERITED, union).copy(branch = "Heating", invokedPreset = hot)
+        assertEquals(true, NodeEdits.presetPickable(inherited))
+        assertEquals("Hot" to true, NodeEdits.shownPreset(inherited))
+        assertEquals("Hot" to true, NodeEdits.branchPreset(inherited))
+        assertEquals("hot" to true, NodeEdits.branchPreset(inherited.copy(invokedPreset = hot.copy(displayName = null))))
+        assertEquals(NodeEdits.ChoiceDocs("Hot", "hot", "Runs hot."), NodeEdits.shownPresetDocs(inherited))
+        assertEquals(NodeEdits.ChoiceDocs("Hot", "hot", "Runs hot."), NodeEdits.selectedChoiceDocs(inherited))
+        // A preset that this file applies is not locked.
+        val big = PresetChoice("big", head = "Heating", headKind = PresetHeadKind.RECORD)
+        assertEquals("big" to false, NodeEdits.branchPreset(inherited.copy(state = NodeState.SET_HERE, invokedPreset = null, presetApplied = "big", presets = listOf(big))))
+        assertEquals(null, NodeEdits.branchPreset(inherited.copy(invokedPreset = null)))
     }
 }

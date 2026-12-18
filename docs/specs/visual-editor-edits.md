@@ -126,9 +126,29 @@ value. Whether `lost` should render something for it is an open question for the
 in this document. `override`, `reset` and `add` take `PROPERTY` nodes. `activate` and `deactivate`
 take `EXTENSION` nodes.
 
-`set` refuses a record-typed node, whose properties are set instead. `override` refuses it too,
-because a record's inherited value has no one-line literal. A client overrides a record property by
-property. `override` writes the effective value through `configSourceLiteral` in `:xdl-eval`, which
+`set` refuses a record-typed node, whose properties are set instead. `override` on an inherited record
+writes only the record, as an empty block: `thermals Heating {}`, with the typed head of its branch
+where an empty block does not pick the branch (§6.2), else `res {}`. When the definition of the value
+invokes a preset (the model's `invokedPreset`, `visual-editor-model.md` §9), it writes that preset's
+reference instead, `thermals hot {}`, so that the value still names the preset here. The definition
+already applies the preset at this position, so the reference composes with it and what the
+definition wrote over the preset's leaves stays (`presets-spec.md` §6.4): a build file applying
+`hotAndOften`, whose definition writes `thermals hot { upToTemperature 50 }`, keeps
+`upToTemperature 50` under `thermals hot {}`. The planner still writes the reference only where it
+changes no value. It models the text with the reference and compares every node's value, branch,
+presence and conflict with the current model, and writes the typed head or the plain block where
+they differ, which no golden reaches. The record node is then
+`SET_HERE`, and its leaves stay `INHERITED`: the override pins the record and its branch in this
+document, not the values under it. The defaults and presets that gave those values keep giving them,
+so a later change to one of them still reaches this document, and each leaf has its own Override.
+Writing the block changes no value of the effective definition: `RecordOverrideEquivalenceSpec`
+checks this over every inherited record in the editor and edit goldens, which hold records reached by
+defaults rules, by a preset the document applies, by a preset that another preset references, nested
+records, unions, records with an active extension, a list or a map, a leaf whose contributions conflict,
+a required leaf that a default gives, and map entries. The one difference it found is the order of a
+map's entries: an inherited entry written into a map literal that the document already writes is
+placed after that literal's entries, as `set` on a leaf of it places it too (§7.3), so it moves within
+the composed map. `override` writes any other value through `configSourceLiteral` in `:xdl-eval`, which
 renders primitives, lists, maps and a composed container's survivors. `add` refuses an `INHERITED`
 property. For a record, its reason names setting only the properties that the change needs, for a
 list `addElement` and for a map `addEntry`, which keep what the property inherits. For any other
@@ -602,7 +622,7 @@ The model dump (model spec §7) prints these facts last on the line, in braces: 
 | `renameKey` | `node` (an own entry), `key` | replace the entry's key text with `key`. Its value text and comments stay as written |
 | `own` | `node` (a list or map) | write `reset [<the current live content>]`. The effective value does not change, and every later edit is local |
 | `set` | an `INHERITED` entry, `literal` | write the entry with the new value, through `put` when necessary |
-| `override` | an `INHERITED` entry | the same, with its current value |
+| `override` | an `INHERITED` entry | the same, with its current value; a record value as an empty block, its leaves staying inherited (§2) |
 | `reset` | an own entry that shadows an inherited one | delete its text, so that the inherited value comes back |
 
 `literal` and `key` are validated as `set` validates (§2), against the element, value or key type.
@@ -1115,18 +1135,26 @@ These rules apply in a rule body:
   comes back to the rule: "'c' would form a cycle: a → c → b → a".
 - `setHead` keeps a reference activation that the new head's scope still has, as it keeps a plain
   one.
+- `applyPreset` in a rule of a `[default]` slot is refused, since such a rule references no preset
+  (`presets-spec.md` §14): "'defaults[0].thermals' is in a defaults rule; only a preset's body may
+  name another preset". The model offers no presets there.
+
+The body of a reference holds its overrides. A value that the referenced preset gives is `INHERITED`
+under the reference. `set` and `override` on it write it into the reference's body, as in
+`thermals hot { upToTemperature 35 }`. `reset` deletes it again, back to the bare reference.
 
 `deactivate` on an extension that a default or the applied root preset also activates, for example
 through a nested preset, deletes this document's block. The extension stays `ACTIVE` by that
 activation. The check is that nothing of the activation is written after the edit, and not that the
 extension is `AVAILABLE` (§4, `apply-presets.yaml`).
 
-The goldens are `edit-scenarios/presets.yaml` and `editor-scenarios/rules-and-presets.yaml`.
+The goldens are `edit-scenarios/presets.yaml`, `edit-scenarios/preset-bodies.yaml` and
+`editor-scenarios/rules-and-presets.yaml`.
 
 ### 8.4 Not built
 
-`override` in a rule body, where nothing is inherited; moving presets, by the map order of §7.6;
-and a client-side intersection builder beyond joining `TRAIT` spellings.
+`override` in a rule body outside a preset reference, where nothing is inherited; moving presets, by
+the map order of §7.6; and a client-side intersection builder beyond joining `TRAIT` spellings.
 
 ## 9. Using presets
 
@@ -1234,6 +1262,9 @@ node.
 - A node that already applies the preset: "'res' already applies preset 'fast'".
 - `clearPreset` on a node with no preset: "'res' applies no preset". The container cases of §8.3c
   are refused too.
+- `clearPreset` on a value that only inherits a preset, which the model names in `invokedPreset`
+  (`visual-editor-model.md` §9): "'res' inherits preset 'big' and writes nothing to detach; clear it
+  where the value is written".
 - `applyPreset` or `clearPreset` on another kind of node: "applyPreset applies to the root, a
   property or an extension; 'tags[0]' is a list element".
 

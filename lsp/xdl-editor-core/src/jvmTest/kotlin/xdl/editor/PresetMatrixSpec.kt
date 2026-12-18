@@ -190,6 +190,8 @@ class PresetMatrixSpec : FunSpec({
             s.node("")!!.presetApplied shouldBe "outer"
             s.node("res")!!.state shouldBe NodeState.INHERITED
             s.node("res")!!.presetApplied shouldBe null
+            // The document does not invoke `inner` at `res` (`docs/specs/visual-editor-model.md` §9).
+            s.node("res")!!.invokedPreset?.name shouldBe "inner"
             s.node("res.cpu")!!.value shouldBe "8"
             s.node("res.cpu")!!.source!!.preset shouldBe "inner"
             val t = hosted("top {}\n")

@@ -187,7 +187,7 @@ cases:
               level: Int  INHERITED  = 9  (project preset 'turbo')
           ["loop"]  preset combo → root App via 'combo' "Application"  SET_HERE  (config)
             port: Int  NOT_SET
-            res: Res?  INHERITED  (project preset 'combo')
+            res: Res?  INHERITED  (project preset 'combo')  invokes 'big'
               presets: big
               cpu: Int  INHERITED  = 8  (project preset 'combo')
               memory: Int  INHERITED  = 2  (project preset 'combo')

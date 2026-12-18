@@ -190,7 +190,8 @@ internal data class VisualState(
 /**
  * The pane of the Visual tab, which shows the tree of [state]'s model, the start page of an empty file, or a message.
  * [onRowSelected] takes a row that the user picked, by a click or a key, for the editor to follow in the text.
- * [findRequests] carries the platform's Find shortcuts while the Visual side has the focus.
+ * [findRequests] carries the platform's Find shortcuts while the Visual side has the focus. Each value of
+ * [closeRequests] is the ids of rows that the tree closes.
  */
 @Composable
 internal fun VisualEditorPane(
@@ -199,6 +200,7 @@ internal fun VisualEditorPane(
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     findRequests: Flow<FindRequest> = emptyFlow(),
+    closeRequests: Flow<Set<String>> = emptyFlow(),
 ) {
     // Deliberate: a pane narrower than `MIN_VISUAL_WIDTH` keeps the tree at that width, and clips it at the right.
     // An example is the Visual editor by itself in a narrow window. The tree does not squeeze its controls, since
@@ -212,7 +214,7 @@ internal fun VisualEditorPane(
         val root = state.model?.root
         when {
             state.unsupported != null -> Message(state.unsupported)
-            root != null -> ModelTree(state, root, selection, readOnly = state.problem != null || state.textSha == null, onEdit, onSwitchRoot, onRowSelected, onUndo, onRedo, findRequests)
+            root != null -> ModelTree(state, root, selection, readOnly = state.problem != null || state.textSha == null, onEdit, onSwitchRoot, onRowSelected, onUndo, onRedo, findRequests, closeRequests)
             // An empty file offers what it can start with. The user fixes another file with no root in the text.
             StartPage.choices(state.model).isNotEmpty() -> StartPageView(StartPage.choices(state.model), state.refusals[""], onEdit)
             state.model?.state == ModelState.NO_DEFINITION -> Message("This file defines no root yet.")
@@ -330,7 +332,7 @@ internal data class Reveal(val id: String, val serial: Int)
 private data class ControlFocus(val id: String, val key: Boolean)
 
 @Composable
-private fun ModelTree(state: VisualState, root: Node, selection: MutableState<String?>, readOnly: Boolean, onEdit: OnEdit, onSwitchRoot: (RootChoice) -> Unit, onRowSelected: (String) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, findRequests: Flow<FindRequest>) {
+private fun ModelTree(state: VisualState, root: Node, selection: MutableState<String?>, readOnly: Boolean, onEdit: OnEdit, onSwitchRoot: (RootChoice) -> Unit, onRowSelected: (String) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, findRequests: Flow<FindRequest>, closeRequests: Flow<Set<String>>) {
     // The timing trace (`VisualTiming`) counts the compositions of an edit, and marks the first frame drawn with a
     // model.
     SideEffect { VisualTiming.treeComposed() }
@@ -344,6 +346,9 @@ private fun ModelTree(state: VisualState, root: Node, selection: MutableState<St
         expanded = expanded + (ids - known)
         known = ids
     }
+    // The key `root.name` starts the collection again when `expanded` starts again with every row open; see
+    // `closeRequests` in `XdlVisualEditor.kt`.
+    LaunchedEffect(root.name, closeRequests) { closeRequests.collect { expanded = expanded - it } }
     // The editor holds the selection, for Jump to Source on the selected row.
     var selected by selection
     var filter by remember { mutableStateOf(ModelRows.Filter.ALL) }

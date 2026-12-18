@@ -62,6 +62,7 @@ import org.eclipse.lsp4j.jsonrpc.messages.ResponseError
 import org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode
 import org.jetbrains.jewel.bridge.JewelComposePanel
 import org.jetbrains.jewel.intui.markdown.bridge.ProvideMarkdownStyling
+import xdl.editor.model.EditorModel
 import xdl.editor.model.RootChoice
 
 /**
@@ -77,6 +78,11 @@ class XdlVisualEditor(private val project: Project, private val file: VirtualFil
 
     private val document: Document? = FileDocumentManager.getInstance().getDocument(file)
     private val state: MutableState<VisualState> = mutableStateOf(VisualState())
+    /**
+     * The model that the tab shows, or null while the tab has none. It is `internal` for the helper plugin of the
+     * `captureScreenshots` task, which reads the rows of the tab from it.
+     */
+    internal val model: EditorModel? get() = state.value.model
     private val refreshAlarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
     /** The failed fetches before the first model. After [MAX_STARTUP_RETRIES], the tab shows the failure. */
     private var startupRetries = 0
@@ -101,13 +107,35 @@ class XdlVisualEditor(private val project: Project, private val file: VirtualFil
      */
     private val findRequests = MutableSharedFlow<FindRequest>(extraBufferCapacity = 8)
 
+    /**
+     * The requests of [closeRows], each the ids of the rows that the tree closes.
+     *
+     * Deliberate: the flow replays its last request, and does not only buffer its requests, as [findRequests] does.
+     * Without the replay, the flow drops a request that [closeRows] makes before the tree collects. The tree collects
+     * again when the name of the root changes, and then closes the rows of the last request again.
+     */
+    private val closeRequests = MutableSharedFlow<Set<String>>(replay = 1)
+
+    /**
+     * Closes the rows of the tree with the ids [ids]. A request made before the tree shows a model takes effect when
+     * the tree shows one; see [closeRequests]. It is `internal` for the helper plugin of the `captureScreenshots` task.
+     *
+     * Deliberate: the helper plugin closes the rows with this call, and not with the Left key, as a user does
+     * (`docs/specs/visual-editor-ux.md` §3a). On a macOS runner that GitHub hosts, the keys closed no row in two runs.
+     * In one run, no component had the keyboard focus. In the other run, the IDE window was not the active window, and
+     * the tree ignored the keys.
+     */
+    internal fun closeRows(ids: Set<String>) {
+        closeRequests.tryEmit(ids)
+    }
+
     /** The Compose tree, which takes the focus back when an edit's preview closes. */
     private val tree: JComponent = JewelComposePanel {
         CompositionLocalProvider(LocalFocusedField provides focusedField, LocalRefusalCleared provides ::refusalCleared, LocalFieldStore provides fields, LocalProject provides project,
             LocalFocusTaken provides ::focusTaken, LocalFocusMoved provides ::focusMoved) {
             // The Markdown styling of the IDE for docs (`DocsMarkdown`), light or dark with the theme.
             ProvideMarkdownStyling(project) {
-                VisualEditorPane(state.value, selection, ::edit, ::switchRoot, ::rowSelected, ::undo, ::redo, findRequests)
+                VisualEditorPane(state.value, selection, ::edit, ::switchRoot, ::rowSelected, ::undo, ::redo, findRequests, closeRequests)
             }
         }
     }.apply {

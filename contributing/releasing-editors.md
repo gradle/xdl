@@ -10,7 +10,7 @@ Each release is a draft GitHub release, created by a workflow and published by a
 
 | Editor | Version | Changelog | Workflow | Tag | Asset |
 |---|---|---|---|---|---|
-| IntelliJ plugin | `xdlIntellijPluginVersion` in `editors/intellij/plugin/gradle.properties` | `editors/intellij/CHANGELOG.md` | `release-intellij-plugin.yml` | `intellij-plugin-v<version>` | `xdl-intellij-<version>.zip` |
+| IntelliJ plugin | `xdlIntellijPluginVersion` in `editors/intellij/plugin/gradle.properties` | `editors/intellij/CHANGELOG.md` | `release-intellij-plugin.yml` | `intellij-plugin-v<version>` | `xdl-intellij-<version>.zip`, `text-editor.png`, `visual-editor.png` |
 | VS Code extension | `version` in `editors/code/package.json` | `editors/code/CHANGELOG.md` | `release-vscode-extension.yml` | `vscode-extension-v<version>` | `xdl-vscode-<version>.vsix` |
 
 ## The version and the changelog
@@ -49,6 +49,10 @@ For an editor at the version `0.2.0`, where `<editor>` is `intellij-plugin` or `
    tags of origin cannot be listed, or when the first section of the changelog is not a `## 0.2.0` with content. Then
    the checks of CI are run, the asset is built, `SHA256SUMS` is written, the provenance of the asset is attested, and
    a draft release is created on the commit of the run, with the section of the changelog as its notes.
+   For the IntelliJ plugin, the workflow `intellij-plugin-screenshots.yml` first takes two screenshots of the XDL
+   editor on a macOS runner, and they are assets of the draft. They are the pictures for the page of the plugin.
+   To see the pictures of a branch with no release, run that workflow on the branch from the Actions tab. They are the
+   artifact `intellij-plugin-screenshots` of the run.
 4. Review the draft on the releases page, and publish it. The tag is created at publication, on the commit of the run.
 5. On the branch, commit the next version, `0.3.0-SNAPSHOT`, with a new `## Unreleased` section in the changelog. The
    commit message is `chore(<editor>): begin 0.3.0-SNAPSHOT`, with no body.

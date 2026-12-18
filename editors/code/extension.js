@@ -47,7 +47,7 @@ function clientOptions(config) {
     ],
     outputChannel: output,
     initializationOptions: {
-      semanticTokens: config.get('semanticTokens') === true,
+      semanticTokens: config.get('semanticTokens') !== false,
       eagerDiagnostics: config.get('eagerDiagnostics') === true,
       inlayHints: {
         defaults: config.get('inlayHints.defaults') === true,

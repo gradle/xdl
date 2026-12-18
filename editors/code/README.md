@@ -10,6 +10,7 @@ package's user documentation: how to install it, set it up and use it.
 
 The server gives:
 
+- the highlighting of `.xdls` and `.xdl` files, by semantic tokens;
 - the diagnostics of `.xdls` and `.xdl` files;
 - hover (the mouse, or `Cmd/Ctrl+K Cmd/Ctrl+I`);
 - Go to Definition (`F12`, or `Cmd/Ctrl`+click);
@@ -30,8 +31,8 @@ binary plugin contributes is a read-only file, so Go to Definition on
 it opens a file. The hints and goto of a union branch work in the rule
 bodies of a `[default]` list, as in other bodies.
 
-Semantic tokens, eager diagnostics, inlay hints and code lenses are
-off by default (see "Configuration").
+Eager diagnostics, inlay hints and code lenses are off by default (see
+"Configuration").
 
 The extension is tested with VS Code 1.85 and later.
 
@@ -182,7 +183,7 @@ The settings are in the Settings editor (`Cmd/Ctrl+,`), under
 | Setting | Default | What it does |
 |---|---|---|
 | `xdl.serverPath` | empty | The server program to start, in place of the server of the build's Gradle or of `PATH` (see "How the extension finds the server"). In an untrusted workspace, only the value of the user settings counts. |
-| `xdl.semanticTokens` | `false` | Highlighting by the server's semantic tokens. |
+| `xdl.semanticTokens` | `true` | Highlighting by the server's semantic tokens, the only highlighting of the extension. |
 | `xdl.eagerDiagnostics` | `false` | The server evaluates every configuration that a synced universe claims, the `.gradle.xdl` scripts and the plugin descriptors. It does so at each rebuild of the universe, the first included, so their diagnostics show before you open them. It requires a manifest of a sync. On a large workspace, it does more work at the start. |
 | `xdl.inlayHints.defaults` | `false` | The defaulted values of a body, at its closing brace. A composed property that folds to an absent value shows there too, as `args ⊕2 defaults`. |
 | `xdl.inlayHints.refinements` | `false` | The constraint of a refinement type (`in 1..65535`, `length > 0`), after its value. |

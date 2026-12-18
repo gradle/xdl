@@ -74,8 +74,8 @@
         },
         "xdl.semanticTokens": {
           "type": "boolean",
-          "default": false,
-          "description": "Enable LSP semantic-token-driven syntax highlighting. Off by default."
+          "default": true,
+          "description": "Enable LSP semantic-token-driven syntax highlighting."
         },
         "xdl.eagerDiagnostics": {
           "type": "boolean",
@@ -131,6 +131,14 @@
           "default": false,
           "description": "Show a 'Show Effective Definition' lens at the top of every .xdl file. VS Code already has the Command Palette entry for this (XDL: Show Effective Definition), so there's normally no need to enable it here — it exists for editors whose LSP client only offers command invocation through a code lens."
         }
+      }
+    },
+    "configurationDefaults": {
+      "[xdls]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[xdl]": {
+        "editor.semanticHighlighting.enabled": true
       }
     },
     "commands": [

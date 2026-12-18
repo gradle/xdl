@@ -1,6 +1,7 @@
 // The start of the server by `extension.js`, with the trust of
 // `docs/specs/server-discovery.md` §3.1 and the root of §4, over fakes of the
-// modules `vscode` and `vscode-languageclient/node`. `node --test` in
+// modules `vscode` and `vscode-languageclient/node`. The tests also assert the
+// `semanticTokens` option that the server gets. `node --test` in
 // `editors/code/` runs the tests.
 
 'use strict';
@@ -68,8 +69,9 @@ function fakeEditor({ trusted, settings = {}, root }) {
   install('vscode-languageclient/node', {
     TransportKind: { stdio: 0 },
     LanguageClient: class {
-      constructor(id, name, serverOptions) {
+      constructor(id, name, serverOptions, clientOptions) {
         this.serverOptions = serverOptions;
+        this.clientOptions = clientOptions;
         this.stopped = false;
         state.clients.push(this);
       }
@@ -151,6 +153,22 @@ test('a trusted workspace starts the server of the build\'s Gradle', { skip: !po
 
   assert.equal(state.clients[0].serverOptions.command, program);
   assert.equal(state.progress.length, 1);
+});
+
+test('the server gets the semantic tokens option, on when the setting has no value', { skip: !posix }, async () => {
+  const onPath = pathServer();
+  process.env.PATH = [path.dirname(onPath), process.env.PATH].join(path.delimiter);
+
+  const unset = fakeEditor({ trusted: true });
+  activate(unset);
+  await until(() => unset.clients.length === 1);
+  assert.equal(unset.clients[0].clientOptions.initializationOptions.semanticTokens, true);
+  await fake.module.deactivate();
+
+  const off = fakeEditor({ trusted: true, settings: { semanticTokens: false } });
+  activate(off);
+  await until(() => off.clients.length === 1);
+  assert.equal(off.clients[0].clientOptions.initializationOptions.semanticTokens, false);
 });
 
 test('an untrusted workspace runs no wrapper, and starts the server on PATH', { skip: !posix }, async () => {

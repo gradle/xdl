@@ -693,7 +693,7 @@ plugin, and no `classRef`.
   see the plugin, which is built only on request (`./gradlew -p editors/intellij/plugin …`). The cost
   goes the other way only: a run of the plugin build configures the included root build, the
   direction that the dependency on the server needs.
-- **The first build downloads IntelliJ IDEA 2026.2.3** (about 1 GB) into the Gradle cache, once for
+- **The first build downloads IntelliJ IDEA 2026.2.7** (about 1 GB) into the Gradle cache, once for
   each machine or CI runner.
 - **Isolated projects and the configuration cache.** The plugin build passes with both on (§4.1).
 - **The gradle/gradle composite and dependency verification.** A build of gradle/gradle with
@@ -707,7 +707,7 @@ plugin, and no `classRef`.
   own configurations, and the IDE and LSP4IJ are resolved only when the plugin's tasks run. Since
   the plugin build is standalone, the gradle/gradle composite has no IntelliJ Platform Gradle Plugin
   on any classpath, and gradle/gradle's verification needs no entry for these artifacts.
-- **The version compiled against.** The plugin compiles against IntelliJ IDEA 2026.2.3 and LSP4IJ
+- **The version compiled against.** The plugin compiles against IntelliJ IDEA 2026.2.7 and LSP4IJ
   0.21.0, the versions of its catalog, and users run that IDE or a later one. `verifyPlugin` checks
   the binary compatibility of the plugin with the recommended set of IDEs, the newest included.
   Only compatibility problems and an invalid plugin fail it (the `Deliberate:` at `failureLevel`

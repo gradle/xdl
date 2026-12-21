@@ -16,7 +16,7 @@ ways to set it up:
   mappings and the options yourself. See *The manual route*.
 
 The XDL plugin needs IntelliJ IDEA 2026.2 or later (since-build 262).
-CI builds it against IntelliJ IDEA 2026.2.3 and LSP4IJ 0.21.0.
+CI builds it against IntelliJ IDEA 2026.2.7 and LSP4IJ 0.21.0.
 A plugin cannot require a version of another, so LSP4IJ is installed
 at its latest version. The manual route works with any IntelliJ IDEA
 that LSP4IJ supports.

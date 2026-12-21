@@ -18,7 +18,7 @@ extension and the two modules of the visual editor, each by a substitution in
 - JDK 25 and JDK 17, installed. The plugin compiles for Java 25, the Java of IntelliJ IDEA 2026.2,
   and the included root build for Java 17. Neither build downloads a toolchain (spec §6,
   "Toolchain").
-- The first build downloads IntelliJ IDEA 2026.2.3 and LSP4IJ 0.21.0 into the Gradle cache, about
+- The first build downloads IntelliJ IDEA 2026.2.7 and LSP4IJ 0.21.0 into the Gradle cache, about
   1 GB. The versions are in `gradle/libs.versions.toml`, which belongs to this build alone.
 
 ## Tasks

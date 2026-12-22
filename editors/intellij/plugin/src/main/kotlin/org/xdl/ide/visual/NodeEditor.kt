@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.InputTransformation
@@ -57,15 +56,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.jewel.foundation.theme.JewelTheme
-import org.jetbrains.jewel.ui.Orientation
 import org.jetbrains.jewel.ui.component.Checkbox
-import org.jetbrains.jewel.ui.component.Divider
 import org.jetbrains.jewel.ui.component.Icon
 import org.jetbrains.jewel.ui.component.IconButton
 import org.jetbrains.jewel.ui.component.Link
-import org.jetbrains.jewel.ui.component.MenuScope
 import org.jetbrains.jewel.ui.component.OutlinedButton
-import org.jetbrains.jewel.ui.component.PopupMenu
 import org.jetbrains.jewel.ui.component.Slider
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
@@ -438,16 +433,15 @@ private fun RootSwitchButton(node: Node, roots: List<RootChoice>, presets: List<
                 Icon(AllIconsKeys.General.Inline_edit, contentDescription = "Switch root")
             }
         }
-        if (open) PopupMenu(onDismissRequest = { open = false; true }, horizontalAlignment = Alignment.Start) {
-            roots.forEach { root ->
+        if (open) PickerMenu(
+            roots.map { root ->
                 val current = root.rootName == node.name && node.presetApplied == null
-                selectableItem(selected = current, onClick = {
-                    open = false
-                    if (!current) onSwitchRoot(root)
-                }) { ChoiceItem(root.displayName, root.spelling, null, root.summary) }
-            }
-            presetItems(node, presets, close = { open = false }, onEdit, divider = roots.isNotEmpty())
-        }
+                pickerItem(root.displayName, root.spelling, current, choice = PickerChoice({ if (!current) onSwitchRoot(root) }) { ranges ->
+                    ChoiceItem(root.displayName, root.spelling, null, root.summary, ranges = ranges)
+                })
+            } + presetEntries(node, presets, onEdit, divider = roots.isNotEmpty()),
+            onDismiss = { open = false },
+        )
     }
 }
 
@@ -460,15 +454,15 @@ private fun RootSwitchButton(node: Node, roots: List<RootChoice>, presets: List<
 @Composable
 internal fun PresetPicker(node: Node, enabled: Boolean, onEdit: OnEdit, presets: List<PresetChoice> = node.presets) {
     var open by remember(node.id) { mutableStateOf(false) }
+    var typed by remember(node.id) { mutableStateOf("") }
     // A bundle's activation shows the preset that makes it, locked. The picker names it and offers nothing.
     val (applied, locked) = NodeEdits.shownPreset(node, presets) ?: (null to false)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             ChooserButton(applied, "Choose preset…", icon = if (applied == null) null else if (locked) "preset_locked" else "preset", width = widths.field,
-                enabled = enabled && !(locked && presets.isEmpty()), open = open, docs = NodeEdits.shownPresetDocs(node, presets)) { open = !open }
-            if (open) PopupMenu(onDismissRequest = { open = false; true }, horizontalAlignment = Alignment.Start) {
-                presetItems(node, presets, close = { open = false }, onEdit, divider = false)
-            }
+                enabled = enabled && !(locked && presets.isEmpty()), open = open, docs = NodeEdits.shownPresetDocs(node, presets),
+                onType = { typed = it; open = true }) { typed = ""; open = !open }
+            if (open) PickerMenu(presetEntries(node, presets, onEdit, divider = false), onDismiss = { open = false }, initialQuery = typed)
         }
         DetachPresetButton(node, enabled, onEdit)
     }
@@ -491,31 +485,33 @@ internal fun DetachPresetButton(node: Node, enabled: Boolean, onEdit: OnEdit) {
 }
 
 /**
- * The presets a node can apply, as menu items, under a divider when [divider], the applied one selected. Detaching
+ * The presets a node can apply, as picker entries, under a divider when [divider], the applied one selected. Detaching
  * the applied one is the button beside the picker ([DetachPresetButton]), not a menu item.
  */
-private fun MenuScope.presetItems(node: Node, presets: List<PresetChoice>, close: () -> Unit, onEdit: OnEdit, divider: Boolean) {
-    if (presets.isEmpty() && node.presetApplied == null) return
-    if (divider) passiveItem { Divider(Orientation.Horizontal, Modifier.fillMaxWidth().padding(vertical = 2.dp)) }
+private fun presetEntries(node: Node, presets: List<PresetChoice>, onEdit: OnEdit, divider: Boolean): List<PickerSearch.Entry<PickerChoice>> = buildList {
+    if (presets.isEmpty() && node.presetApplied == null) return@buildList
+    if (divider) add(PickerSearch.Divider)
     presets.forEach { preset ->
         val current = preset.name == node.presetApplied
-        selectableItem(selected = current, onClick = {
-            close()
-            if (!current) onEdit(EditPlanClient.Op("applyPreset", node.id, preset = preset.name))
-        }) { ChoiceItem(preset.displayName, preset.name, "preset", preset.summary, icon = "preset") }
+        add(pickerItem(preset.displayName, preset.name, current, choice = PickerChoice({ if (!current) onEdit(EditPlanClient.Op("applyPreset", node.id, preset = preset.name)) }) { ranges ->
+            ChoiceItem(preset.displayName, preset.name, "preset", preset.summary, icon = "preset", ranges = ranges)
+        }))
     }
 }
 
 /**
  * The button with which every picker opens its menu, a preset's, a branch's or a new item's branch picker. It shows
  * the [chosen] name, else the [placeholder] in the info color, then the chevron. An [icon] stands before the name
- * where the choice has one. [open] keeps the button pressed while its menu shows.
+ * where the choice has one. [open] keeps the button pressed while its menu shows. [onType], when given, gets a
+ * letter or digit typed on the closed button, for the caller to open the menu with it ([opensOnType]).
  */
 @OptIn(ExperimentalFoundationApi::class) // Jewel's `Tooltip` takes Compose's experimental `TooltipPlacement`.
 @Composable
 private fun ChooserButton(
     chosen: String?, placeholder: String, icon: String?, width: Dp, enabled: Boolean, open: Boolean, modifier: Modifier = Modifier,
-    docs: NodeEdits.ChoiceDocs? = null, onClick: () -> Unit,
+    docs: NodeEdits.ChoiceDocs? = null,
+    onType: ((String) -> Unit)? = null,
+    onClick: () -> Unit,
 ) {
     // Hovering a closed picker shows the docs of its current choice. In an open picker, each item shows
     // its docs.
@@ -523,7 +519,8 @@ private fun ChooserButton(
     // Deliberate: the tooltip is turned off and not left out, so that the button is not created again
     // when the menu opens.
     Tooltip(tooltip = { docs?.let { ChoiceTooltip(it) } }, enabled = docs != null && !open) {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.width(width), interactionSource = rememberMenuButtonSource(menuOpen = open)) {
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.width(width).then(onType?.let { Modifier.opensOnType(it) } ?: Modifier),
+            interactionSource = rememberMenuButtonSource(menuOpen = open)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 icon?.let { VisualIcon(it, it) }
                 Text(chosen ?: placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
@@ -548,17 +545,18 @@ private fun ChoiceTooltip(docs: NodeEdits.ChoiceDocs) {
 
 /**
  * One choice in a picker menu: its display name, else its code name, with the code name beside it when code names
- * are on. An optional kind follows, and its docs' first paragraph is under them.
+ * are on. An optional kind follows, and its docs' first paragraph is under them. [ranges] are the characters of the
+ * shown name that the typed text matches, which the item highlights.
  */
 @Composable
-private fun ChoiceItem(displayName: String?, codeName: String, kind: String?, summary: String?, icon: String? = null) {
+private fun ChoiceItem(displayName: String?, codeName: String, kind: String?, summary: String?, icon: String? = null, ranges: List<IntRange> = emptyList()) {
     val info = JewelTheme.globalColors.text.info
     Column(Modifier.padding(vertical = 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // The tree's own icon for the kind (a preset's), so that the menu and the rows read alike.
             icon?.let { VisualIcon(it, kind ?: it) }
             // With no display name the code name is the item's name, in the code font.
-            Text(displayName ?: codeName, maxLines = 1, fontFamily = if (displayName == null) codeFont() else null)
+            PickerText(displayName ?: codeName, ranges, code = displayName == null)
             ModelRows.choiceCodeName(displayName, codeName)?.takeIf { LocalShowCodeNames.current }?.let { CodeName(AnnotatedString(it)) }
             kind?.let { Text(it, color = info, maxLines = 1) }
         }
@@ -601,25 +599,28 @@ private fun ChoiceControl(
     set: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
     val current = value?.takeIf { it in control.values }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(autofocus) { if (autofocus) focusRequester.requestFocus() }
     Box {
-        OutlinedButton(onClick = { open = !open }, enabled = enabled, modifier = Modifier.width(width).focusRequester(focusRequester), interactionSource = rememberMenuButtonSource(menuOpen = open)) {
+        OutlinedButton(onClick = { typed = ""; open = !open }, enabled = enabled,
+            modifier = Modifier.width(width).focusRequester(focusRequester).opensOnType { typed = it; open = true },
+            interactionSource = rememberMenuButtonSource(menuOpen = open)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(current?.let(NodeEdits::choiceText) ?: "Choose…", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     color = if (current == null) JewelTheme.globalColors.text.info else Color.Unspecified)
                 Icon(AllIconsKeys.General.ChevronDown, contentDescription = null)
             }
         }
-        if (open) PopupMenu(onDismissRequest = { open = false; true }, horizontalAlignment = Alignment.Start) {
-            control.values.filter { it == current || it !in taken }.forEach { choice ->
-                selectableItem(selected = choice == current, onClick = {
-                    open = false
-                    if (choice != current) set(choice)
-                }) { Text(NodeEdits.choiceText(choice)) }
-            }
-        }
+        if (open) PickerMenu(
+            control.values.filter { it == current || it !in taken }.map { choice ->
+                val text = NodeEdits.choiceText(choice)
+                PickerSearch.Item(PickerChoice({ if (choice != current) set(choice) }) { ranges -> PickerText(text, ranges) }, text, current = choice == current)
+            },
+            onDismiss = { open = false },
+            initialQuery = typed,
+        )
     }
 }
 
@@ -1229,14 +1230,13 @@ internal fun NewItemValue(container: Node, onEdit: OnEdit) {
 @Composable
 private fun NewBranchChoice(union: Control.Union, picked: Control.Union.Branch?, width: Dp, autofocus: Boolean, pick: (Control.Union.Branch) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(autofocus) { if (autofocus) focusRequester.requestFocus() }
     Box {
         ChooserButton(picked?.let(NodeEdits::branchName), "Choose…", icon = null, width = width, enabled = true, open = open, modifier = Modifier.focusRequester(focusRequester),
-            docs = picked?.let(NodeEdits::docsOf)) { open = !open }
-        if (open) PopupMenu(onDismissRequest = { open = false; true }, horizontalAlignment = Alignment.Start) {
-            branchItems(union, selected = { it == picked }, close = { open = false }) { if (it != picked) pick(it) }
-        }
+            docs = picked?.let(NodeEdits::docsOf), onType = { typed = it; open = true }) { typed = ""; open = !open }
+        if (open) PickerMenu(branchEntries(union, selected = { it == picked }) { if (it != picked) pick(it) }, onDismiss = { open = false }, initialQuery = typed)
     }
 }
 
@@ -1303,15 +1303,16 @@ internal fun EntryKeyField(
 
 // region Branch pickers
 /**
- * The branches of [union] as menu items, wherever a branch is picked, as in a switch or for a new union element.
+ * The branches of [union] as picker entries, wherever a branch is picked, as in a switch or for a new union element.
  * Each reads as every picker's choice does ([ChoiceItem]), by its display name with its label beside it when code
- * names are on. Its docs' first paragraph is under it. A pick closes the menu, then calls [pick].
+ * names are on. Its docs' first paragraph is under it.
  */
-private fun MenuScope.branchItems(union: Control.Union, selected: (Control.Union.Branch) -> Boolean, close: () -> Unit, pick: (Control.Union.Branch) -> Unit) {
-    union.branches.forEach { branch ->
-        selectableItem(selected = selected(branch), onClick = { close(); pick(branch) }) { ChoiceItem(branch.displayName, branch.label, null, branch.summary) }
+private fun branchEntries(union: Control.Union, selected: (Control.Union.Branch) -> Boolean, pick: (Control.Union.Branch) -> Unit): List<PickerSearch.Entry<PickerChoice>> =
+    union.branches.map { branch ->
+        pickerItem(branch.displayName, branch.label, selected(branch), choice = PickerChoice({ pick(branch) }) { ranges ->
+            ChoiceItem(branch.displayName, branch.label, null, branch.summary, ranges = ranges)
+        })
     }
-}
 
 /**
  * The menu of the branch that a new element of a union list takes before it is added, from the "+" and from
@@ -1319,9 +1320,7 @@ private fun MenuScope.branchItems(union: Control.Union, selected: (Control.Union
  */
 @Composable
 private fun NewElementBranchMenu(union: Control.Union, onDismiss: () -> Unit, pick: (Control.Union.Branch) -> Unit) {
-    PopupMenu(onDismissRequest = { onDismiss(); true }, horizontalAlignment = Alignment.Start) {
-        branchItems(union, selected = { false }, close = onDismiss, pick = pick)
-    }
+    PickerMenu(branchEntries(union, selected = { false }, pick = pick), onDismiss)
 }
 
 /** A union element's branch picker in its name column ([ModelRows.pickerInName]), with the same switch. */
@@ -1339,16 +1338,19 @@ internal fun NameBranchPicker(node: Node, enabled: Boolean, onEdit: OnEdit, widt
 @Composable
 private fun BranchPicker(node: Node, union: Control.Union, enabled: Boolean, onEdit: OnEdit, width: Dp, pick: (Control.Union.Branch) -> Unit) {
     var open by remember(node.id) { mutableStateOf(false) }
+    var typed by remember(node.id) { mutableStateOf("") }
     // An applied preset names the picker, with its icon, as in the menu.
     val preset = NodeEdits.appliedPresetName(node)
     Box {
         ChooserButton(preset ?: NodeEdits.currentBranchName(node), "Choose…", icon = "preset".takeIf { preset != null }, width = width, enabled = enabled, open = open,
-            docs = NodeEdits.selectedChoiceDocs(node)) { open = !open }
-        if (open) PopupMenu(onDismissRequest = { open = false; true }, horizontalAlignment = Alignment.Start) {
-            branchItems(union, selected = { it.label == node.branch && node.presetApplied == null }, close = { open = false }) { if (it.label != node.branch) pick(it) }
-            // A record branch's presets, applied in its place.
-            presetItems(node, node.presets, close = { open = false }, onEdit, divider = true)
-        }
+            docs = NodeEdits.selectedChoiceDocs(node), onType = { typed = it; open = true }) { typed = ""; open = !open }
+        if (open) PickerMenu(
+            branchEntries(union, selected = { it.label == node.branch && node.presetApplied == null }) { if (it.label != node.branch) pick(it) } +
+                // A record branch's presets, applied in its place.
+                presetEntries(node, node.presets, onEdit, divider = true),
+            onDismiss = { open = false },
+            initialQuery = typed,
+        )
     }
 }
 // endregion
@@ -1367,27 +1369,21 @@ internal fun HeadMenu(heads: List<HeadChoice>, onDismiss: () -> Unit, onPick: (S
  */
 @Composable
 internal fun OpMenu(ops: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    PopupMenu(onDismissRequest = { onDismiss(); true }, horizontalAlignment = Alignment.Start) {
-        ops.forEach { op -> selectableItem(selected = false, onClick = { onPick(op) }) { Text(op) } }
-    }
+    PickerMenu(ops.map { op -> PickerSearch.Item(PickerChoice({ onPick(op) }) { ranges -> PickerText(op, ranges) }, op) }, onDismiss)
 }
 
 @Composable
 private fun HeadMenuImpl(heads: List<HeadChoice>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    PopupMenu(onDismissRequest = { onDismiss(); true }, horizontalAlignment = Alignment.Start) {
-        val groups = heads.groupBy { it.kind }
-        var first = true
-        HeadKind.entries.forEach { kind ->
-            val choices = groups[kind] ?: return@forEach
-            if (!first) passiveItem { Divider(Orientation.Horizontal, Modifier.fillMaxWidth().padding(vertical = 2.dp)) }
-            first = false
-            choices.forEach { head ->
-                selectableItem(selected = false, onClick = { onPick(head.spelling) }) {
-                    ChoiceItem(head.displayName, head.spelling, HEAD_KIND_LABELS.getValue(kind), head.summary, icon = "preset".takeIf { kind == HeadKind.PRESET })
-                }
-            }
+    val groups = heads.groupBy { it.kind }
+    val entries = HeadKind.entries.mapNotNull { groups[it] }.flatMapIndexed { i, choices ->
+        (if (i > 0) listOf(PickerSearch.Divider) else emptyList()) + choices.map { head ->
+            pickerItem(head.displayName, head.spelling, choice = PickerChoice({ onPick(head.spelling) }) { ranges ->
+                ChoiceItem(head.displayName, head.spelling, HEAD_KIND_LABELS.getValue(head.kind), head.summary,
+                    icon = "preset".takeIf { head.kind == HeadKind.PRESET }, ranges = ranges)
+            })
         }
     }
+    PickerMenu(entries, onDismiss)
 }
 
 private val HEAD_KIND_LABELS = mapOf(

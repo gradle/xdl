@@ -185,6 +185,18 @@ checked. An **open** item is asked for and not built yet.
   checked in the test IDE (its looks and its focus moves)
 - **Typing a letter or digit** on a row starts a search with it, as the speed search of a platform
   tree does. Esc closes the find bar and returns the focus to the row. **done**
+- **Typing in a picker** filters its menu, as the platform's list popups do. The typed text shows at
+  the top. The items that match it in their display name or code name stay, in their order, with the
+  match highlighted. A section's divider stays only while the section keeps an item. The best match
+  is selected: a match from the start of a display name, then a match at a later word of it, then a
+  match by code name only, and the first of equals. Enter picks it. When nothing matches, the menu
+  shows "No matches" beside the typed text.
+  Backspace edits the text. Esc clears the text, and a second Esc closes the menu. On a closed
+  dropdown (a branch, a preset, a set value or key, a new item's branch), a letter or digit opens the
+  menu with that character typed. The menus behind an icon button (the root's pencil, a head, an op,
+  a new element's branch, the toolbar filter) search only while they are open. The value changes
+  only when an item is picked. The rules are `PickerSearch` (tested by `PickerSearchTest`). IntelliJ
+  plugin only (§9). **done**
 - **The completion shortcut** completes in the focused text field. The shortcut is the IDE's Code
   Completion action as the user's keymap binds it, Ctrl+Space by default. A field with suggestions
   (§5, class names) opens its list for the text that it holds, the file's own value included, also
@@ -775,6 +787,7 @@ for them as UX:
   field at its right end. The field also has the range as its tooltip. The compact layout hides the
   text, and the tooltip is then the only place the range shows (`VisualPane.numberControl`). The
   reason is not recorded.
+- Type-ahead in the web pane's menus (§3a, typing in a picker). **open**
 - Deliberately not ported, and why:
   - Class-name completion and the completion shortcut (§5, §3a): a page has no class index.
   - Go to Declaration through `textDocument/definition` for a written name, and Back: a page has no

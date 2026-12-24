@@ -170,6 +170,7 @@ absent, or not of its type, takes its default.
 | `inlayHints.preserveLocations` | `false` | a part of a hint navigates through its `location` of LSP 3.17, and not through `xdl.gotoLocation` |
 | `inlayHints.tooltipFormat` | `plaintext` | `markdown` sends the tooltips of the parts as markup; any other value is `plaintext` |
 | `eagerDiagnostics` | `false` | also evaluate the closed configurations that a synced universe claims, at each rebuild of their universe, and publish their diagnostics |
+| `syncMayBeStale` | `false` | send the notification `xdl/syncMayBeStale` in place of the warning that a sync may be stale, for a client that offers the sync itself (`docs/specs/language-server.md` §8) |
 | `provenance.codeLens` | `false` | a lens on each composed property written in the configuration, which runs `xdl.explainValue` |
 | `provenance.documentLens` | `false` | a "Show Effective Definition" lens at the top of each configuration |
 | `suppressReadOnlySchemaDiagnostics` | `true` | publish no diagnostics for the read-only schemas that a manifest supplies; a registry error they cause is still reported on the configurations it breaks |

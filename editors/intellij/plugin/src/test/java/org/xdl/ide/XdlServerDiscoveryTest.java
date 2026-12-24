@@ -97,6 +97,43 @@ public class XdlServerDiscoveryTest {
     }
 
     @Test
+    public void aLinkedGradleHomeWhoseServerIsNotExecutableAsksTheWrapperWhichSetsThePermission() throws Exception {
+        Path home = dir.resolve("wrapper dists/gradle-9.10.0");
+        Path script = Files.createDirectories(home.resolve("tools/bin")).resolve("xdl-lsp");
+        Files.writeString(script, "#!/bin/sh\n");
+        Files.setPosixFilePermissions(script, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        Path project = wrapper(dir.resolve("project"), "chmod u+x '" + script + "'\n" + printing(home.resolve("tools")));
+        XdlServerDiscovery.Choice choice = discovery().choose(new XdlServerDiscovery.Inputs(
+            null, List.of(new LinkedGradleBuilds.Build(project, home)), project, true));
+        assertEquals(XdlServerDiscovery.Source.GRADLE_WRAPPER, choice.source());
+        assertEquals(script, choice.program());
+        assertEquals(home, choice.gradleHome());
+        assertEquals(1, wrapperRuns());
+    }
+
+    @Test
+    public void aServerThatStaysNotExecutableFallsBackAndSaysSo() throws Exception {
+        Path home = dir.resolve("wrapper dists/gradle-9.10.0");
+        Path script = Files.createDirectories(home.resolve("tools/bin")).resolve("xdl-lsp");
+        Files.writeString(script, "#!/bin/sh\n");
+        Files.setPosixFilePermissions(script, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        Path project = wrapper(dir.resolve("project"), printing(home.resolve("tools")));
+        assertBundled(discovery().choose(new XdlServerDiscovery.Inputs(
+            null, List.of(new LinkedGradleBuilds.Build(project, home)), project, true)), true);
+    }
+
+    @Test
+    public void aWrapperOfAnotherGradleDoesNotStandInForAServerThatIsNotExecutable() throws Exception {
+        Path home = dir.resolve("local/gradle-9.10.0");
+        Path script = Files.createDirectories(home.resolve("tools/bin")).resolve("xdl-lsp");
+        Files.writeString(script, "#!/bin/sh\n");
+        Files.setPosixFilePermissions(script, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        Path project = wrapper(dir.resolve("project"), printing(tools(dir.resolve("wrapper dists/gradle-9.9.0"))));
+        assertBundled(discovery().choose(new XdlServerDiscovery.Inputs(
+            null, List.of(new LinkedGradleBuilds.Build(project, home)), project, true)), true);
+    }
+
+    @Test
     public void withoutALinkedBuildTheProjectsWrapperPrintsTheToolsDirectory() throws Exception {
         Path tools = tools(dir.resolve("wrapper dists/gradle-9.10.0"));
         Path project = wrapper(dir.resolve("project"), printing(tools));

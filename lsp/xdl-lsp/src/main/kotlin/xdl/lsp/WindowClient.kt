@@ -69,6 +69,15 @@ internal class WindowClient(
     }
 
     /**
+     * Sends the notification [method] with [params] in place of the `window/showMessage` warning [message], for a
+     * client that asked for the notification. Writes [message] to [fileLog] at `WARN`, as [showMessage] does.
+     */
+    fun notifyInPlaceOfWarning(method: String, params: Any, message: String) {
+        notify(method, params)
+        fileLog?.warn("$method: $message")
+    }
+
+    /**
      * The title of the action that the user picks in a `window/showMessageRequest` with [actions] as its buttons, or
      * null when the user dismisses it or no client is connected.
      *

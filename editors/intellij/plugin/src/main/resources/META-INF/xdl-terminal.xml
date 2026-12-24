@@ -1,0 +1,8 @@
+<!-- The environment of a shell session of the IDE terminal (`docs/specs/intellij-agent-integration.md` §4). The
+     platform loads this file only where the Terminal plugin is installed (the optional dependency in `plugin.xml`).
+     Only this file names classes that require the Terminal plugin. -->
+<idea-plugin>
+    <extensions defaultExtensionNs="org.jetbrains.plugins.terminal">
+        <shellExecOptionsCustomizer implementation="org.xdl.ide.terminal.XdlTerminalEnvironment"/>
+    </extensions>
+</idea-plugin>

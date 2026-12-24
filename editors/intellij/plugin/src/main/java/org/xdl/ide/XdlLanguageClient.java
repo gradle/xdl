@@ -2,6 +2,8 @@ package org.xdl.ide;
 
 import com.intellij.openapi.project.Project;
 import com.redhat.devtools.lsp4ij.client.LanguageClientImpl;
+import org.eclipse.lsp4j.MessageParams;
+import org.eclipse.lsp4j.MessageType;
 import org.eclipse.lsp4j.jsonrpc.services.JsonNotification;
 import org.jetbrains.annotations.NotNull;
 import org.xdl.ide.visual.VisualEditors;
@@ -32,6 +34,37 @@ public final class XdlLanguageClient extends LanguageClientImpl {
     @JsonNotification(EDITOR_MODEL_CHANGED)
     public void editorModelChanged(EditorModelChangedParams params) {
         if (params != null && params.uri != null) VisualEditors.editorModelChanged(getProject(), params.uri);
+    }
+
+    /**
+     * The method of the notification of a stale sync, a copy of {@code SyncStaleness.SYNC_MAY_BE_STALE} in
+     * {@code :xdl-lsp}.
+     */
+    public static final String SYNC_MAY_BE_STALE = "xdl/syncMayBeStale";
+
+    /**
+     * Makes the IDE offer to load the changes of the build that the server names, or sync the schemas of that build
+     * when the automatic sync is on ({@link XdlStaleSync}). The server sends the notification in place of its warning
+     * only when {@link XdlSettingsContributor} sets {@code syncMayBeStale}. When the IDE does neither, this method
+     * shows the warning of the server, {@code params.message}.
+     */
+    @JsonNotification(SYNC_MAY_BE_STALE)
+    public void syncMayBeStale(SyncMayBeStaleParams params) {
+        if (params == null || XdlStaleSync.act(getProject(), params.root, params.uri)) {
+            return;
+        }
+        if (params.message != null) {
+            super.showMessage(new MessageParams(MessageType.Warning, params.message));
+        }
+    }
+
+    /** The params of {@link #syncMayBeStale}, a copy of {@code SyncMayBeStaleParams} in {@code :xdl-lsp}. */
+    public static final class SyncMayBeStaleParams {
+        public String reason;
+        public String root;
+        public String uri;
+        public java.util.List<String> plugins;
+        public String message;
     }
 
     /** The params of {@link #editorModelChanged}: {@code { "uri": "<document uri>" }}. */

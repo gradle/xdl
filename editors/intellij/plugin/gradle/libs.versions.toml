@@ -6,7 +6,7 @@
 intellijPlatformPlugin = "2.20.1"
 # The IDE that the plugin compiles and runs against. The since-build in `editors/intellij/plugin/build.gradle.kts`
 # follows this version, since the plugin's Kotlin is compiled against the stdlib that this version bundles.
-intellijIdea = "2026.2.3"
+intellijIdea = "2026.2.7"
 # The LSP4IJ that the plugin compiles and is verified against. The plugin cannot require this version at install
 # time, since IntelliJ has no version range for a dependency of a plugin.
 lsp4ij = "0.21.0"

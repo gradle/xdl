@@ -17,7 +17,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class XdlSettingsContributorTest {
 
-    private static final Set<String> TOP_LEVEL = Set.of("semanticTokens", "eagerDiagnostics", "editorModelChanged", "classRefCompletion", "inlayHints", "provenance");
+    private static final Set<String> TOP_LEVEL = Set.of("semanticTokens", "eagerDiagnostics", "editorModelChanged", "syncMayBeStale", "classRefCompletion", "inlayHints", "provenance");
     private static final Set<String> INLAY_HINTS = Set.of(
         "defaults", "branches", "refinements", "extensions", "composition", "preserveLocations", "tooltipFormat");
     private static final Set<String> PROVENANCE = Set.of("codeLens", "documentLens");

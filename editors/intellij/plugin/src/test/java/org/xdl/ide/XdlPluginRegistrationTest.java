@@ -133,11 +133,16 @@ public class XdlPluginRegistrationTest extends BasePlatformTestCase {
             JsonParser.parseString(settings.getInitializationOptionsContent()));
     }
 
+    public void testAutomaticSyncIsOffByDefault() {
+        assertFalse(XdlAutoSync.enabled());
+    }
+
     public void testActionsAreRegistered() {
         ActionManager actions = ActionManager.getInstance();
         assertNotNull(actions.getAction("org.xdl.ide.ShowEffectiveDefinition"));
         assertNotNull(actions.getAction("org.xdl.ide.ExplainValue"));
         assertNotNull(actions.getAction("org.xdl.ide.OpenVisualEditor"));
+        assertNotNull(actions.getAction("org.xdl.ide.SyncSchemas"));
         // The group of the corner button of a plain text editor of an `.xdl` file.
         assertNotNull(actions.getAction("org.xdl.ide.VisualEditorFloatingToolbar"));
     }

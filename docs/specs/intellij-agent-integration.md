@@ -157,6 +157,7 @@ last line of its output, with an action that opens the full output.
 - When the user starts the action **Sync Schemas** of the Tools | XDL menu, for each linked build.
   This run shows a
   balloon at a success too.
+- When the server reports a stale sync and the setting of §5.5 is on, for the build of the report.
 - When a `<plugin-id>.xdl` plugin descriptor of the project is saved. Its defaults are a snapshot
   in the manifest, and a Gradle sync does not follow from the change. The plugin does not do this
   yet (§10).
@@ -218,6 +219,34 @@ does the work of the build action of `xdl-gradle-sync`, and the plugin writes th
 models arrive. The distribution registers the model builders itself, so the plugin adds nothing to
 the classpath of the daemon. This design needs the model interfaces and the manifest writer in the
 plugin, at the version of each distribution, which the design of §5.1 does not.
+
+### 5.5 The automatic sync
+
+The advanced setting **Sync schemas when the language server reports that they may be stale**
+(`xdl.sync.automatic`, in the group XDL, off by default) replaces the offer of §5.3 with a run of
+§5.1. It is one value for every project, as the setting of the server program is.
+
+With the setting on, the plugin makes no offer for a report, and runs `xdl-gradle-sync` for the
+build of the report (`XdlAutoSync`):
+
+- The server reports at an edit, and the run reads the files of the disk. So the run waits for
+  the next change of the edited file on disk, which is its save or the write of another program.
+  It starts at once only when the file has no unsaved change.
+- The server reports once for each manifest that it loads (`docs/specs/language-server.md` §8).
+  An edit that comes while a run is active gets no report of its own. So the plugin keeps the
+  file of a report, and runs again at each save of it, until a run that read its last save ends
+  with success while the file has no unsaved change (`StaleFiles`). A run that fails keeps the
+  file, and the next save of it runs again.
+- The run is a quiet run of §5.2: it shows a balloon only when it fails.
+
+The run is no Gradle sync of the IDE. The schemas follow the edit, but the model of the IDE does
+not: a build that the edit includes is not a module of the IDE until the user syncs Gradle. Each
+run configures the build with Gradle, so the setting costs one such run for each save of a
+reported file.
+
+A report that names no linked build shows the warning of the server, as in §5.3. A change of the
+setting holds from the next report. With the setting off again, the plugin drops the files it
+kept at the next change of a file on disk.
 
 ## 6. The skills
 

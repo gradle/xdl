@@ -80,6 +80,10 @@
              that the IDE starts. -->
         <advancedSetting id="xdl.server.path" default="" groupKey="advanced.settings.group.xdl"
                          bundle="messages.XdlBundle"/>
+        <!-- The automatic sync, which runs `xdl-gradle-sync` at a report of a stale sync, in place of the offer
+             to load the changes of the build (`docs/specs/intellij-agent-integration.md` §5.5). -->
+        <advancedSetting id="xdl.sync.automatic" default="false" groupKey="advanced.settings.group.xdl"
+                         bundle="messages.XdlBundle"/>
         <!-- Opens the completion when `:` starts a symbol literal in an `.xdl` file. -->
         <typedHandler implementation="org.xdl.ide.SymbolAutoPopup"/>
         <!-- The text editor and the Visual editor of an `.xdl` file, as one composite editor in three layouts:

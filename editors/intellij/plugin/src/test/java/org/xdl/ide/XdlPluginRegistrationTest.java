@@ -133,6 +133,10 @@ public class XdlPluginRegistrationTest extends BasePlatformTestCase {
             JsonParser.parseString(settings.getInitializationOptionsContent()));
     }
 
+    public void testAutomaticSyncIsOffByDefault() {
+        assertFalse(XdlAutoSync.enabled());
+    }
+
     public void testActionsAreRegistered() {
         ActionManager actions = ActionManager.getInstance();
         assertNotNull(actions.getAction("org.xdl.ide.ShowEffectiveDefinition"));

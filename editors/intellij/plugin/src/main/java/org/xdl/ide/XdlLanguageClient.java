@@ -43,14 +43,14 @@ public final class XdlLanguageClient extends LanguageClientImpl {
     public static final String SYNC_MAY_BE_STALE = "xdl/syncMayBeStale";
 
     /**
-     * Makes the IDE offer to load the changes of the build that the server names ({@link XdlStaleSync}). The server
-     * sends the notification in place of its warning only when {@link XdlSettingsContributor} sets
-     * {@code syncMayBeStale}. When the IDE makes no offer, this method shows the warning of the server,
-     * {@code params.message}.
+     * Makes the IDE offer to load the changes of the build that the server names, or sync the schemas of that build
+     * when the automatic sync is on ({@link XdlStaleSync}). The server sends the notification in place of its warning
+     * only when {@link XdlSettingsContributor} sets {@code syncMayBeStale}. When the IDE does neither, this method
+     * shows the warning of the server, {@code params.message}.
      */
     @JsonNotification(SYNC_MAY_BE_STALE)
     public void syncMayBeStale(SyncMayBeStaleParams params) {
-        if (params == null || XdlStaleSync.suggestReload(getProject(), params.root, params.uri)) {
+        if (params == null || XdlStaleSync.act(getProject(), params.root, params.uri)) {
             return;
         }
         if (params.message != null) {

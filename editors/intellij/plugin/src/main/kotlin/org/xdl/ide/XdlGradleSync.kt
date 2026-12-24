@@ -20,8 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  * The runs of `xdl-gradle-sync`, which writes the manifest from which the server resolves a `.gradle.xdl` file
  * (`docs/specs/intellij-agent-integration.md` §5).
  *
- * TODO: Request a run when a plugin descriptor of the project is saved (§5.2). Today only the end of a Gradle sync
- * and the action of the user request a run.
+ * TODO: Request a run when a plugin descriptor of the project is saved (§5.2). Today such a save requests no run.
  */
 @Service(Service.Level.PROJECT)
 class XdlGradleSync(private val project: Project) {

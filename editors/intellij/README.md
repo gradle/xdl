@@ -135,7 +135,12 @@ one.
   the schemas stale, the IDE shows its icon that loads the changes of
   the build, as for a `settings.gradle.kts`. The plugin then runs the
   Gradle sync and `xdl-gradle-sync`. The IDE does not start this by
-  itself. A server that is older than this report, such as the one of
+  itself, unless you turn on **Sync schemas when the language server
+  reports that they may be stale** under Settings | Advanced Settings |
+  XDL. The plugin then makes no offer, and runs `xdl-gradle-sync` for
+  the build each time the edited file is saved. That run is no Gradle
+  sync: the IDE learns of a newly included build only when you sync
+  Gradle. A server that is older than this report, such as the one of
   an older Gradle distribution, still shows its warning. This needs a
   Gradle with XDL support, in a trusted project.
 - **The XDL tools in the terminal.** A new tab of the IDE terminal has

@@ -43,6 +43,14 @@ public interface LinkedGradleBuilds {
         return false;
     }
 
+    /**
+     * Marks the linked build at {@code root} as changed, in the entry of Gradle in the reload tracker of the IDE
+     * ({@code docs/specs/intellij-agent-integration.md} §5.5). The IDE then offers to load the changes of the build, or
+     * starts the Gradle sync, by its setting. Does nothing when the project links no build at {@code root}.
+     */
+    default void markChanged(@NotNull Project project, @NotNull Path root) {
+    }
+
     static @Nullable Path javaHomeOf(@NotNull Project project, @NotNull Path root) {
         return EP.getExtensionList().stream().map(lookup -> lookup.javaHome(project, root))
             .filter(java.util.Objects::nonNull).findFirst().orElse(null);

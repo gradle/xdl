@@ -237,12 +237,27 @@ build of the report (`XdlAutoSync`):
   file of a report, and runs again at each save of it, until a run that read its last save ends
   with success while the file has no unsaved change (`StaleFiles`). A run that fails keeps the
   file, and the next save of it runs again.
-- The run is a quiet run of §5.2: it shows a balloon only when it fails.
+- The run starts one second after the last such change of a reported file of the build
+  (`DEBOUNCE_MILLIS`), so the saves of one moment, such as a Save All, give one run.
+- The run is a quiet run of §5.2: the IDE shows it as a background task with a progress
+  indicator, and a balloon only when it fails.
 
 The run is no Gradle sync of the IDE. The schemas follow the edit, but the model of the IDE does
-not: a build that the edit includes is not a module of the IDE until the user syncs Gradle. Each
-run configures the build with Gradle, so the setting costs one such run for each save of a
-reported file.
+not: a build that the edit includes is not a module of the IDE until Gradle syncs. The plugin does
+not start that sync. When it starts a run, it marks the build as changed in the reload tracker of
+the IDE, in the entry of Gradle itself (`IdeLinkedGradleBuilds.markChanged`), and not in an entry
+of its own as in §5.3. The IDE then follows its setting **Sync project after changes in the build
+scripts**: it shows its icon that loads the changes of Gradle, or it starts the Gradle sync
+itself. A Gradle sync ends with one more run (§3).
+
+The plugin marks the build when the run starts, and not at the report: a report comes at the first
+keystroke of an edit, and the IDE can start its Gradle sync at the mark. It marks the entry of
+Gradle so that the IDE and its setting decide about the Gradle sync, and the plugin manages only
+the runs of `xdl-gradle-sync`.
+
+Each run configures the build with Gradle, so the setting costs one such run for each change of a
+reported file, and a second one when the IDE starts a Gradle sync for the mark (the `TODO` at
+`XdlAutoSync.sync`).
 
 A report that names no linked build shows the warning of the server, as in §5.3. A change of the
 setting holds from the next report. With the setting off again, the plugin drops the files it

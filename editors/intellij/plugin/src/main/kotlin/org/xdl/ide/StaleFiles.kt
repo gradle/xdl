@@ -5,7 +5,8 @@ import java.nio.file.Path
 /**
  * The flagged files of the automatic sync, with their builds (`docs/specs/intellij-agent-integration.md` §5.5). A
  * file is flagged from the report of a stale sync that names it until a run of `xdl-gradle-sync` that read its last
- * save succeeds. [XdlAutoSync] calls it from the threads of a notification, of a file event and of the end of a run.
+ * save succeeds. [XdlAutoSync] calls it from the threads of a notification, of a file event, and of the start and
+ * the end of a run.
  */
 class StaleFiles {
 
@@ -29,7 +30,10 @@ class StaleFiles {
         return build
     }
 
-    /** The number of saves of [file] while it is flagged. A run takes it at its start, and gives it to [synced]. */
+    /**
+     * The number of saves of [file] while it is flagged. A run takes it at its start ([filesOf]), and gives it to
+     * [synced].
+     */
     @Synchronized
     fun saves(file: Path): Long = saves[file] ?: 0
 
@@ -44,6 +48,11 @@ class StaleFiles {
         builds.remove(file)
         this.saves.remove(file)
     }
+
+    /** The flagged files of [build], each with its number of saves, as [saves] gives it. */
+    @Synchronized
+    fun filesOf(build: Path): Map<Path, Long> =
+        builds.filterValues { it == build }.keys.associateWith { saves(it) }
 
     @Synchronized
     fun clear() {

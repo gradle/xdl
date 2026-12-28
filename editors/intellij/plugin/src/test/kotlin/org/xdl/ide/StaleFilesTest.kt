@@ -55,6 +55,17 @@ class StaleFilesTest {
     }
 
     @Test
+    fun theFilesOfABuildComeWithTheirSaves() {
+        val stale = StaleFiles()
+        val other = Path.of("/the build/gradle.xdl")
+        stale.flagged(file, build)
+        stale.flagged(other, build)
+        stale.flagged(Path.of("/other/settings.gradle.xdl"), Path.of("/other"))
+        stale.saved(file)
+        assertEquals(mapOf(file to 1L, other to 0L), stale.filesOf(build))
+    }
+
+    @Test
     fun clearDropsEveryFlag() {
         val stale = StaleFiles()
         stale.flagged(file, build)

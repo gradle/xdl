@@ -1,5 +1,7 @@
 package org.xdl.ide.gradle;
 
+import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectId;
+import com.intellij.openapi.externalSystem.autoimport.ExternalSystemProjectTracker;
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
@@ -9,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.plugins.gradle.service.GradleInstallationManager;
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings;
 import org.jetbrains.plugins.gradle.settings.GradleSettings;
+import org.jetbrains.plugins.gradle.util.GradleConstants;
 import org.xdl.ide.LinkedGradleBuilds;
 
 import java.nio.file.Path;
@@ -59,6 +62,19 @@ public final class IdeLinkedGradleBuilds implements LinkedGradleBuilds {
         }
         XdlSchemasReload.of(project).offer(externalPath(root));
         return true;
+    }
+
+    @Override
+    public void markChanged(@NotNull Project project, @NotNull Path root) {
+        if (GradleSettings.getInstance(project).getLinkedProjectSettings(externalPath(root)) == null) {
+            return;
+        }
+        ExternalSystemProjectTracker tracker = ExternalSystemProjectTracker.getInstance(project);
+        // Deliberate: the entry of Gradle, and not the entry of the plugin that `suggestReload` marks
+        // (`XdlSchemasReload`). The IDE never starts a Gradle sync for the entry of the plugin. For the entry of
+        // Gradle, the IDE follows its own setting, and the plugin starts only the runs of `xdl-gradle-sync`.
+        tracker.markDirty(new ExternalSystemProjectId(GradleConstants.SYSTEM_ID, externalPath(root)));
+        tracker.scheduleChangeProcessing();
     }
 
     /**

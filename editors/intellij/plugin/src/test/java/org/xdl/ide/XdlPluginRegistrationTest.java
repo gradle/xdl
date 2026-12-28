@@ -133,8 +133,19 @@ public class XdlPluginRegistrationTest extends BasePlatformTestCase {
             JsonParser.parseString(settings.getInitializationOptionsContent()));
     }
 
-    public void testAutomaticSyncIsOffByDefault() {
+    public void testAutomaticSyncIsOffByDefaultAndFollowsTheSetting() {
         assertFalse(XdlAutoSync.enabled());
+        XdlSettings.get().setSyncAutomatically(true);
+        try {
+            assertTrue(XdlAutoSync.enabled());
+        } finally {
+            XdlSettings.get().setSyncAutomatically(false);
+        }
+    }
+
+    public void testTheSettingsPageIsRegistered() {
+        assertTrue(com.intellij.openapi.options.Configurable.APPLICATION_CONFIGURABLE.getExtensionList().stream()
+            .anyMatch(page -> "org.xdl.ide.settings".equals(page.id)));
     }
 
     public void testActionsAreRegistered() {

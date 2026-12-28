@@ -3,7 +3,6 @@ package org.xdl.ide
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.AppExecutorUtil
 import java.nio.file.Path
@@ -12,9 +11,9 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * The automatic sync of the advanced setting [SETTING], by the rule of `docs/specs/intellij-agent-integration.md`
- * §5.5. It takes the place of the offer of [XdlStaleSync], which gives it the build of each report of a change on
- * disk. It requests the runs of `xdl-gradle-sync` from [XdlGradleSync].
+ * The automatic sync of the setting [XdlSettings.syncAutomatically], by the rule of
+ * `docs/specs/intellij-agent-integration.md` §5.5. It takes the place of the offer of [XdlStaleSync], which gives it
+ * the build of each report of a change on disk. It requests the runs of `xdl-gradle-sync` from [XdlGradleSync].
  *
  * Deliberate: it follows the reports of the server, and watches no file itself. See §5.3.
  */
@@ -59,9 +58,6 @@ class XdlAutoSync(private val project: Project) : Disposable {
     }
 
     companion object {
-        /** The `id` of the `<advancedSetting>` in `plugin.xml` that turns the automatic sync on. */
-        const val SETTING = "xdl.sync.automatic"
-
         const val DEBOUNCE_MILLIS = 1000L
 
         private val LOG = Logger.getInstance(XdlAutoSync::class.java)
@@ -70,6 +66,6 @@ class XdlAutoSync(private val project: Project) : Disposable {
         fun of(project: Project): XdlAutoSync = project.getService(XdlAutoSync::class.java)
 
         @JvmStatic
-        fun enabled(): Boolean = AdvancedSettings.getBoolean(SETTING)
+        fun enabled(): Boolean = XdlSettings.get().syncAutomatically
     }
 }

@@ -234,7 +234,10 @@ and watches no file itself (`XdlAutoSync`):
   run of `xdl-gradle-sync` for the build of the report. The server sends one for each save of a
   settings file, also while a run is active, and that request starts one more run after the active
   one (§5.2).
-- A report of an edit that is not on disk starts nothing, since a run reads the disk.
+- A report of an edit that is not on disk starts no run, since a run reads the disk. The plugin
+  saves the edited document one second after the last such report for it (`changedInEditor`), and
+  does not wait for the IDE to save it. The server then reports the save, as above. So a run
+  starts about two seconds after the last keystroke.
 - The run starts one second after the last such report for the build (`DEBOUNCE_MILLIS`), so the
   saves of one moment, such as a Save All, give one run.
 - The run is a quiet run of §5.2: the IDE shows it as a background task with a progress

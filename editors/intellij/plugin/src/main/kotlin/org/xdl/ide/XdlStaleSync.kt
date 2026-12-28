@@ -35,8 +35,10 @@ object XdlStaleSync {
      * Whether the IDE acts on the notification for the linked build that its params [root] and [uri] name. Offers to
      * load the changes of that build ([LinkedGradleBuilds.suggestReload]). With the automatic sync on
      * ([XdlAutoSync.enabled]), it makes no offer, and gives the build to [XdlAutoSync.changedOnDisk] when the change
-     * is on disk ([onDisk]). It then starts nothing for a change that is not on disk, and its result is still true.
-     * [onDisk] is null from a server older than the field. It then makes the offer with the automatic sync on too.
+     * is on disk ([onDisk]). For a change that is not on disk, it gives the document [uri] to
+     * [XdlAutoSync.changedInEditor] instead, and nothing when [uri] names no document. Its result is true in each of
+     * these cases. [onDisk] is null from a server older than the field. It then makes the offer with the automatic
+     * sync on too.
      * It does neither when the params name no linked build. Nor does it when the plugin has no `xdl-gradle-sync` to
      * run for that build ([XdlTools.toolsDirOf]). The caller then shows the warning of the server, which names the
      * command.
@@ -52,7 +54,8 @@ object XdlStaleSync {
             ?: return false
         if (XdlTools.of(project).toolsDirOf(build)?.program(XdlGradleSync.PROGRAM) == null) return false
         if (onDisk != null && XdlAutoSync.enabled()) {
-            if (onDisk) XdlAutoSync.of(project).changedOnDisk(build)
+            val auto = XdlAutoSync.of(project)
+            if (onDisk) auto.changedOnDisk(build) else changedOf(null, uri)?.let(auto::changedInEditor)
             return true
         }
         val offered = LinkedGradleBuilds.EP.extensionList.any { it.suggestReload(project, build) }

@@ -7,8 +7,8 @@
 - When the language server reports that an edit can make the schemas stale, such as one of
   `settings.gradle.xdl`, the IDE offers to load the changes of the build, in place of a warning.
 - The setting "Sync schemas automatically", under Settings | Languages & Frameworks | XDL, makes
-  the plugin run `xdl-gradle-sync` by itself when the edited file is saved, in place of that offer.
-  It is off by default.
+  the plugin save the edited file and run `xdl-gradle-sync` by itself after a pause in typing, in
+  place of that offer. It is off by default.
 - Tools | XDL | Sync Schemas saves the open documents before it runs, so that the sync reads an
   edit that is not saved yet.
 - A new tab of the IDE terminal has the XDL tools of the project's Gradle distribution on its

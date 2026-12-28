@@ -135,9 +135,8 @@ one.
   the schemas stale, the IDE shows its icon that loads the changes of
   the build, as for a `settings.gradle.kts`. The plugin then runs the
   Gradle sync and `xdl-gradle-sync`. The IDE does not start this by
-  itself, unless you turn on **Sync schemas when the language server
-  reports that they may be stale** under Settings | Advanced Settings |
-  XDL. The plugin then makes no offer, and runs `xdl-gradle-sync` for
+  itself, unless you turn on **Sync schemas automatically** under
+  Settings | Advanced Settings | XDL. The plugin then makes no offer, and runs `xdl-gradle-sync` for
   the build one second after the server reports that the edited file
   is saved, as a background task. That run is no Gradle sync. The plugin tells the IDE that the
   build changed, and the IDE then shows its Gradle icon that loads the

@@ -223,9 +223,8 @@ plugin, at the version of each distribution, which the design of §5.1 does not.
 
 ### 5.5 The automatic sync
 
-The advanced setting **Sync schemas when the language server reports that they may be stale**
-(`xdl.sync.automatic`, in the group XDL, off by default) replaces the offer of §5.3 with a run of
-§5.1. It is one value for every project, as the setting of the server program is.
+The advanced setting **Sync schemas automatically** (`xdl.sync.automatic`, in the group XDL, off
+by default) replaces the offer of §5.3 with a run of §5.1. It is one value for every project, as the setting of the server program is.
 
 With the setting on, the plugin makes no offer for a report. It follows the reports of the server,
 and watches no file itself (`XdlAutoSync`):

@@ -155,8 +155,8 @@ last line of its output, with an action that opens the full output.
 
 - After each Gradle sync that ends with success or with a failure (§3), for the build of that sync.
 - When the user starts the action **Sync Schemas** of the Tools | XDL menu, for each linked build.
-  This run shows a
-  balloon at a success too.
+  The action saves the open documents first, as a Gradle sync of the IDE does, since the run reads
+  the disk. This run shows a balloon at a success too.
 - When the server reports a stale sync and the setting of §5.5 is on, for the build of the report.
 - When a `<plugin-id>.xdl` plugin descriptor of the project is saved. Its defaults are a snapshot
   in the manifest, and a Gradle sync does not follow from the change. The plugin does not do this

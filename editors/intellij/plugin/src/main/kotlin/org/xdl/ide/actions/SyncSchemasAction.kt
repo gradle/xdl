@@ -3,6 +3,7 @@ package org.xdl.ide.actions
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAware
 import org.xdl.ide.XdlGradleSync
 import org.xdl.ide.XdlTools
@@ -23,6 +24,8 @@ class SyncSchemasAction : AnAction(), DumbAware {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
+        // A run of `xdl-gradle-sync` reads the files on disk, and not the unsaved text of a document.
+        FileDocumentManager.getInstance().saveAllDocuments()
         XdlGradleSync.of(project).requestAll(quiet = false)
     }
 }

@@ -9,6 +9,8 @@
 - The setting "Sync schemas automatically", under Settings | Languages & Frameworks | XDL, makes
   the plugin run `xdl-gradle-sync` by itself when the edited file is saved, in place of that offer.
   It is off by default.
+- Tools | XDL | Sync Schemas saves the open documents before it runs, so that the sync reads an
+  edit that is not saved yet.
 - A new tab of the IDE terminal has the XDL tools of the project's Gradle distribution on its
   `PATH`, and `XDL_TOOLS_DIR`.
 - A Gradle distribution whose XDL start scripts are not executable no longer gives the bundled

@@ -21,9 +21,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The warning that a build may be out of sync, which the server shows once per manifest load when the declared
- * defaults host of a manifest-backed context changes (`warnIfSyncMayBeStale` in `Coordinator.kt`). The spec also
- * checks that a manifest commit reads a closed member from disk again ([Coordinator.commitManifests]). With the option
- * of [SyncStaleness], the server sends its notification in place of the warning.
+ * defaults host of a manifest-backed context changes (`warnIfSyncMayBeStale` in `Coordinator.kt`). With the option
+ * of [SyncStaleness], the server sends its notification in place of the warning, and then for each such change and
+ * each save of the host. This test class also checks that a manifest commit reads a closed member from disk again
+ * ([Coordinator.commitManifests]).
  */
 class CoordinatorSyncStalenessSpec : FunSpec({
 
@@ -99,7 +100,7 @@ class CoordinatorSyncStalenessSpec : FunSpec({
         return Triple(fx, ws, settings)
     }
 
-    test("with the option, an edit of a declared defaults host sends the notification once, and no warning") {
+    test("with the option, each edit of a declared defaults host sends the notification, and no warning") {
         val (fx, ws, settings) = manifestFixture()
         fx.coordinator.setSyncMayBeStaleNotification(true)
         fx.open(uriOf(settings), "")
@@ -112,14 +113,59 @@ class CoordinatorSyncStalenessSpec : FunSpec({
         fx.awaitIdle()
 
         fx.client.warnings shouldHaveSize 0
-        fx.client.notifications shouldHaveSize 1
+        fx.client.notifications shouldHaveSize 2
         val (method, params) = fx.client.notifications.first()
         method shouldBe SyncStaleness.SYNC_MAY_BE_STALE
         (params as SyncMayBeStaleParams).reason shouldBe SyncStaleness.HOST_EDITED
         params.root shouldBe ws.toPath().toString()
         params.uri shouldBe uriOf(settings)
         params.plugins shouldBe null
+        params.onDisk shouldBe false
+        fx.client.notifications.map { (it.second as SyncMayBeStaleParams).first } shouldBe listOf(true, false)
         params.message shouldContain "changed after the last sync"
+    }
+
+    test("with the option, each save of a declared defaults host sends the notification, as on disk") {
+        val (fx, _, settings) = manifestFixture()
+        fx.coordinator.setSyncMayBeStaleNotification(true)
+        fx.open(uriOf(settings), "")
+        fx.awaitIdle()
+        fx.change(uriOf(settings), "settings {\n  defaults [\n  ]\n}\n", 2)
+        fx.awaitIdle()
+
+        fx.coordinator.onDidSave(uriOf(settings))
+        fx.awaitIdle()
+        // A save with no edit before it, such as the first save after a manifest load.
+        fx.coordinator.onDidSave(uriOf(settings))
+        fx.awaitIdle()
+
+        fx.client.notifications.map { (it.second as SyncMayBeStaleParams).onDisk } shouldBe listOf(false, true, true)
+        fx.client.warnings shouldHaveSize 0
+    }
+
+    test("with the option, each disk change of a closed declared defaults host sends the notification") {
+        val (fx, _, settings) = manifestFixture()
+        fx.coordinator.setSyncMayBeStaleNotification(true)
+        repeat(2) {
+            settings.writeText("settings {\n  defaults [\n  ]\n}\n" + "\n".repeat(it))
+            fx.coordinator.onDidChangeWatchedFiles(listOf(FileEvent(uriOf(settings), FileChangeType.Changed)))
+            fx.awaitIdle()
+        }
+
+        fx.client.notifications.map { (it.second as SyncMayBeStaleParams).onDisk } shouldBe listOf(true, true)
+    }
+
+    test("without the option, a save of a declared defaults host shows no further warning") {
+        val (fx, _, settings) = manifestFixture()
+        fx.open(uriOf(settings), "")
+        fx.awaitIdle()
+        fx.change(uriOf(settings), "settings {\n  defaults [\n  ]\n}\n", 2)
+        fx.awaitIdle()
+
+        fx.coordinator.onDidSave(uriOf(settings))
+        fx.awaitIdle()
+
+        fx.client.warnings shouldHaveSize 1
     }
 
     test("didChange of an open declared-defaults-host warns exactly once, even after several edits") {

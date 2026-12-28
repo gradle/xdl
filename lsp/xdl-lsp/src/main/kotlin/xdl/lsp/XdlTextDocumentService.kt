@@ -81,7 +81,7 @@ internal class XdlTextDocumentService(
     }
 
     override fun didSave(params: DidSaveTextDocumentParams) {
-        // Nothing to do, since the last `didChange` holds the saved text.
+        coordinator.onDidSave(params.textDocument.uri)
     }
 
     override fun completion(

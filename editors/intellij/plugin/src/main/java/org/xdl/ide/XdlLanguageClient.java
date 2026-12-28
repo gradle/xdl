@@ -46,14 +46,15 @@ public final class XdlLanguageClient extends LanguageClientImpl {
      * Makes the IDE offer to load the changes of the build that the server names, or sync the schemas of that build
      * when the automatic sync is on ({@link XdlStaleSync}). The server sends the notification in place of its warning
      * only when {@link XdlSettingsContributor} sets {@code syncMayBeStale}. When the IDE does neither, this method
-     * shows the warning of the server, {@code params.message}.
+     * shows the warning of the server, {@code params.message}. It shows the warning for the first report of a manifest
+     * only ({@code params.first}), as the server does without the notification.
      */
     @JsonNotification(SYNC_MAY_BE_STALE)
     public void syncMayBeStale(SyncMayBeStaleParams params) {
-        if (params == null || XdlStaleSync.act(getProject(), params.root, params.uri)) {
+        if (params == null || XdlStaleSync.act(getProject(), params.root, params.uri, params.onDisk)) {
             return;
         }
-        if (params.message != null) {
+        if (params.message != null && !Boolean.FALSE.equals(params.first)) {
             super.showMessage(new MessageParams(MessageType.Warning, params.message));
         }
     }
@@ -64,6 +65,10 @@ public final class XdlLanguageClient extends LanguageClientImpl {
         public String root;
         public String uri;
         public java.util.List<String> plugins;
+        /** Whether the change is on disk, or null from a server older than the field. */
+        public Boolean onDisk;
+        /** Whether the report is the first of its context, or null from a server older than the field. */
+        public Boolean first;
         public String message;
     }
 

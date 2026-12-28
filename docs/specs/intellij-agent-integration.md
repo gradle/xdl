@@ -191,8 +191,8 @@ the server reported:
 - The entry has no settings files. The plugin marks it as changed at a report (`markDirty`, then
   `scheduleChangeProcessing`).
 - The entry turns the automatic reload off for itself (`isDisabledAutoReload`), so the IDE always
-  shows the icon and never starts the sync by itself. Each load of a manifest lets the server
-  report again, and an automatic sync could then follow each keystroke.
+  shows the icon and never starts the sync by itself. The server reports each edit, and an
+  automatic sync would then follow each keystroke.
 - The entry is of a system of its own, `XDL`, since the Gradle plugin owns the entry of the build
   in the system of Gradle. The IDE names the system in the offer.
 
@@ -208,8 +208,9 @@ The plugin shows the warning of the notification, and makes no offer, in each of
 - the plugin has no `xdl-gradle-sync` for that build, so the Gradle sync would not end with a run.
 
 The plugin does not read the warning of a server older than the notification, which the IDE then
-shows as a balloon. The server reports once for a manifest load, so the icon shows again only
-after the next sync.
+shows as a balloon. The server reports each edit and each save of a settings file, and the plugin
+marks its entry at each report. So the icon shows again for an edit that comes after a Gradle sync
+withdrew it. The plugin shows the warning for the first report of a manifest only (`first`).
 
 ### 5.4 The second design
 
@@ -226,19 +227,16 @@ The advanced setting **Sync schemas when the language server reports that they m
 (`xdl.sync.automatic`, in the group XDL, off by default) replaces the offer of §5.3 with a run of
 §5.1. It is one value for every project, as the setting of the server program is.
 
-With the setting on, the plugin makes no offer for a report, and runs `xdl-gradle-sync` for the
-build of the report (`XdlAutoSync`):
+With the setting on, the plugin makes no offer for a report. It follows the reports of the server,
+and watches no file itself (`XdlAutoSync`):
 
-- The server reports at an edit, and the run reads the files of the disk. So the run waits for
-  the next change of the edited file on disk, which is its save or the write of another program.
-  It starts at once only when the file has no unsaved change.
-- The server reports once for each manifest that it loads (`docs/specs/language-server.md` §8).
-  An edit that comes while a run is active gets no report of its own. So the plugin keeps the
-  file of a report, and runs again at each save of it, until a run that read its last save ends
-  with success while the file has no unsaved change (`StaleFiles`). A run that fails keeps the
-  file, and the next save of it runs again.
-- The run starts one second after the last such change of a reported file of the build
-  (`DEBOUNCE_MILLIS`), so the saves of one moment, such as a Save All, give one run.
+- A report of a change that is on disk (`onDisk`, `docs/specs/language-server.md` §8) requests a
+  run of `xdl-gradle-sync` for the build of the report. The server sends one for each save of a
+  settings file, also while a run is active, and that request starts one more run after the active
+  one (§5.2).
+- A report of an edit that is not on disk starts nothing, since a run reads the disk.
+- The run starts one second after the last such report for the build (`DEBOUNCE_MILLIS`), so the
+  saves of one moment, such as a Save All, give one run.
 - The run is a quiet run of §5.2: the IDE shows it as a background task with a progress
   indicator, and a balloon only when it fails.
 
@@ -250,18 +248,17 @@ of its own as in §5.3. The IDE then follows its setting **Sync project after ch
 scripts**: it shows its icon that loads the changes of Gradle, or it starts the Gradle sync
 itself. A Gradle sync ends with one more run (§3).
 
-The plugin marks the build when the run starts, and not at the report: a report comes at the first
-keystroke of an edit, and the IDE can start its Gradle sync at the mark. It marks the entry of
-Gradle so that the IDE and its setting decide about the Gradle sync, and the plugin manages only
-the runs of `xdl-gradle-sync`.
+The plugin marks the build when the run starts, and not at the report of an edit: the IDE can
+start its Gradle sync at the mark. It marks the entry of Gradle so that the IDE and its setting
+decide about the Gradle sync, and the plugin manages only the runs of `xdl-gradle-sync`.
 
-Each run configures the build with Gradle, so the setting costs one such run for each change of a
-reported file, and a second one when the IDE starts a Gradle sync for the mark (the `TODO` at
+Each run configures the build with Gradle, so the setting costs one such run for each save of a
+settings file, and a second one when the IDE starts a Gradle sync for the mark (the `TODO` at
 `XdlAutoSync.sync`).
 
-A report that names no linked build shows the warning of the server, as in §5.3. A change of the
-setting holds from the next report. With the setting off again, the plugin drops the files it
-kept at the next change of a file on disk.
+A report that names no linked build shows the warning of the server, as in §5.3. A server that
+sends no `onDisk` is older than these reports, and the plugin then makes the offer of §5.3 with
+the setting on too. A change of the setting holds from the next run.
 
 ## 6. The skills
 

@@ -138,8 +138,8 @@ one.
   itself, unless you turn on **Sync schemas when the language server
   reports that they may be stale** under Settings | Advanced Settings |
   XDL. The plugin then makes no offer, and runs `xdl-gradle-sync` for
-  the build one second after the edited file is saved, as a background
-  task. That run is no Gradle sync. The plugin tells the IDE that the
+  the build one second after the server reports that the edited file
+  is saved, as a background task. That run is no Gradle sync. The plugin tells the IDE that the
   build changed, and the IDE then shows its Gradle icon that loads the
   changes, or syncs Gradle itself, as its setting **Sync project after
   changes in the build scripts** says. A server that is older than this report, such as the one of

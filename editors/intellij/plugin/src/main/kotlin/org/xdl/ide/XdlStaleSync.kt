@@ -34,7 +34,9 @@ object XdlStaleSync {
     /**
      * Whether the IDE acts on the notification for the linked build that its params [root] and [uri] name. Offers to
      * load the changes of that build ([LinkedGradleBuilds.suggestReload]). With the automatic sync on
-     * ([XdlAutoSync.enabled]), it makes no offer, and gives the build and the document [uri] to [XdlAutoSync.stale].
+     * ([XdlAutoSync.enabled]), it makes no offer, and gives the build to [XdlAutoSync.changedOnDisk] when the change
+     * is on disk ([onDisk]). It then starts nothing for a change that is not on disk, and its result is still true.
+     * [onDisk] is null from a server older than the field. It then makes the offer with the automatic sync on too.
      * It does neither when the params name no linked build. Nor does it when the plugin has no `xdl-gradle-sync` to
      * run for that build ([XdlTools.toolsDirOf]). The caller then shows the warning of the server, which names the
      * command.
@@ -43,18 +45,18 @@ object XdlStaleSync {
      * each linked build. The server names the build that it reports, and the plugin picks none.
      */
     @JvmStatic
-    fun act(project: Project, root: String?, uri: String?): Boolean {
+    fun act(project: Project, root: String?, uri: String?, onDisk: Boolean?): Boolean {
         val changed = changedOf(root, uri)?.let(::real)
         val roots = LinkedGradleBuilds.all(project).map { it.root() }.distinct()
         val build = roots.associateBy(::real).let { byReal -> buildOf(byReal.keys.toList(), changed)?.let(byReal::get) }
             ?: return false
         if (XdlTools.of(project).toolsDirOf(build)?.program(XdlGradleSync.PROGRAM) == null) return false
-        if (XdlAutoSync.enabled()) {
-            XdlAutoSync.of(project).stale(build, changedOf(null, uri)?.let(::real))
+        if (onDisk != null && XdlAutoSync.enabled()) {
+            if (onDisk) XdlAutoSync.of(project).changedOnDisk(build)
             return true
         }
         val offered = LinkedGradleBuilds.EP.extensionList.any { it.suggestReload(project, build) }
-        LOG.info("The server says that the sync of $build may be stale; the IDE offers to load its changes: $offered.")
+        LOG.debug("The server says that the sync of $build may be stale; the IDE offers to load its changes: $offered.")
         return offered
     }
 
@@ -62,5 +64,5 @@ object XdlStaleSync {
      * The real path of [path], or [path] when the system gives none. The server and the IDE can name one directory
      * through different symbolic links.
      */
-    internal fun real(path: Path): Path = runCatching { path.toRealPath() }.getOrDefault(path)
+    private fun real(path: Path): Path = runCatching { path.toRealPath() }.getOrDefault(path)
 }

@@ -204,6 +204,11 @@ The plugin starts one of four servers, by the rule that the editors of the repos
    thread, and the limit frees that thread.
 4. The server bundled in the plugin.
 
+Two rules of `docs/specs/intellij-agent-integration.md` add to this order. A Gradle home whose
+start script of the server is not executable sends the plugin to the wrapper of step 3, whose
+answer sets the permission (§1.2 there). After a Gradle sync that ends with success or with a failure, the plugin
+runs the rule again, and restarts the server when its program changed (§3 there).
+
 - **Trust.** Steps 2 and 3 run a program that the repository chooses: the wrapper, and the
   distribution that its `distributionUrl` names. The plugin takes them only in a trusted project
   (`TrustedProjects.isProjectTrusted`), and starts the bundled server in any other.
@@ -284,6 +289,9 @@ The plugin starts one of four servers, by the rule that the editors of the repos
   same round trip as the click on a lens. The server is unchanged, and `provenance.documentLens` is
   optional in IntelliJ. When no running server accepts the command (`LSPCommandResponse.exists` is
   false), or the command fails, a balloon of the plugin's `XDL` notification group says so.
+- Sync Schemas, in the Tools | XDL submenu, runs `xdl-gradle-sync` for each linked Gradle build
+  (`docs/specs/intellij-agent-integration.md` §5.2). It is enabled when the project has a tools
+  directory, with or without an `.xdl` editor, so the submenu then shows with no `.xdl` editor too.
 - The Tools | XDL submenu also holds the two actions of the Visual tab, Open in Visual Editor and
   Split Visual Editor Vertically (`docs/specs/visual-editor-ux.md` §2). The submenu is `compact`, so
   it hides itself when no `.xdl` editor is active. The code does not meet this rule today. Split
@@ -685,7 +693,7 @@ plugin, and no `classRef`.
   see the plugin, which is built only on request (`./gradlew -p editors/intellij/plugin …`). The cost
   goes the other way only: a run of the plugin build configures the included root build, the
   direction that the dependency on the server needs.
-- **The first build downloads IntelliJ IDEA 2026.2.3** (about 1 GB) into the Gradle cache, once for
+- **The first build downloads IntelliJ IDEA 2026.2.7** (about 1 GB) into the Gradle cache, once for
   each machine or CI runner.
 - **Isolated projects and the configuration cache.** The plugin build passes with both on (§4.1).
 - **The gradle/gradle composite and dependency verification.** A build of gradle/gradle with
@@ -699,7 +707,7 @@ plugin, and no `classRef`.
   own configurations, and the IDE and LSP4IJ are resolved only when the plugin's tasks run. Since
   the plugin build is standalone, the gradle/gradle composite has no IntelliJ Platform Gradle Plugin
   on any classpath, and gradle/gradle's verification needs no entry for these artifacts.
-- **The version compiled against.** The plugin compiles against IntelliJ IDEA 2026.2.3 and LSP4IJ
+- **The version compiled against.** The plugin compiles against IntelliJ IDEA 2026.2.7 and LSP4IJ
   0.21.0, the versions of its catalog, and users run that IDE or a later one. `verifyPlugin` checks
   the binary compatibility of the plugin with the recommended set of IDEs, the newest included.
   Only compatibility problems and an invalid plugin fail it (the `Deliberate:` at `failureLevel`

@@ -2,6 +2,8 @@ package org.xdl.ide;
 
 import com.intellij.openapi.project.Project;
 import com.redhat.devtools.lsp4ij.LanguageServerFactory;
+import com.redhat.devtools.lsp4ij.client.features.LSPWorkspaceFolderFeature;
+import com.redhat.devtools.lsp4ij.features.workspaceFolder.WorkspaceFolderStrategy;
 import com.redhat.devtools.lsp4ij.client.features.LSPClientFeatures;
 import com.redhat.devtools.lsp4ij.client.LanguageClientImpl;
 import com.redhat.devtools.lsp4ij.server.StreamConnectionProvider;
@@ -31,7 +33,13 @@ public final class XdlLanguageServerFactory implements LanguageServerFactory {
     public @NotNull LSPClientFeatures createClientFeatures() {
         return new XdlClientFeatures()
             .setCompletionFeature(new XdlCompletionFeature())
-            .setFormattingFeature(new XdlFormattingFeature());
+            .setFormattingFeature(new XdlFormattingFeature())
+            .setWorkspaceFolderFeature(new LSPWorkspaceFolderFeature() {
+                @Override
+                protected WorkspaceFolderStrategy createStrategy() {
+                    return new XdlWorkspaceFolderStrategy();
+                }
+            });
     }
 
     @Override

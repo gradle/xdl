@@ -18,7 +18,7 @@ extension and the two modules of the visual editor, each by a substitution in
 - JDK 25 and JDK 17, installed. The plugin compiles for Java 25, the Java of IntelliJ IDEA 2026.2,
   and the included root build for Java 17. Neither build downloads a toolchain (spec §6,
   "Toolchain").
-- The first build downloads IntelliJ IDEA 2026.2.3 and LSP4IJ 0.21.0 into the Gradle cache, about
+- The first build downloads IntelliJ IDEA 2026.2.7 and LSP4IJ 0.21.0 into the Gradle cache, about
   1 GB. The versions are in `gradle/libs.versions.toml`, which belongs to this build alone.
 
 ## Tasks
@@ -35,12 +35,14 @@ Run the tasks from the repository root, with `-p`:
 `check` does not run `verifyPlugin`, for the reason of the `Deliberate:` at `pluginVerification` in
 `build.gradle.kts`.
 
-Two properties change `runIde`:
+Three properties change `runIde`:
 
 - `-PxdlRunIdeProject=<dir>` opens the project at `<dir>` in the sandbox IDE. A relative `<dir>` is
   read from `editors/intellij/plugin`, not from the repository root. The property can also be set in
   `~/.gradle/gradle.properties`.
 - `-PxdlTiming` turns on the timing trace of the Visual tab (`docs/specs/visual-editor-ux.md` §12).
+- `-PxdlRunIdeHeap=<size>` sets the maximum heap of the sandbox IDE, such as `8g`, for a project
+  that is too large for the default of the IDE.
 
 ## What the build makes
 
@@ -68,13 +70,15 @@ draft release, by the procedure of `contributing/releasing-editors.md`.
 
 | Path under `src/` | What it holds |
 |---|---|
-| `main/java/org/xdl/ide/` | The wiring of LSP4IJ: `XdlLanguageServerFactory`, `XdlServerConnectionProvider` with the discovery of the server (`XdlServerDiscovery`, `GradleToolsQuery` and the extension point `LinkedGradleBuilds`), `XdlSettingsContributor`, the client features `XdlClientFeatures`, `XdlCompletionFeature` and `XdlFormattingFeature` with `LineWidth`, the gates of the features that the server announces (`XdlServerFeatures` and `XdlServerState`), and `XdlLanguageClient` |
-| `main/java/org/xdl/ide/gradle/` | The Gradle homes of the linked builds, from the Gradle plugin of the IDE |
+| `main/java/org/xdl/ide/` | The wiring of LSP4IJ: `XdlLanguageServerFactory`, `XdlServerConnectionProvider` with the discovery of the server (`XdlServerDiscovery`, `GradleToolsQuery` and the extension point `LinkedGradleBuilds`), `XdlSettingsContributor`, the workspace folders of the linked builds (`XdlWorkspaceFolderStrategy`), the client features `XdlClientFeatures`, `XdlCompletionFeature` and `XdlFormattingFeature` with `LineWidth`, the gates of the features that the server announces (`XdlServerFeatures` and `XdlServerState`), and `XdlLanguageClient` |
+| `main/java/org/xdl/ide/gradle/` | The Gradle homes and the Gradle JVMs of the linked builds, from the Gradle plugin of the IDE, `XdlGradleSyncListener`, which takes the end of a Gradle sync, and `XdlSchemasReload`, the offer to load the changes of a build whose sync is stale |
 | `main/java/org/xdl/ide/actions/` | The two actions that run a command of the server |
-| `main/kotlin/org/xdl/ide/` | The line comments, the symbol literals and their completion popup, and the file types |
+| `main/kotlin/org/xdl/ide/actions/` | The action Sync Schemas |
+| `main/kotlin/org/xdl/ide/` | The line comments, the symbol literals and their completion popup, and the file types, and the steps after a Gradle sync (`docs/specs/intellij-agent-integration.md`): the tools directory of a project (`XdlTools`), the discovery after a sync (`XdlAfterGradleSync`), the runs of `xdl-gradle-sync` (`XdlGradleSync`, `RunQueue`, `XdlProcess`), the automatic sync at a report of the server (`XdlAutoSync`) with its setting and settings page (`XdlSettings`) and the offer for a stale sync (`XdlStaleSync`) |
 | `main/kotlin/org/xdl/ide/classref/` | The classes of a `ClassRef` slot, with the lookup of the Java plugin in `java/` |
+| `main/kotlin/org/xdl/ide/terminal/` | The environment of a shell session of the IDE terminal, from the Terminal plugin of the IDE |
 | `main/kotlin/org/xdl/ide/visual/` | The Visual tab of an `.xdl` file, from `XdlVisualEditorProvider` |
-| `main/resources/META-INF/` | `plugin.xml`, `xdl-java.xml`, which registers what uses the Java plugin, and `xdl-gradle.xml`, which registers what uses the Gradle plugin |
+| `main/resources/META-INF/` | `plugin.xml`, `xdl-java.xml`, which registers what uses the Java plugin, `xdl-gradle.xml`, which registers what uses the Gradle plugin, and `xdl-terminal.xml`, which registers what uses the Terminal plugin |
 | `main/resources/messages/` | `XdlBundle.properties`, the texts of the advanced setting |
 | `main/resources/icons/xdl/` | The icons of the file types (`files/`) and of the Visual tab (`visual/`) |
 | `test/java/org/xdl/ide/` | `XdlPluginRegistrationTest`, in a headless IDE, `XdlSettingsContributorTest`, `XdlServerDiscoveryTest`, over shell scripts in place of `gradlew`, and `XdlServerFeaturesTest` |

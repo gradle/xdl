@@ -37,10 +37,14 @@ dependencies {
         // The class index that a `ClassRef` slot completes from. Only the package `org.xdl.ide.classref.java`, whose
         // class `xdl-java.xml` registers, may use it, since it is an optional dependency in `plugin.xml`.
         bundledPlugin("com.intellij.java")
-        // The Gradle homes of the linked Gradle builds (`IdeLinkedGradleBuilds`). Only the package
-        // `org.xdl.ide.gradle`, whose class `xdl-gradle.xml` registers, may use it, since it is an optional dependency
-        // in `plugin.xml`.
+        // The Gradle homes and the Gradle JVMs of the linked Gradle builds (`IdeLinkedGradleBuilds`), and the end of a
+        // Gradle sync (`XdlGradleSyncListener`). Only the package `org.xdl.ide.gradle`, whose classes `xdl-gradle.xml`
+        // registers, may use it, since it is an optional dependency in `plugin.xml`.
         bundledPlugin("com.intellij.gradle")
+        // The customizer of a shell session of the IDE terminal (`XdlTerminalEnvironment`). Only the package
+        // `org.xdl.ide.terminal`, whose class `xdl-terminal.xml` registers, may use it, since it is an optional
+        // dependency in `plugin.xml`.
+        bundledPlugin("org.jetbrains.plugins.terminal")
         // A headless IDE for the tests that run in an IDE. The test sandbox holds LSP4IJ too.
         testFramework(TestFrameworkType.Platform)
         // The Java PSI fixtures of the tests of the `ClassRef` slot (`LightJavaCodeInsightFixtureTestCase`).
@@ -163,6 +167,11 @@ tasks.test {
 providers.gradleProperty("xdlRunIdeProject").orNull?.let { projectDir ->
     tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
         args(file(projectDir).absolutePath)
+    }
+}
+providers.gradleProperty("xdlRunIdeHeap").orNull?.let { heap ->
+    tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
+        maxHeapSize = heap
     }
 }
 // The timing trace of the Visual editor in the sandbox IDE (`docs/specs/visual-editor-ux.md` §12). The property

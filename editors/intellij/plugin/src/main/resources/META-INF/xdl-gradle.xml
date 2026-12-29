@@ -1,8 +1,12 @@
-<!-- The Gradle homes of the linked Gradle builds, where the plugin looks for the server of a Gradle distribution. The
-     platform loads this file only where the Gradle plugin is installed (the optional dependency in `plugin.xml`). Only
-     this file names classes that require the Gradle plugin. -->
+<!-- The Gradle homes of the linked Gradle builds, where the plugin looks for the server of a Gradle distribution, the
+     end of a Gradle sync (`docs/specs/intellij-agent-integration.md` §3), and the offer to load the changes of a build
+     whose sync is stale (§5.3). The platform loads this file only where the Gradle plugin is installed (the optional
+     dependency in `plugin.xml`). Only this file names classes that require the Gradle plugin. -->
 <idea-plugin>
     <extensions defaultExtensionNs="org.xdl.ide">
         <linkedGradleBuilds implementation="org.xdl.ide.gradle.IdeLinkedGradleBuilds"/>
+    </extensions>
+    <extensions defaultExtensionNs="com.intellij">
+        <externalSystemTaskNotificationListener implementation="org.xdl.ide.gradle.XdlGradleSyncListener"/>
     </extensions>
 </idea-plugin>

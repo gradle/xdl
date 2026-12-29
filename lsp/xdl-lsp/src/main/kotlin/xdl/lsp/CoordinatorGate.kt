@@ -16,6 +16,8 @@ internal interface CoordinatorGate {
 
     fun onDidChange(uri: String, version: Int, newText: String)
 
+    fun onDidSave(uri: String)
+
     fun onDidClose(uri: String)
 
     fun onDidChangeWatchedFiles(events: List<FileEvent>)

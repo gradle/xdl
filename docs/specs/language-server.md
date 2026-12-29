@@ -571,3 +571,52 @@ The IntelliJ plugin gates its Visual tab, its class names and its live refresh o
 `editPlanner` (`docs/specs/edit-planner-for-agents.md` §4.2). The VS Code, Neovim and Emacs packages
 read no announcement, since they send only the server's own commands, `xdl.explainValue` and
 `xdl.showEffectiveDefinition`.
+
+## 8. The warning of a stale sync
+
+The universes of a synced build come from the manifest of its last sync (§1). Two states of the
+documents make that manifest suspect, and the server reports each once for a context and a
+generation, unless the option below is set:
+
+- a change of a declared defaults host, such as a settings file: an edit of the open document, or
+  a change on disk of the closed file (`warnIfSyncMayBeStale`);
+- a plugin descriptor whose live `plugins` list holds other ids than the manifest
+  (`warnIfPluginAuthorityMayBeStale`, `docs/specs/presets-spec.md` §15.1).
+
+The server sends the report as a `window/showMessage` warning that names the `xdl-gradle-sync`
+command. A user of an editor reads it, and runs the command.
+
+With the boolean initialization option `syncMayBeStale`, the server sends the notification
+`xdl/syncMayBeStale` in place of the warning (`SyncStaleness`, `SyncMayBeStaleParams`). A client
+sets the option when it can offer the sync itself. The IntelliJ plugin makes the IDE offer to load the
+changes of the build, and it runs the sync after the Gradle sync of that offer. Where it can make
+no offer, it shows `message` (`docs/specs/intellij-agent-integration.md` §5.3).
+
+With the option, the server does not stop at the first report of a context and a generation. It
+sends the notification for each change of a declared defaults host that can make the manifest
+stale, and the client decides which of them it acts on:
+
+- each edit of the open document, with `onDisk` false;
+- each save of the open document (`textDocument/didSave`), with `onDisk` true;
+- each change on disk of the closed file, with `onDisk` true.
+
+So a client that syncs by itself needs no watch of files of its own: a report with `onDisk` true
+says that a sync now reads the change. `first` is true for the first report of a context and a
+generation, which is the report that the warning replaces, and a client that shows `message` shows
+it for that report only. The report of a plugin descriptor stays one for a context and a
+generation, since the server finds that state when it resolves a context, and not at a change.
+
+The params of the notification:
+
+| Field | Value |
+|---|---|
+| `reason` | `hostEdited` or `pluginsChanged` |
+| `root` | the path of the directory of the edited document, which is the directory of the build for a settings file, or null when the server names none |
+| `uri` | the edited document, for `hostEdited` |
+| `plugins` | the ids of the plugins, for `pluginsChanged` |
+| `onDisk` | whether the change is on disk, where a sync reads it; false for `pluginsChanged` |
+| `first` | whether this is the first report of the context since its manifest loaded |
+| `message` | the sentence of the warning, for a client that shows it |
+
+The option is not a feature of §7, since no server extension sends the notification. A server
+older than the option ignores it and sends the warning.

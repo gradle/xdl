@@ -26,6 +26,9 @@ import com.redhat.devtools.lsp4ij.settings.contributors.LanguageServerSettingsCo
  * <p>With {@code editorModelChanged} on, the server sends the {@code xdl/editorModelChanged} notification.
  * {@link XdlLanguageClient} handles it, and refreshes the Visual editor after a change that is not an edit of its
  * document.
+ *
+ * <p>With {@code syncMayBeStale} on, the server sends the {@code xdl/syncMayBeStale} notification in place of its
+ * warning of a stale sync. {@link XdlLanguageClient} handles it.
  */
 final class XdlSettingsContributor extends LanguageServerSettingsContributorBase {
 
@@ -35,6 +38,7 @@ final class XdlSettingsContributor extends LanguageServerSettingsContributorBase
           "eagerDiagnostics": false,
           "classRefCompletion": true,
           "editorModelChanged": true,
+          "syncMayBeStale": true,
           "inlayHints": {
             "defaults": true,
             "branches": true,

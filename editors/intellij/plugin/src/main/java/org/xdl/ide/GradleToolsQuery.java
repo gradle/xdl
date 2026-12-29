@@ -82,6 +82,15 @@ final class GradleToolsQuery {
         return isProgram(program, windows) ? program : null;
     }
 
+    /**
+     * Whether {@code toolsDir} holds the start script of the server without the permission to execute it, as in a
+     * distribution that a wrapper installed ({@code docs/specs/intellij-agent-integration.md} §1.2).
+     */
+    static boolean hasServerWithoutPermission(@NotNull Path toolsDir, boolean windows) {
+        Path program = toolsDir.resolve("bin").resolve(windows ? "xdl-lsp.bat" : "xdl-lsp");
+        return Files.isRegularFile(program) && !isProgram(program, windows);
+    }
+
     private static boolean isProgram(@NotNull Path file, boolean windows) {
         return Files.isRegularFile(file) && (windows || Files.isExecutable(file));
     }

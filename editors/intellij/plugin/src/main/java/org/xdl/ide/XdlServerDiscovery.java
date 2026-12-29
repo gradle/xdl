@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,7 +20,8 @@ import java.util.Set;
  * The order in which the plugin looks for the server of a project, the rule that the editors share
  * ({@code docs/specs/server-discovery.md}) with the bundled server as its fallback
  * ({@code docs/specs/intellij-lsp4ij-plugin.md} §4.2). It reads nothing of the IDE, and
- * {@link XdlServerConnectionProvider} reads its {@link Inputs} at each start of the server.
+ * {@link XdlServerConnectionProvider} reads its {@link Inputs} at each start of the server and after a Gradle sync
+ * ({@code docs/specs/intellij-agent-integration.md} §3).
  */
 final class XdlServerDiscovery {
 
@@ -29,7 +31,7 @@ final class XdlServerDiscovery {
     static final String TOOLS_DIR = "tools";
 
     /**
-     * The inputs of {@link #choose}, which the IDE gives at a start of the server. {@code serverPath} is the value of
+     * The inputs of {@link #choose}, as the IDE gives them at the time of the call. {@code serverPath} is the value of
      * the setting {@code xdl.server.path}, which is unset when it is null or blank. {@code projectRoot} is the base
      * path of the project. The discovery asks its wrapper when the project links no Gradle build.
      */
@@ -79,6 +81,7 @@ final class XdlServerDiscovery {
         }
         boolean withoutTools = false;
         List<Path> wrapperRoots = new ArrayList<>();
+        Map<Path, Path> homeWithoutPermission = new HashMap<>();
         for (LinkedGradleBuilds.Build build : inputs.linkedBuilds()) {
             if (build.home() == null) {
                 wrapperRoots.add(build.root());
@@ -87,6 +90,13 @@ final class XdlServerDiscovery {
             Path program = GradleToolsQuery.serverIn(build.home().resolve(TOOLS_DIR), windows);
             if (program != null) {
                 return new Choice(Source.GRADLE_HOME, program, false, build.home());
+            }
+            if (GradleToolsQuery.hasServerWithoutPermission(build.home().resolve(TOOLS_DIR), windows)) {
+                LOG.info("The start scripts of the XDL tools in " + build.home() + " are not executable: asking the "
+                    + "wrapper of " + build.root() + ", whose Gradle sets the permission.");
+                wrapperRoots.add(build.root());
+                homeWithoutPermission.put(build.root(), build.home());
+                continue;
             }
             LOG.info("The Gradle home " + build.home() + " of " + build.root() + " has no XDL tools.");
             withoutTools = true;
@@ -102,6 +112,16 @@ final class XdlServerDiscovery {
             }
             switch (answer) {
                 case GradleToolsQuery.Program program -> {
+                    // Deliberate: for a Gradle home whose start scripts are not executable, the discovery takes the
+                    // answer only when it names that Gradle home, and not each answer of the build's wrapper; see
+                    // `docs/specs/intellij-agent-integration.md` §1.2.
+                    Path expected = homeWithoutPermission.get(root);
+                    if (expected != null && !expected.equals(homeOfServer(program.program()))) {
+                        LOG.info("The wrapper of " + root + " has another Gradle than the build's Gradle home "
+                            + expected + ", whose start scripts stay not executable.");
+                        withoutTools = true;
+                        continue;
+                    }
                     return new Choice(Source.GRADLE_WRAPPER, program.program(), false, homeOfServer(program.program()));
                 }
                 case GradleToolsQuery.NoTools noTools -> {

@@ -133,11 +133,32 @@ public class XdlPluginRegistrationTest extends BasePlatformTestCase {
             JsonParser.parseString(settings.getInitializationOptionsContent()));
     }
 
+    public void testAutomaticSyncIsOffByDefaultAndFollowsTheSetting() {
+        assertFalse(XdlAutoSync.enabled());
+        XdlSettings.get().setSyncAutomatically(true);
+        try {
+            assertTrue(XdlAutoSync.enabled());
+        } finally {
+            XdlSettings.get().setSyncAutomatically(false);
+        }
+    }
+
+    public void testTheLinkedBuildsAreWorkspaceFolders() {
+        assertTrue(new XdlLanguageServerFactory().createClientFeatures().getWorkspaceFolderFeature().getStrategy()
+            instanceof XdlWorkspaceFolderStrategy);
+    }
+
+    public void testTheSettingsPageIsRegistered() {
+        assertTrue(com.intellij.openapi.options.Configurable.APPLICATION_CONFIGURABLE.getExtensionList().stream()
+            .anyMatch(page -> "org.xdl.ide.settings".equals(page.id)));
+    }
+
     public void testActionsAreRegistered() {
         ActionManager actions = ActionManager.getInstance();
         assertNotNull(actions.getAction("org.xdl.ide.ShowEffectiveDefinition"));
         assertNotNull(actions.getAction("org.xdl.ide.ExplainValue"));
         assertNotNull(actions.getAction("org.xdl.ide.OpenVisualEditor"));
+        assertNotNull(actions.getAction("org.xdl.ide.SyncSchemas"));
         // The group of the corner button of a plain text editor of an `.xdl` file.
         assertNotNull(actions.getAction("org.xdl.ide.VisualEditorFloatingToolbar"));
     }

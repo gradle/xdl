@@ -1576,10 +1576,11 @@ internal class Coordinator(
     }
 
     /**
-     * Warns the user, once per context and generation, of the plugins in [disagreeing], whose live `plugins [ … ]` list
-     * holds other ids than the manifest of the last sync (`docs/specs/presets-spec.md` §15.1). The ids are compared as
-     * sets, since their order has no meaning. [pluginContributions] orders the defaults by the live lists, but the
-     * plugins that the build applies, and those that each implies, may be out of date in the manifest.
+     * Tells the client ([warnSyncMayBeStale]), once per context and generation, of the plugins in [disagreeing], whose
+     * live `plugins [ … ]` list holds other ids than the manifest of the last sync
+     * (`docs/specs/presets-spec.md` §15.1). The ids are compared as sets, since their order has no meaning.
+     * [pluginContributions] orders the defaults by the live lists, but the plugins that the build applies, and those
+     * that each implies, may be out of date in the manifest.
      *
      * One message names every such plugin. Every manifest load clears the warned generations
      * ([CoordinatorCaches.clearWarnedGenerations]), and a rebuild keeps only those that are live, as for
@@ -1588,8 +1589,11 @@ internal class Coordinator(
     private fun warnIfPluginAuthorityMayBeStale(home: SchemaContext, disagreeing: List<String>) {
         if (disagreeing.isEmpty()) return
         if (!caches.shouldWarnStaleAuthority(home.id, home.gen)) return
-        window.showMessage(
-            org.eclipse.lsp4j.MessageType.Warning,
+        // This report is of a state that the server finds, and not of a change on disk; see
+        // `docs/specs/language-server.md` §8.
+        warnSyncMayBeStale(
+            SyncStaleness.PLUGINS_CHANGED, root = null, uri = null, plugins = disagreeing, onDisk = false,
+            first = true,
             "xdl: plugin(s) ${disagreeing.joinToString(", ")} declare a 'plugins [ … ]' list that " +
                 "disagrees with the last sync's manifest for '${home.displayName}' — the editor already " +
                 "orders their defaults by the live declarations, but the synced plugin roster and " +
@@ -1913,6 +1917,17 @@ internal class Coordinator(
         eagerDiagnostics = enabled
     }
 
+    /**
+     * Whether the server sends [SyncStaleness.SYNC_MAY_BE_STALE] in place of the warning of a stale sync, the
+     * initialization option [SyncStaleness.OPTION].
+     */
+    @Volatile
+    private var syncMayBeStaleNotification: Boolean = false
+
+    fun setSyncMayBeStaleNotification(enabled: Boolean) {
+        syncMayBeStaleNotification = enabled
+    }
+
     @Volatile
     private var inlayHintClasses: Set<InlayHintProvider.Class> = emptySet()
 
@@ -2134,6 +2149,13 @@ internal class Coordinator(
         }
     }
 
+    override fun onDidSave(uri: String) {
+        // A save changes no document of the server, since the last `didChange` holds the saved text. With the
+        // notification, the server reports the save as a change on disk (`docs/specs/language-server.md` §8).
+        if (!syncMayBeStaleNotification) return
+        writer.execute { warnIfSyncMayBeStale(uri, onDisk = true) }
+    }
+
     override fun onDidClose(uri: String) {
         sentDocuments.closed(uri)
         writer.execute {
@@ -2295,7 +2317,7 @@ internal class Coordinator(
                 val touchedUris = touchedHostEvents.map { it.uri }.toSet()
                 touchedUris.forEach { redispatchContextConfigs(it) }
                 // Such a change may leave the last sync stale, as an edit of the open host may.
-                touchedUris.forEach { warnIfSyncMayBeStale(it) }
+                touchedUris.forEach { warnIfSyncMayBeStale(it, onDisk = true) }
             }
 
             // A change on disk to a plugin's `<plugin-id>.xdl` that is not open refreshes the configs that compose its
@@ -5133,9 +5155,9 @@ internal class Coordinator(
                 if (isDeclaredDefaultsHost(doc.uri)) {
                     redispatchContextConfigs(doc.uri)
                     // An edit to the host can change the plugins and the builds of the build tree. The universes of the
-                    // manifest describe them as they were at the last sync. Only an edit warns, since an open changes
+                    // manifest describe them as they were at the last sync. An open does not warn, since it changes
                     // nothing.
-                    if (isChange) warnIfSyncMayBeStale(doc.uri)
+                    if (isChange) warnIfSyncMayBeStale(doc.uri, onDisk = false)
                 }
                 // A plugin's descriptor `<plugin-id>.xdl` is homed in a plugin-sources context, and not in the
                 // contexts that compose its defaults, which `refreshPluginConsumers` refreshes.
@@ -5603,24 +5625,54 @@ internal class Coordinator(
 
     // region Manifest commits and stale-sync warnings
     /**
-     * Warns that the universes may be stale after an edit to [uri], a declared defaults host such as a settings file.
-     * An edit that changes the build tree, such as an added plugin, `includeBuild` or `include`, leaves them stale
-     * until the next sync, since only a sync updates the universes. The warning is shown once per context and
-     * generation. A manifest load that changes the context gives it a new generation. After every manifest load, the
-     * next edit shows the warning again ([CoordinatorCaches.clearWarnedGenerations]). It does nothing for the fallback
-     * context, which has no manifest, or for a document that is not a host.
+     * Tells the client ([warnSyncMayBeStale]) that the universes may be stale after a change of [uri], a declared
+     * defaults host such as a settings file. [onDisk] is whether the change is on disk, where a sync reads it. A
+     * change of the build tree, such as an added plugin, `includeBuild` or `include`, leaves the universes stale
+     * until the next sync, since only a sync updates them.
+     *
+     * Without the notification ([syncMayBeStaleNotification]), it tells the client once per context and generation.
+     * A manifest load that changes the context gives it a new generation. After every manifest load, the next change
+     * tells the client again ([CoordinatorCaches.clearWarnedGenerations]). With the notification, it tells the client
+     * at each call, and the report says whether it is the first of its context and generation
+     * ([SyncMayBeStaleParams.first]). It does nothing for the fallback context, which has no manifest, or for a
+     * document that is not a host.
+     *
+     * Deliberate: with the notification, it does not stop at the first report of a context and a generation. See
+     * `docs/specs/language-server.md` §8.
      */
-    private fun warnIfSyncMayBeStale(uri: String) {
+    private fun warnIfSyncMayBeStale(uri: String, onDisk: Boolean) {
         if (!isDeclaredDefaultsHost(uri)) return
         val home = contexts.home(uri)
         if (home.isFallback) return
         val path = Uris.toPath(uri) ?: return
-        if (!caches.shouldWarnStaleSync(home.id, home.gen)) return
-        window.showMessage(
-            org.eclipse.lsp4j.MessageType.Warning,
+        val first = caches.shouldWarnStaleSync(home.id, home.gen)
+        if (!first && !syncMayBeStaleNotification) return
+        warnSyncMayBeStale(
+            SyncStaleness.HOST_EDITED, root = path.parent?.toString(), uri = uri, plugins = null, onDisk = onDisk,
+            first = first,
             "xdl: $path changed after the last sync — the schema universes may be stale. Re-run " +
                 "`xdl-gradle-sync sync ${path.parent}` and the server will pick the new manifest up automatically.",
         )
+    }
+
+    /**
+     * Tells the client that the manifest of the last sync may be stale. It sends the notification
+     * [SyncStaleness.SYNC_MAY_BE_STALE] when [syncMayBeStaleNotification] is set, and the warning [message] otherwise.
+     * Only the notification carries [onDisk] and [first] ([SyncMayBeStaleParams]).
+     */
+    private fun warnSyncMayBeStale(
+        reason: String, root: String?, uri: String?, plugins: List<String>?, onDisk: Boolean, first: Boolean,
+        message: String,
+    ) {
+        if (syncMayBeStaleNotification) {
+            window.notifyInPlaceOfWarning(
+                SyncStaleness.SYNC_MAY_BE_STALE,
+                SyncMayBeStaleParams(reason, root, uri, plugins, onDisk, first, message),
+                message,
+            )
+        } else {
+            window.showMessage(org.eclipse.lsp4j.MessageType.Warning, message)
+        }
     }
 
     /**

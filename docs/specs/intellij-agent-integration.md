@@ -265,6 +265,23 @@ A report that names no linked build shows the warning of the server, as in §5.3
 sends no `onDisk` is older than these reports, and the plugin then makes the offer of §5.3 with
 the setting on too. A change of the setting holds from the next run.
 
+### 5.6 A linked build below the directory of the project
+
+The server loads the manifest of a build from the root of a workspace folder, and from no
+directory below it (`loadManifestsOnWriter` in `Coordinator.kt` of `:xdl-lsp`). LSP4IJ gives the server the roots of
+the project as its workspace folders. A project that links a Gradle build in a directory below its
+own, such as a project opened at the parent of the build, then gives the server no folder at the
+root of the build. The run of §5.1 writes the manifest there, and the server does not load it: the
+scripts and the plugin descriptors of the build get no schemas of the build.
+
+So the plugin adds the root of each linked build to the workspace folders that LSP4IJ gives the
+server at its start, next to the folders that LSP4IJ gives by default
+(`XdlWorkspaceFolderStrategy`, set in `XdlLanguageServerFactory`).
+
+A build that the user links while the server runs reaches the server only at its next start (§3).
+LSP4IJ 0.21.0 sends a running server no further folder when it sent every folder at the start
+(the `TODO` at `XdlWorkspaceFolderStrategy`).
+
 ## 6. The skills
 
 ### 6.1 The source

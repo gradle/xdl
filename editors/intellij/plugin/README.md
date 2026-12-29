@@ -70,7 +70,7 @@ draft release, by the procedure of `contributing/releasing-editors.md`.
 
 | Path under `src/` | What it holds |
 |---|---|
-| `main/java/org/xdl/ide/` | The wiring of LSP4IJ: `XdlLanguageServerFactory`, `XdlServerConnectionProvider` with the discovery of the server (`XdlServerDiscovery`, `GradleToolsQuery` and the extension point `LinkedGradleBuilds`), `XdlSettingsContributor`, the client features `XdlClientFeatures`, `XdlCompletionFeature` and `XdlFormattingFeature` with `LineWidth`, the gates of the features that the server announces (`XdlServerFeatures` and `XdlServerState`), and `XdlLanguageClient` |
+| `main/java/org/xdl/ide/` | The wiring of LSP4IJ: `XdlLanguageServerFactory`, `XdlServerConnectionProvider` with the discovery of the server (`XdlServerDiscovery`, `GradleToolsQuery` and the extension point `LinkedGradleBuilds`), `XdlSettingsContributor`, the workspace folders of the linked builds (`XdlWorkspaceFolderStrategy`), the client features `XdlClientFeatures`, `XdlCompletionFeature` and `XdlFormattingFeature` with `LineWidth`, the gates of the features that the server announces (`XdlServerFeatures` and `XdlServerState`), and `XdlLanguageClient` |
 | `main/java/org/xdl/ide/gradle/` | The Gradle homes and the Gradle JVMs of the linked builds, from the Gradle plugin of the IDE, `XdlGradleSyncListener`, which takes the end of a Gradle sync, and `XdlSchemasReload`, the offer to load the changes of a build whose sync is stale |
 | `main/java/org/xdl/ide/actions/` | The two actions that run a command of the server |
 | `main/kotlin/org/xdl/ide/actions/` | The action Sync Schemas |

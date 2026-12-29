@@ -143,6 +143,11 @@ public class XdlPluginRegistrationTest extends BasePlatformTestCase {
         }
     }
 
+    public void testTheLinkedBuildsAreWorkspaceFolders() {
+        assertTrue(new XdlLanguageServerFactory().createClientFeatures().getWorkspaceFolderFeature().getStrategy()
+            instanceof XdlWorkspaceFolderStrategy);
+    }
+
     public void testTheSettingsPageIsRegistered() {
         assertTrue(com.intellij.openapi.options.Configurable.APPLICATION_CONFIGURABLE.getExtensionList().stream()
             .anyMatch(page -> "org.xdl.ide.settings".equals(page.id)));

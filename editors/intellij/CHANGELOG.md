@@ -11,6 +11,8 @@
   place of that offer. It is off by default.
 - Tools | XDL | Sync Schemas saves the open documents before it runs, so that the sync reads an
   edit that is not saved yet.
+- A Gradle build that is linked from a directory below the project's own, as in a project opened
+  at the parent of the build, gets its schemas. The language server did not load them before.
 - A new tab of the IDE terminal has the XDL tools of the project's Gradle distribution on its
   `PATH`, and `XDL_TOOLS_DIR`.
 - A Gradle distribution whose XDL start scripts are not executable no longer gives the bundled

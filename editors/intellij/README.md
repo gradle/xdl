@@ -137,7 +137,7 @@ one.
   Gradle sync and `xdl-gradle-sync`. The IDE does not start this by
   itself, unless you turn on **Sync schemas automatically** under
   Settings | Languages & Frameworks | XDL. The plugin then makes no offer, and runs `xdl-gradle-sync` for
-  the build about two seconds after your last keystroke, as a
+  the build about one second after your last keystroke, as a
   background task: it saves the edited file first, since the run reads
   the disk. That run is no Gradle sync. The plugin tells the IDE that the
   build changed, and the IDE then shows its Gradle icon that loads the

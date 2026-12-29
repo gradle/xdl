@@ -31,21 +31,21 @@ class XdlAutoSync(private val project: Project) : Disposable {
     private val saves = ConcurrentHashMap<Path, ScheduledFuture<*>>()
 
     /**
-     * Schedules a run for [build], to start [DEBOUNCE_MILLIS] after this call. Cancels the pending start of an earlier
-     * call for [build], so that the reports of one moment, such as those of a Save All, give one run.
+     * Schedules a run for [build], to start [SAVES_MERGE_MILLIS] after this call. Cancels the pending start of an
+     * earlier call for [build], so that the reports of one moment, such as those of a Save All, give one run.
      */
     fun changedOnDisk(build: Path) {
         scheduled.compute(build) { _, earlier ->
             earlier?.cancel(false)
             AppExecutorUtil.getAppScheduledExecutorService()
-                .schedule({ sync(build) }, DEBOUNCE_MILLIS, TimeUnit.MILLISECONDS)
+                .schedule({ sync(build) }, SAVES_MERGE_MILLIS, TimeUnit.MILLISECONDS)
         }
     }
 
     /**
-     * Schedules a save of the document of [file], [DEBOUNCE_MILLIS] after this call. Cancels the pending save of an
-     * earlier call for [file], so that the reports of the keystrokes of one edit give one save. With the save, a run
-     * does not wait for the IDE to save the document (`docs/specs/intellij-agent-integration.md` §5.5).
+     * Schedules a save of the document of [file], [TYPING_PAUSE_MILLIS] after this call. Cancels the pending save of
+     * an earlier call for [file], so that the reports of the keystrokes of one edit give one save. With the save, a
+     * run does not wait for the IDE to save the document (`docs/specs/intellij-agent-integration.md` §5.5).
      *
      * TODO: Show no failure for a pause in the middle of an edit. Today the save writes a settings file that may not
      * parse, and the run then fails with a balloon.
@@ -54,7 +54,7 @@ class XdlAutoSync(private val project: Project) : Disposable {
         saves.compute(file) { _, earlier ->
             earlier?.cancel(false)
             AppExecutorUtil.getAppScheduledExecutorService()
-                .schedule({ save(file) }, DEBOUNCE_MILLIS, TimeUnit.MILLISECONDS)
+                .schedule({ save(file) }, TYPING_PAUSE_MILLIS, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -100,7 +100,9 @@ class XdlAutoSync(private val project: Project) : Disposable {
     }
 
     companion object {
-        const val DEBOUNCE_MILLIS = 1000L
+        const val TYPING_PAUSE_MILLIS = 1000L
+
+        const val SAVES_MERGE_MILLIS = 250L
 
         private val LOG = Logger.getInstance(XdlAutoSync::class.java)
 

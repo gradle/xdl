@@ -169,6 +169,11 @@ providers.gradleProperty("xdlRunIdeProject").orNull?.let { projectDir ->
         args(file(projectDir).absolutePath)
     }
 }
+providers.gradleProperty("xdlRunIdeHeap").orNull?.let { heap ->
+    tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
+        maxHeapSize = heap
+    }
+}
 // The timing trace of the Visual editor in the sandbox IDE (`docs/specs/visual-editor-ux.md` §12). The property
 // turns on the debug log category that `VisualTiming` reads.
 if (providers.gradleProperty("xdlTiming").isPresent) {

@@ -35,12 +35,14 @@ Run the tasks from the repository root, with `-p`:
 `check` does not run `verifyPlugin`, for the reason of the `Deliberate:` at `pluginVerification` in
 `build.gradle.kts`.
 
-Two properties change `runIde`:
+Three properties change `runIde`:
 
 - `-PxdlRunIdeProject=<dir>` opens the project at `<dir>` in the sandbox IDE. A relative `<dir>` is
   read from `editors/intellij/plugin`, not from the repository root. The property can also be set in
   `~/.gradle/gradle.properties`.
 - `-PxdlTiming` turns on the timing trace of the Visual tab (`docs/specs/visual-editor-ux.md` §12).
+- `-PxdlRunIdeHeap=<size>` sets the maximum heap of the sandbox IDE, such as `8g`, for a project
+  that is too large for the default of the IDE.
 
 ## What the build makes
 
